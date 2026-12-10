@@ -1,6 +1,7 @@
-# ICP de Quolix para Colombia. Copia estos bloques a sellbird.local.yaml
-# (o a la pantalla "Tu empresa" del dashboard). Cada zona es una "ciudad" de
-# búsqueda; Sellbird combina industrias x zonas x variantes de palabra clave.
+# Workspace "quolix": agentes de IA por WhatsApp para pymes inmobiliarias (Colombia).
+# `sellbird workspace apply quolix` mezcla estas secciones en la configuración que
+# Sellbird lee (sellbird.local.yaml). Solo se admiten: icp, product, persona, writer.
+# Nunca toca `channels` (envío) ni `compliance`.
 icp:
   industries:
     - "inmobiliaria"

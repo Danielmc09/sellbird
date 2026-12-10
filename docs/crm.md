@@ -7,14 +7,17 @@ En tu máquina solo hace falta Docker. Los comandos se ejecutan en una terminal,
 2. **Levantar**: `docker compose -f docker-compose.crm.yml up -d --build`
 3. **Abrir el dashboard**: `docker compose -f docker-compose.crm.yml exec crm sellbird dashboard --url`
    imprime el enlace privado (`http://127.0.0.1:5555/#token=...`); ábrelo en tu navegador.
-4. **Configurar un proyecto**: cada proyecto (Quolix, Zenlo, Wazenda...) es una carpeta en `workspaces/`; copia el `icp.example.yaml` del proyecto que vayas a trabajar, por ejemplo `workspaces/quolix/icp.example.yaml`, a la pantalla *Tu empresa* del dashboard
-   (o al archivo `sellbird.local.yaml` dentro del volumen).
-5. **Descubrir, primero sin gastar**:
+4. **Elegir el proyecto** (cada proyecto es una carpeta en `workspaces/`):
+   `docker compose -f docker-compose.crm.yml exec crm sellbird workspace list` y
+   `docker compose -f docker-compose.crm.yml exec crm sellbird workspace apply quolix`.
+   Carga la búsqueda del proyecto (industrias, variantes y zonas) en la configuración de Sellbird y deja una copia `.bak`.
+   Nunca toca el envío de correos ni las bajas.
+5. **Descubrir, primero sin gastar** (una zona y 20 lugares por búsqueda para la primera prueba):
    ```
-   docker compose -f docker-compose.crm.yml exec crm sellbird discover --provider apify_maps --estimate
-   docker compose -f docker-compose.crm.yml exec crm sellbird discover --provider apify_maps --max-spend 1.00
+   docker compose -f docker-compose.crm.yml exec crm sellbird discover --provider apify_maps --estimate --city "Chapinero, Bogotá" --limit 20
+   docker compose -f docker-compose.crm.yml exec crm sellbird discover --provider apify_maps --max-spend 1.00 --city "Chapinero, Bogotá" --limit 20
    ```
-   Las empresas aparecen en el dashboard (Personas / Empresas).
+   Las empresas aparecen en el dashboard (Personas / Empresas). Sin `--city` usa todas las zonas del proyecto.
 6. **Apagar**: `docker compose -f docker-compose.crm.yml down` (los datos quedan en el volumen `crm-home`).
 
 7. **Conectar Claude (el cerebro)**, una sola vez: `docker compose -f docker-compose.crm.yml exec -it crm claude`

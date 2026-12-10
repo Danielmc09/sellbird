@@ -217,6 +217,26 @@ def cmd_dashboard(args):
         sys.exit(2)
 
 
+def cmd_workspace(args):
+    """sellbird workspace list | apply NAME"""
+    from sellbird.config import ConfigError
+    from sellbird import workspaces
+    try:
+        if args.action == "list":
+            names = workspaces.list_workspaces()
+            print("\n  Workspaces: " + (", ".join(names) if names else "none") + "\n")
+            return
+        if not args.name:
+            print("\n  Usage: sellbird workspace apply NAME\n")
+            raise SystemExit(2)
+        target = workspaces.apply_workspace(args.name)
+    except ConfigError as e:
+        print(f"\n  {e}\n")
+        raise SystemExit(1)
+    print(f"\n  Applied workspace {args.name!r} to {target}.")
+    print("  Next: sellbird discover --provider apify_maps --estimate\n")
+
+
 def cmd_status(args):
     """Show current pipeline status."""
     from sellbird.state import StateManager
@@ -1377,6 +1397,13 @@ def main():
     sub.add_argument("--url", action="store_true",
                      help="Print the unlock link (with its token) and exit")
     sub.set_defaults(func=cmd_dashboard)
+
+    # sellbird workspace
+    sub = subparsers.add_parser(
+        "workspace", help="List or apply a project workspace (icp, product, persona, writer)")
+    sub.add_argument("action", choices=["list", "apply"])
+    sub.add_argument("name", nargs="?", default="", help="Workspace name, e.g. quolix")
+    sub.set_defaults(func=cmd_workspace)
 
     # sellbird status
     sub = subparsers.add_parser("status", help="Show pipeline status")

@@ -13,6 +13,8 @@
 !skills/
 !skills/**
 !sellbird.yaml
+!workspaces/
+!workspaces/**
 !.env.example
 !scripts/crm_entry.py
 **/__pycache__
