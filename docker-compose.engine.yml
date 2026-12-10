@@ -1,0 +1,19 @@
+# Motor de ingesta de Quolix. Todo corre en Docker; nada se instala en el host.
+#   docker compose -f docker-compose.engine.yml run --rm ingest --workspace quolix --country CO --dry-run
+services:
+  ingest:
+    build:
+      context: .
+      dockerfile: Dockerfile.engine
+    env_file:
+      - path: engine.env   # tus claves; NO se versiona (ver engine.env.example)
+        required: false
+    volumes:
+      - quolix-data:/app/data   # aquí queda data/quolix.db
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  quolix-data:

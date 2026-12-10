@@ -1,0 +1,6 @@
+# Dependencias mínimas del motor Quolix (sin Playwright ni navegadores).
+pydantic>=2.5,<3
+httpx>=0.27.0,<1
+pyyaml>=6.0.1,<7
+beautifulsoup4>=4.12.3,<5
+phonenumbers>=8.13,<10
