@@ -1,31 +1,59 @@
-# SPEC 01: Pipeline de Ingesta y Enriquecimiento (Apify + Nimbleway + LATAM Normalizer)
+# SPEC 01: Descubrimiento con Apify y enriquecimiento con Nimbleway dentro de Sellbird
 
-## 1. Contexto
-Necesitamos poblar la base de datos SQLite del workspace (`quolix`) extrayendo inmobiliarias desde Google Maps por país/ciudad/zona usando **Apify**, y enriqueciendo sus sitios web usando **Nimbleway** para obtener correos corporativos, líneas celulares con WhatsApp y señales de madurez digital.
+## Intención
+Que Sellbird encuentre inmobiliarias en Google Maps (por país/ciudad/zona), con teléfonos
+limpios y WhatsApp candidato, y que esos leads aparezcan en su dashboard como cualquier otra empresa.
 
-## 2. Requerimientos Funcionales
-1. **Configuración Multi-País (`workspaces/quolix/markets.yaml`):**
-   - Soportar estructura por código ISO (`CO`, `MX`, `PE`, `CL`), definiendo: `country_code`, `calling_code` (`+57`), `timezone` (`America/Bogota`), `business_hours` (`08:30-17:30`), `search_terms` (ej. `["inmobiliaria", "finca raiz"]`), y `locations` divididas por ciudad y zonas/barrios (ej. Bogotá: Chapinero, Usaquén, Cedritos, Suba).
-2. **Adaptadores de Extracción (`src/providers/discovery/`):**
-   - Crear clase abstracta `DiscoveryProvider` y dos implementaciones con *retries* exponenciales y *timeouts* estrictos (30s):
-     - `ApifyMapsProvider`: Lanza el actor de Google Maps pasando `searchStringsArray` (término + zona + ciudad + país) y `maxCrawledPlacesPerSearch` (configurable, default `30` para evitar consumo excesivo de créditos).
-     - `NimbleEnricherProvider`: Recibe la URL del sitio web del lead (validada contra SSRF), consulta Nimbleway (`Extract`/`Crawl`) y extrae: correos electrónicos visibles, enlaces `wa.me` o `api.whatsapp.com`, teléfonos adicionales en el footer, enlaces a Instagram y detección booleana de señales (`has_whatsapp_widget`, `uses_external_portals_only`).
-   - Implementar *fallback* controlado: si Nimbleway falla o supera su cuota, degradar graciosamente guardando el lead solo con los datos de Apify sin romper el lote.
-3. **Normalizador de Teléfonos LATAM (`src/core/phone_normalizer.py`):**
-   - Usar `phonenumbers` para parsear y convertir a formato E.164 (`+573001234567`).
-   - Clasificar cada número en `phone_type`: `MOBILE` (ej. en Colombia prefijos `300-359`), `LANDLINE` (ej. en Colombia `601`, `602`, `604`, etc.) o `INVALID`.
-   - Priorizar siempre el número `MOBILE` encontrado (ya sea en Google Maps o rescatado por Nimbleway en la web) como `primary_whatsapp_candidate`.
-4. **Deduplicación e Idempotencia:**
-   - Clave única compuesta por `(workspace_id, place_id)` y verificación secundaria por `(workspace_id, normalized_domain)` y `(workspace_id, primary_phone_e164)`. Si el lead ya existe, actualizar `last_seen_at` sin sobrescribir su estado comercial actual.
+## Contexto
+- `DiscoveryProvider` (`collectors/discover.py`): una subclase con `key`, `env_keys`, `estimate()` y
+  `async fetch(client, env, query) -> list[Business]`. Se registra en `PROVIDERS`. El resto
+  (estimar antes de gastar, tope `--max-spend`, filtro de basura, dedupe por dominio/`external_id`,
+  `Company` en SQLite) lo hace Sellbird.
+- `Business.phone` es un texto; `Company.phone` también. No hay tipo de teléfono.
+- La lectura de sitios (correo, equipo, señales) ya la hace Sellbird con `public_http`.
+- Nimbleway sirve para páginas que `public_http` no logra leer (bloqueos/JS) sin usar navegador propio.
 
-## 3. Límites y Restricciones
-- **Presupuesto / Rate Limit:** Máximo 100 lugares por ejecución de prueba (`--dry-run` o `--limit 100`).
-- **Descarte Temprano:** Si un lead no tiene NI correo válido NI teléfono `MOBILE` tras pasar por Apify y Nimbleway, marcar su estado como `DISCARDED_NO_CONTACT` y no pasarlo a la cola de prospección.
-- **No tocar:** Lógica de envío de correos de Sellbird ni webhooks en esta spec.
+## Restricciones
+- Heredadas de la SPEC 00.
+- Apify: token solo por header `Authorization`, nunca en la URL; 30 s por petición, reintentos
+  exponenciales; `maxCrawledPlacesPerSearch` por defecto 30; límite duro 100 por corrida de prueba.
+- Nimbleway es opcional: si falta la clave, falla o excede cuota, el lead se guarda solo con datos
+  de Apify y queda marcado como enriquecimiento parcial; el lote nunca se rompe.
+- Descartar sin contacto: sin correo válido ni móvil válido y con enriquecimiento completo, el lead
+  se registra como descartado y no entra a la cola de prospección.
+- No tocar el envío de correo ni los webhooks (SPEC 02/03).
 
-## 4. Evals y Pruebas de Verificación (`tests/test_spec01.py`)
-Claude Code debe implementar y pasar estas pruebas antes de cerrar:
-- **Eval 1 (Normalización CO):** Probar 10 formatos sucios de teléfonos colombianos (`310 555 1234`, `031 6012345`, `+57 (320) 999-8877`, `576042223344`, números inválidos) y verificar clasificación exacta entre `MOBILE`, `LANDLINE` e `INVALID`.
-- **Eval 2 (Seguridad SSRF):** Intentar pasar URLs maliciosas (`http://127.0.0.1:8000`, `http://169.254.169.254/latest/meta-data/`, `file:///etc/passwd`) al enriquecedor y verificar que lanza `SecuritySSRFError` sin realizar ninguna petición HTTP.
-- **Eval 3 (Idempotencia):** Ejecutar la ingesta dos veces con el mismo fixture JSON de Apify + Nimbleway y confirmar que SQLite mantiene exactamente N registros únicos sin duplicados.
-- **Eval 4 (Fallback):** Simular error HTTP 429/500 en `NimbleEnricherProvider` y verificar que el pipeline completa el lote guardando los datos base de Apify con flag `enrichment_status="PARTIAL"`.
+## Ejecución
+1. `sellbird/phones.py`: normalizador LATAM a E.164 con `phonenumbers`; tipo `MOBILE`/`LANDLINE`/`INVALID`
+   decidido por la librería (no por prefijos fijos); `031 6012345` = marcación antigua (03 + indicativo 1).
+2. `ApifyMaps` (provider `apify_maps`, `env_keys = ("apify_token",)`): inicia el actor, espera con
+   polling, lee el dataset, devuelve `Business` con teléfono normalizado y `external_id=apify:<placeId>`.
+3. `workspaces/quolix/markets.yaml`: países, ciudades, zonas, términos; el comando de descubrimiento
+   los convierte en `DiscoveryQuery`.
+4. `NimbleFetcher`: alternativa a `public_http` para el paso de perfil, activada solo con `NIMBLE_API_KEY`
+   y con la URL ya validada por Sellbird.
+5. Eliminar `src/` (motor paralelo) y `tests/test_spec01.py` al migrar sus casos.
+
+## Evals (`tests/test_quolix_discovery.py`, sin red real)
+1. **Teléfonos CO:** 10 formatos sucios con resultado exacto (`310 555 1234`, `031 6012345`,
+   `+57 (320) 999-8877`, `576042223344`, `0057 315 777 8899`, `(601) 744 5566`, cortos, texto, vacío,
+   `+57 360 123 4567`).
+2. **Apify:** con transporte simulado, el provider arranca, espera, lee y devuelve los `Business`;
+   el token no aparece en ninguna URL; respeta el límite.
+3. **Idempotencia:** ejecutar el descubrimiento dos veces con el mismo fixture deja N empresas únicas.
+4. **Fallback:** Nimbleway 429/500 -> el lote termina, lead con enriquecimiento parcial, sin descartarlo
+   si falta información.
+5. **Sin SSRF extra:** una URL a `127.0.0.1`/`169.254.169.254` en el sitio de un lead no genera petición
+   (cubierto por `public_http`; el test lo comprueba de punta a punta).
+6. **Estimación:** `sellbird discover --estimate --provider apify_maps` informa costo sin llamar a la red.
+
+## Reparación
+- Eval 1 falla en un caso: ajustar la regla de limpieza en `phones.py` y agregar el caso; nunca tocar
+  el resultado esperado para que pase sin justificarlo.
+- Apify cambia el esquema de salida: actualizar solo el mapeo `item -> Business` y el fixture.
+- Nimbleway cambia de endpoint: cambiar solo `NimbleFetcher`; el fallback debe seguir pasando.
+- Si el dashboard no muestra los leads: comprobar que `_upsert` los creó (`sellbird companies`).
+
+## Evidencia
+Salida de pytest con los 6 evals, `bandit` limpio y, en la corrida real, el resumen de conteos
+(`sellbird discover` + `sellbird status`) de `--limit 20` en Bogotá, solo números, sin nombres.
