@@ -1,0 +1,16 @@
+# Mercados de Quolix. Se añaden países copiando el bloque de CO.
+markets:
+  CO:
+    country_code: CO
+    country_name: Colombia
+    calling_code: "+57"
+    timezone: America/Bogota
+    business_hours: "08:30-17:30"
+    search_terms: ["inmobiliaria", "finca raiz"]
+    locations:
+      - city: Bogotá
+        zones: [Chapinero, Usaquén, Cedritos, Suba]
+      - city: Medellín
+        zones: [El Poblado, Laureles, Envigado]
+      - city: Cali
+        zones: [Granada, Ciudad Jardín, San Fernando]

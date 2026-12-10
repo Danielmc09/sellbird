@@ -7,6 +7,15 @@ minor versions can still change behaviour.
 
 ## [Unreleased]
 
+### Added
+
+- **Quolix engine, SPEC 00 and 01 (`src/`, `workspaces/quolix/`).** Ingestion
+  of real-estate agencies from Google Maps (Apify) with website enrichment
+  (Nimbleway), a LATAM phone normaliser, SSRF checks, PII-masked logging,
+  SQLite in WAL mode with idempotent upserts, and one unified lead status enum.
+  Run it with `python -m src.pipelines.ingest --dry-run`. The specs live in
+  `specs/`.
+
 ### Fixed
 
 - **An SMTP inbox that can't log in to IMAP holds sending instead of reading
