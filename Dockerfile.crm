@@ -25,10 +25,29 @@ RUN pip install -r /tmp/requirements.txt && pip install --no-deps . \
 
 COPY scripts/crm_entry.py /usr/local/bin/crm_entry.py
 
+# curl only for the Claude CLI installer below.
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
 # The home (data, .env, local config) lives in a volume owned by appuser.
 RUN useradd --create-home --uid 10001 appuser \
     && mkdir -p "$SELLBIRD_HOME" && chown -R appuser:appuser /home/appuser
 USER appuser
+
+# Claude Code CLI: Sellbird's "brain" (headless `claude -p`), signed in with
+# the user's own Claude subscription. Installed as appuser, then the build
+# checks Sellbird's isolation requirements. Sign-in happens once at runtime
+# (see docs/crm.md) and is kept in the volume.
+RUN installer="$(mktemp)" \
+    && curl -fsSL https://claude.ai/install.sh -o "$installer" \
+    && bash "$installer" \
+    && rm "$installer" \
+    && PATH="/home/appuser/.local/bin:$PATH" \
+       python -c "from sellbird.claude_runtime import check_cli; print(check_cli())"
+
+# At runtime HOME is the volume, so the CLI's login and settings persist and
+# the rest of the filesystem can stay read-only.
+ENV PATH="/home/appuser/.local/bin:$PATH" HOME=/home/appuser/crm
 WORKDIR /home/appuser/crm
 VOLUME ["/home/appuser/crm"]
 

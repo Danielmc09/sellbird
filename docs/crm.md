@@ -17,5 +17,10 @@ En tu máquina solo hace falta Docker. Los comandos se ejecutan en una terminal,
    Las empresas aparecen en el dashboard (Personas / Empresas).
 6. **Apagar**: `docker compose -f docker-compose.crm.yml down` (los datos quedan en el volumen `crm-home`).
 
-Notas: la imagen no incluye Playwright ni navegadores (LinkedIn queda desactivado) ni el CLI de Claude;
-el "cerebro" (Claude con tu Max o Codex) se decide antes de redactar correos.
+7. **Conectar Claude (el cerebro)**, una sola vez: `docker compose -f docker-compose.crm.yml exec -it crm claude`
+   abre el inicio de sesión; abre el enlace que muestra en tu navegador, inicia sesión con tu cuenta
+   de Claude (plan Max) y pega el código. La sesión queda en el volumen `crm-home`.
+   Verifica con `docker compose -f docker-compose.crm.yml exec crm sellbird status --check`.
+
+Notas: la imagen no incluye Playwright ni navegadores (LinkedIn queda desactivado). Con `NIMBLE_API_KEY`
+en `crm.env`, los sitios que bloquean a Sellbird se leen a través de Nimbleway; sin la clave, nada cambia.

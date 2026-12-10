@@ -33,7 +33,7 @@ limpios y WhatsApp candidato, y que esos leads aparezcan en su dashboard como cu
 4. `NimbleFetcher`: alternativa a `public_http` para el paso de perfil, activada solo con `NIMBLE_API_KEY`
    y con la URL ya validada por Sellbird.
 5. Eliminado el motor paralelo `src/` y sus evals; los casos viven en `tests/test_latam_discovery.py`.
-   Estado: pasos 1-3 y 5 hechos; el paso 4 (Nimbleway) queda para el siguiente PR.
+   Estado: todos hechos. El paso 4 es `sellbird/integrations/nimble.py`, enganchado en `ProfileCollector._get` y `Scout._fetch` solo cuando un sitio devuelve un desafío anti-bot; la URL pasa antes por `assert_public_url` (`public_http.py`).
 
 ## Evals (`tests/test_latam_discovery.py`, sin red real)
 1. **Teléfonos CO:** 10 formatos sucios con resultado exacto (`310 555 1234`, `031 6012345`,

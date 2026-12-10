@@ -9,6 +9,12 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Nimbleway as an optional page reader** (`NIMBLE_API_KEY`): a site that
+  answers with a bot challenge is read through Nimbleway instead of being
+  marked blocked. The URL is checked against the public-website boundary first.
+- **Claude CLI in the CRM image**, signed in once into the persistent volume.
+- Phone numbers (`+57...`) are masked in Sellbird's log.
+
 - **Apify Google Maps discovery provider** (`apify_maps`), with LATAM phone
   normalisation to E.164 (`sellbird/phones.py`). Set `APIFY_TOKEN` in `.env`.
 - **Docker image for the CRM engine without Playwright** (`Dockerfile.crm`,
