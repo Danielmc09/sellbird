@@ -608,6 +608,9 @@ def cmd_profile(args):
     from sellbird.state import StateManager
     from sellbird.pipeline import run_profile_stage
 
+    from sellbird.config import load_env
+    load_env()      # reads .env so an optional NIMBLE_API_KEY is seen
+
     async def _profile():
         state = StateManager()
         await state.init_db()

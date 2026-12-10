@@ -18,9 +18,17 @@ En tu máquina solo hace falta Docker. Los comandos se ejecutan en una terminal,
    docker compose -f docker-compose.crm.yml exec crm sellbird discover --provider apify_maps --max-spend 1.00 --city "Chapinero, Bogotá" --limit 20
    ```
    Las empresas aparecen en el dashboard (Personas / Empresas). Sin `--city` usa todas las zonas del proyecto.
-6. **Apagar**: `docker compose -f docker-compose.crm.yml down` (los datos quedan en el volumen `crm-home`).
+6. **Volver a leer empresas ya encontradas, sin pagar Apify**: `sellbird signals --confirm free` (activa las señales nuevas de
+   WhatsApp, fijo, correo e Instagram) y `sellbird profile --stale-days 0` (relee los sitios; es gratis). Con `NIMBLE_API_KEY`
+   en `crm.env`, los sitios que no muestran contactos en su HTML se piden renderizados a Nimbleway. Después, el registro con
+   teléfono, tipo, WhatsApp, correos del sitio e Instagram:
+   ```
+   docker compose -f docker-compose.crm.yml exec crm sellbird companies --out data/exports/registro.csv
+   docker compose -f docker-compose.crm.yml exec -T crm cat data/exports/registro.csv > registro.csv
+   ```
+7. **Apagar**: `docker compose -f docker-compose.crm.yml down` (los datos quedan en el volumen `crm-home`).
 
-7. **Conectar Claude (el cerebro)**, una sola vez: `docker compose -f docker-compose.crm.yml exec -it crm claude`
+8. **Conectar Claude (el cerebro)**, una sola vez: `docker compose -f docker-compose.crm.yml exec -it crm claude`
    abre el inicio de sesión; abre el enlace que muestra en tu navegador, inicia sesión con tu cuenta
    de Claude (plan Max) y pega el código. La sesión queda en el volumen `crm-home`.
    Verifica con `docker compose -f docker-compose.crm.yml exec crm sellbird status --check`.

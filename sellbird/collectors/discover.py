@@ -57,6 +57,9 @@ JUNK_DOMAIN_PATTERNS = tuple(re.compile(p, re.I) for p in (
     r"(^|\.)(facebook|instagram|twitter|x|linkedin|youtube|tiktok|pinterest)\.",
     r"(^|\.)(meetup|eventbrite)\.",
     r"(^|\.)(indeed|glassdoor|ziprecruiter|craigslist|zillow|realtor)\.",
+    # real-estate portals (they list agencies, they aren't one)
+    r"(^|\.)(fincaraiz|metrocuadrado|ciencuadras|properati|lamudi|mitula|trovit|idealista)\.",
+    r"(^|\.)(inmuebles24|vivanuncios|plusvalia|zonaprop|mercadolibre|infocasas)\.",
     r"(^|\.)(mapquest|foursquare|tripadvisor|trustpilot|birdeye|expertise)\.",
     r"(directory|listings?|find-?a-|top\d+|best-?of)\.",
     # Job boards, directories, and marketplaces.
@@ -260,6 +263,19 @@ def business_name(title: str, domain: str) -> str:
         if matches:
             return max(matches, key=lambda seg: _segment_domain_evidence(seg, stem))
     return name_from_domain(domain) if stem else title
+
+
+def excluded_by_icp(domain: str, name: str, icp) -> bool:
+    """True when the ICP says this business is not the customer (a chain, a
+    franchise, a portal): ``icp.exclude_domains`` and ``icp.exclude_names``."""
+    domain = (domain or "").lower()
+    for d in getattr(icp, "exclude_domains", None) or []:
+        d = d.strip().lower().removeprefix("www.")
+        if d and (domain == d or domain.endswith("." + d)):
+            return True
+    low = (name or "").lower()
+    return any(n.strip().lower() in low for n in (getattr(icp, "exclude_names", None) or [])
+               if n.strip())
 
 
 def is_junk(domain: str, name: str = "") -> bool:
@@ -1929,7 +1945,8 @@ async def run_discovery(
                         # Judged on the host as found first: jobs.lever.co
                         # stripped would be lever.co, a vendor, not junk.
                         biz.domain = company_host(biz.domain)
-                    if is_junk(biz.domain, biz.raw_title or biz.name):
+                    if (is_junk(biz.domain, biz.raw_title or biz.name)
+                            or excluded_by_icp(biz.domain, biz.name, config.icp)):
                         report.junk += 1
                         continue
                     # Before the upsert, so a forbidden company never becomes a

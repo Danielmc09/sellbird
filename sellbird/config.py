@@ -84,6 +84,11 @@ class ICPConfig(BaseModel):
     # Each variant runs in every city alongside the industry itself, so the
     # estimate grows with it. Empty → each industry is its own one search.
     keyword_variants: dict[str, list[str]] = {}
+    # Businesses that match the search but are not the customer: portals,
+    # franchises, chains. A domain (or its subdomain) or a name fragment, case
+    # ignored. Counted with the directories Discover already filters out.
+    exclude_domains: list[str] = []
+    exclude_names: list[str] = []
 
 
 class WarmupConfig(BaseModel):
