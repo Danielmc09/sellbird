@@ -59,7 +59,7 @@ sellbird = "sellbird.cli:main"
 harvey = "harvey.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["sellbird*", "harvey*", "src*"]
+include = ["sellbird*", "harvey*"]
 
 # The editable defaults an installed app seeds its home folder from
 # (sellbird/home.py). They land in <prefix>/share/sellbird.

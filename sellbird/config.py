@@ -936,6 +936,9 @@ class EnvConfig(BaseModel):
     serper_api_key: str = ""
     scavio_api_key: str = ""
     tinyfish_api_key: str = ""
+    apify_token: str = ""
+    apify_country_code: str = ""   # ISO code Apify searches in; default co
+    nimble_api_key: str = ""
     reoon_api_key: str = ""
     zerobounce_api_key: str = ""
     # Native mail providers (channels.email.provider: gmail | smtp)
@@ -1081,6 +1084,9 @@ def load_env() -> EnvConfig:
         hunter_api_key=os.getenv("HUNTER_API_KEY", "").strip(),
         serper_api_key=os.getenv("SERPER_API_KEY", "").strip(),
         scavio_api_key=os.getenv("SCAVIO_API_KEY", "").strip(),
+        apify_token=os.getenv("APIFY_TOKEN", "").strip(),
+        apify_country_code=os.getenv("APIFY_COUNTRY_CODE", "").strip(),
+        nimble_api_key=os.getenv("NIMBLE_API_KEY", "").strip(),
         tinyfish_api_key=os.getenv("TINYFISH_API_KEY", "").strip(),
         reoon_api_key=os.getenv("REOON_API_KEY", "").strip(),
         zerobounce_api_key=os.getenv("ZEROBOUNCE_API_KEY", "").strip(),

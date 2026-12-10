@@ -1,0 +1,18 @@
+# ICP de Quolix para Colombia. Copia estos bloques a sellbird.local.yaml
+# (o a la pantalla "Tu empresa" del dashboard). Cada zona es una "ciudad" de
+# búsqueda; Sellbird combina industrias x zonas x variantes de palabra clave.
+icp:
+  industries:
+    - "inmobiliaria"
+  keyword_variants:
+    "inmobiliaria": ["finca raiz", "agencia inmobiliaria"]
+  company_size: "1-30 empleados"
+  titles: ["Gerente", "Director", "Propietario", "Gerente comercial"]
+  geography:
+    - "Chapinero, Bogotá"
+    - "Usaquén, Bogotá"
+    - "Cedritos, Bogotá"
+    - "Suba, Bogotá"
+    - "El Poblado, Medellín"
+    - "Laureles, Medellín"
+    - "Granada, Cali"

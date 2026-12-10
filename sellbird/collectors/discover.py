@@ -1460,6 +1460,119 @@ class ScavioSearch(ScavioProvider):
         return out
 
 
+class ApifyMaps(DiscoveryProvider):
+    """Google Maps through an Apify actor: a LATAM-friendly source.
+
+    Apify runs the scraper on its own servers, so nothing here needs a
+    browser. The run is started, polled and its dataset read, each request
+    with a 30 second limit; the token travels in a header, never in a URL.
+    Phones are normalised to E.164 for the country searched.
+    """
+
+    key = "apify_maps"
+    label = "Apify Google Maps"
+    kind = "listings"
+    blurb = ("Google Maps places for a search, run on Apify's servers: name, "
+             "phone, website, address, category and rating. Good coverage of "
+             "small businesses in Latin America, where OpenStreetMap is thin.")
+    cost_note = "about $4 per 1,000 places (Apify bills per place scraped)"
+    free_tier = "Apify's monthly free credit"
+    signup_url = "https://console.apify.com/account/integrations"
+    env_keys = ("apify_token",)
+    caveat = ("No email addresses. Sellbird finds those from each website in a "
+              "later stage. Prices are Apify's and can change: check their page.")
+
+    API = "https://api.apify.com/v2"
+    ACTOR = "compass~crawler-google-places"
+    PLACE_COST = 0.004
+    REQUEST_TIMEOUT = 30.0
+    RETRIES = 3
+    POLL_SECONDS = 5.0
+    RUN_DEADLINE = 600.0
+
+    def estimate(self, queries):
+        return sum(self.PLACE_COST * q.limit for q in queries)
+
+    async def _call(self, client, env, method, path, **kw):
+        """One Apify request with exponential retries on 429/5xx/network errors."""
+        headers = {"Authorization": f"Bearer {env['apify_token']}"}
+        last = ""
+        for attempt in range(self.RETRIES + 1):
+            try:
+                r = await client.request(method, f"{self.API}{path}",
+                                         headers=headers,
+                                         timeout=self.REQUEST_TIMEOUT, **kw)
+            except httpx.TransportError as e:
+                last = type(e).__name__
+            else:
+                if r.status_code in (401, 402, 403):
+                    raise ProviderExhausted(
+                        f"Apify {r.status_code}: check APIFY_TOKEN and your "
+                        "Apify credit.")
+                if r.status_code == 429 or r.status_code >= 500:
+                    last = f"HTTP {r.status_code}"
+                else:
+                    r.raise_for_status()
+                    return r.json()
+            if attempt < self.RETRIES:
+                await asyncio.sleep(2 ** attempt)
+        raise RuntimeError(f"Apify did not answer ({last})")
+
+    async def fetch(self, client, env, query):
+        from sellbird.phones import normalize_phone
+
+        country = (env.get("apify_country_code") or "co").strip().lower()
+        run = (await self._call(
+            client, env, "POST", f"/acts/{self.ACTOR}/runs",
+            json={
+                "searchStringsArray": [query.keyword()],
+                "maxCrawledPlacesPerSearch": max(1, min(query.limit, 100)),
+                "countryCode": country,
+                "language": "es",
+                "scrapeContacts": False,
+            }))["data"]
+        waited = 0.0
+        while run.get("status") != "SUCCEEDED":
+            if run.get("status") in ("FAILED", "ABORTED", "TIMED-OUT"):
+                raise RuntimeError(f"Apify run ended as {run.get('status')}")
+            if waited >= self.RUN_DEADLINE:
+                raise RuntimeError("Apify run took too long")
+            await asyncio.sleep(self.POLL_SECONDS)
+            waited += self.POLL_SECONDS
+            run = (await self._call(client, env, "GET",
+                                    f"/actor-runs/{run['id']}"))["data"]
+        items = await self._call(
+            client, env, "GET", f"/datasets/{run['defaultDatasetId']}/items",
+            params={"format": "json", "clean": "true", "limit": query.limit})
+        self.last_cost = self.PLACE_COST * len(items)
+
+        out = []
+        for item in items:
+            name = item.get("title") or ""
+            place_id = item.get("placeId") or ""
+            if not name or not place_id:
+                continue
+            site = item.get("website") or ""
+            phone = item.get("phone") or item.get("phoneUnformatted") or ""
+            parsed = normalize_phone(phone, country.upper())
+            out.append(Business(
+                name=name,
+                domain=normalize_domain(site),
+                website=site,
+                phone=parsed.e164 or phone,
+                address=item.get("address") or "",
+                location=item.get("city") or query.location,
+                category=item.get("categoryName") or "",
+                rating=item.get("totalScore"),
+                review_count=item.get("reviewsCount"),
+                has_website=bool(site),
+                external_id=f"apify:{place_id}",
+                source_url=item.get("url") or site,
+                provider=self.key,
+            ))
+        return out
+
+
 PROVIDERS: dict[str, DiscoveryProvider] = {
     p.key: p for p in (
         OpenStreetMap(),
@@ -1470,6 +1583,7 @@ PROVIDERS: dict[str, DiscoveryProvider] = {
         Serper(),
         ScavioMaps(),
         ScavioSearch(),
+        ApifyMaps(),
     )
 }
 

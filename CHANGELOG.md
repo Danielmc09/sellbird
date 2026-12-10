@@ -9,12 +9,11 @@ minor versions can still change behaviour.
 
 ### Added
 
-- **Quolix engine, SPEC 00 and 01 (`src/`, `workspaces/quolix/`).** Ingestion
-  of real-estate agencies from Google Maps (Apify) with website enrichment
-  (Nimbleway), a LATAM phone normaliser, SSRF checks, PII-masked logging,
-  SQLite in WAL mode with idempotent upserts, and one unified lead status enum.
-  Run it with `python -m src.pipelines.ingest --dry-run`. The specs live in
-  `specs/`.
+- **Apify Google Maps discovery provider** (`apify_maps`), with LATAM phone
+  normalisation to E.164 (`sellbird/phones.py`). Set `APIFY_TOKEN` in `.env`.
+- **Docker image for the CRM engine without Playwright** (`Dockerfile.crm`,
+  `docker-compose.crm.yml`), with the dashboard published to this machine
+  only. See `docs/crm.md` and `specs/`.
 
 ### Fixed
 

@@ -1,40 +1,62 @@
-# SPEC 00: Arquitectura Global, Restricciones y Seguridad (Fork Sellbird - MVP Lean)
+# SPEC 00: Sellbird como núcleo, restricciones y entorno
 
-## 1. Objetivo del Proyecto
-Adaptar el repositorio base `ethanplusai/sellbird` (ex-Harvey) para construir un motor liviano de prospección B2B omnicanal (Email + WhatsApp) enfocado inicialmente en **Quolix** (agente IA de agendamiento y ventas por WhatsApp para pymes inmobiliarias en LATAM, empezando por Colombia), pero estructurado por `workspaces/` para escalar luego a otros productos sin reescribir el núcleo.
+## Intención
+Usar Sellbird (fork `Danielmc09/sellbird`) como motor de prospección **multi-proyecto** y
+extenderlo para LATAM (Colombia primero): más fuentes de descubrimiento, teléfonos/WhatsApp, HubSpot.
+La infraestructura es genérica (`crm`); cada proyecto (Quolix, Zenlo, Wazenda...) es solo un
+workspace en `workspaces/<proyecto>/`. Primer proyecto: Quolix (agente de IA por WhatsApp para
+pymes inmobiliarias).
 
-## 2. Arquitectura MVP Lean (Restricción Crítica de Infraestructura)
-- **CERO navegadores en VPS:** Prohibido instalar o ejecutar Playwright, Puppeteer o Chromium dentro de nuestros contenedores o VPS. Toda la extracción web y de Google Maps se delega vía API a **Apify** y **Nimbleway**.
-- **Sin servicios pesados 24/7:** Usar **SQLite** (modo WAL activado) en lugar de PostgreSQL/Redis para esta fase MVP. El motor corre como tareas por lotes (*batch/cron*) en horarios laborales, salvo un micro-endpoint ligero (FastAPI) para recibir webhooks de respuestas y salud.
-- **CRM Central en la Nube:** **HubSpot CRM** es la fuente de verdad comercial para el equipo. Sellbird actúa como motor de ejecución y sincroniza estados/contactos con HubSpot vía API.
-- **Stack:** Python 3.11+, `uv` para gestión de dependencias, Docker ligero (`python:3.11-slim`), `pydantic` v2 para validación estricta de datos.
+## Contexto
+- Sellbird ya aporta: `collectors/discover.py` (interfaz `DiscoveryProvider`, estimación de costo,
+  tope de gasto), lectura de sitios con `public_http.py` (anti-SSRF con DNS fijado), correo
+  (Gmail/M365/SMTP) con cola de aprobación (`outbox`), límites, horario de silencio, parada al
+  responder, rebotes, `suppressions`, eventos/webhooks salientes y dashboard (`sellbird dashboard`).
+- Datos: `data/sellbird.db` (tablas `companies`, `prospects`, `outbox`, `observations`...).
+- Etapas de persona: `new -> talking -> meeting_booked -> proposal -> won/lost` (`deals.py`).
+- Configuración por producto: `sellbird.yaml`, `skills/`, `prompts/`. Lo de cada proyecto vive en
+  `workspaces/<proyecto>/` y se aplica sobre esos mecanismos.
 
-## 3. Reglas de Seguridad y DevSecOps (Obligatorias en cada PR/Commit)
-- **Cero secretos en código o `.env` versionados:** Toda credencial (`APIFY_TOKEN`, `NIMBLE_API_KEY`, `HUBSPOT_TOKEN`, `WHATSAPP_TOKEN`, `SMTP_PASS`) se lee únicamente de variables de entorno en tiempo de ejecución. Incluir configuración para `gitleaks`.
-- **Protección Anti-SSRF:** Cualquier URL extraída de Google Maps o webs de terceros debe validarse antes de ser consultada: bloquear esquemas distintos a `http/https` y bloquear resolución DNS hacia rangos privados/loopback (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`).
-- **Higiene de Logs (Ley 1581 Habeas Data):** Prohibido imprimir teléfonos completos, correos electrónicos, cuerpos de mensajes o tokens en `stdout`/logs. Implementar un filtro de enmascaramiento (ej. `+57300***4567`).
-- **Contenedores Endurecidos:** Todo `Dockerfile` debe ejecutar con usuario no-root (`USER appuser`), sin paquetes innecesarios, y pasar auditoría con `bandit`, `semgrep`, `checkov` y `trivy`.
+## Restricciones
+1. **Sin navegadores en producción.** La imagen Docker no instala Playwright/Chromium ni
+   ejecuta `playwright install`. LinkedIn (`integrations/linkedin.py`) queda desactivado.
+2. **Todo en Docker.** Nada se instala en la máquina del usuario. Contenedor no-root,
+   sistema de archivos de solo lectura salvo `/app/data`, `cap_drop: ALL`.
+3. **Cero secretos versionados.** Claves solo por `.env`/variables de entorno (ya ignorado por git);
+   `gitleaks` en CI sobre los commits nuevos.
+4. **Anti-SSRF.** Toda URL de terceros se lee con `public_http`; no se escribe un segundo guardián.
+5. **Logs sin PII** (Ley 1581): teléfonos, correos, cuerpos de mensaje y tokens enmascarados
+   (`+57300***4567`).
+6. **Aprobación humana por defecto** para todo mensaje saliente, en todos los canales.
+7. **Repo público:** ni datos reales de personas o negocios en código, tests, docs o PR
+   (`CONTRIBUTING.md`). Fixtures ficticios (`example.com`).
+8. **Cambios mínimos en `sellbird/`:** extender con clases/módulos nuevos; no reescribir el núcleo
+   para poder seguir recibiendo mejoras de upstream. Licencia AGPL-3.0 se mantiene.
+9. **Cerebro (Claude Max vs Codex):** decisión pendiente del usuario; nada de esta spec depende de ella.
 
-## 4. Estructura de Carpetas Esperada
-```text
-/
-├── workspaces/
-│   └── quolix/
-│       ├── markets.yaml        # Países, ciudades, barrios y prefijos (CO primero)
-│       ├── avatars.yaml        # Definición de avatares inmobiliarios, canales y tonos
-│       ├── knowledge_base.md   # Propuesta de valor, objeciones y límites de Quolix
-│       └── prompts/            # Plantillas de prompts para Email y WhatsApp
-├── src/
-│   ├── core/                   # Modelos Pydantic, SQLite WAL, seguridad/SSRF, logger
-│   ├── providers/
-│   │   ├── discovery/          # Interfaces y adaptadores: ApifyProvider, NimbleProvider
-│   │   ├── messaging/          # Adaptadores Email (SMTP/IMAP) y WhatsApp Gateway
-│   │   └── crm/                # HubSpotClient (sincronización bidireccional)
-│   ├── pipelines/              # Batch jobs: ingest, enrich, outreach, inbound_sync
-│   └── api/                    # Micro-servidor FastAPI solo para webhooks entrantes
-├── tests/                      # Unit tests, integration mocks y evals
-└── specs/                      # Especificaciones del proyecto
-```
+## Ejecución
+- `Dockerfile.crm` + `docker-compose.crm.yml`: imagen `python:3.11-slim` que instala las
+  dependencias de Sellbird salvo Playwright, usuario `appuser`, home de Sellbird en el volumen
+  `crm-home` y dashboard publicado solo en `127.0.0.1:5555`. El dashboard de Sellbird se niega
+  a escuchar fuera de loopback; `scripts/crm_entry.py` reenvía el puerto interno 5556 al 5555
+  del propio contenedor.
+- Lista blanca de contexto en `Dockerfile.crm.dockerignore`; claves en `crm.env` (ignorado por git).
+- Motor paralelo `src/` retirado.
 
-## 5. Criterio de Aceptación Global
-Claude Code NO debe modificar carpetas fuera del alcance de la spec activa ni agregar dependencias pesadas sin justificación explícita. Antes de dar por terminada cada spec, debe ejecutar `pytest`, `bandit -r src/` y verificar que no haya errores de tipado o linting.
+## Evals
+1. La imagen se construye sin Playwright: `pip list` dentro del contenedor no lo contiene y
+   `~/.cache/ms-playwright` no existe.
+2. `docker compose -f docker-compose.crm.yml run --rm crm status` arranca como usuario no-root (`id -u` != 0).
+3. `sellbird dashboard` responde 200 en `127.0.0.1:5555` dentro del contenedor.
+4. Test de empaquetado: `pytest tests/test_packaging.py` pasa; ningún módulo importa `playwright`
+   al nivel superior (grep en CI).
+5. `bandit -r sellbird/ extensions` sin hallazgos nuevos y `gitleaks` limpio.
+
+## Reparación
+- Si algo importa Playwright al arrancar: volverlo importación diferida y cubrirlo con el test del eval 4.
+- Si el dashboard no abre: revisar que escuche en `0.0.0.0` dentro del contenedor y que el puerto
+  se publique solo a `127.0.0.1` en el host.
+- Si falla escritura en `/app/data`: el volumen debe heredar `appuser`; no usar `chmod 777`.
+
+## Evidencia
+Salida de los 5 evals pegada en el PR, y captura/descripción del dashboard abierto desde Docker.
