@@ -883,6 +883,11 @@ class ProfileCollector:
             return ""
         if resp.status_code in (200, 202, 403, 429, 503) and looks_like_challenge(
                 resp.text or "", resp.status_code):
+            # Optional: have Nimbleway read the page from its own network.
+            from sellbird.integrations import nimble
+            html = await nimble.fallback_html(url)
+            if html and not looks_like_challenge(html):
+                return html
             self.challenged.add(urlparse(url).netloc.lower().removeprefix("www."))
             return ""
         if resp.status_code != 200:
