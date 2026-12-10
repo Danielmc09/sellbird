@@ -9,6 +9,17 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Ways to reach a business, read from its own site**: a WhatsApp-capable mobile
+  (wa.me links, `tel:` links, footer), landline, published email, Instagram and
+  whether the site has a WhatsApp button (new signals `WHATSAPP_NUMBER`,
+  `PHONE_LANDLINE`, `SITE_EMAIL`, `INSTAGRAM_URL`, `WHATSAPP_WIDGET`). Profiling tries the
+  homepage, then the contact page, then (with `NIMBLE_API_KEY`, only if both gave
+  nothing) a Nimbleway-rendered copy. The company register gains `phone`,
+  `phone_type`, `whatsapp`, `site_emails`, `instagram` and `whatsapp_button`, and a
+  mobile number counts as a way to reach a company in its fit score.
+- **`icp.exclude_domains` / `icp.exclude_names`** keep chains and franchises out of
+  discovery, and property portals are filtered as directories.
+
 - **`sellbird workspace list | apply NAME`**: loads a project's `icp`, `product`,
   `persona` and `writer` from `workspaces/NAME/workspace.yaml` into
   `sellbird.local.yaml`. It can never change sending or compliance settings.

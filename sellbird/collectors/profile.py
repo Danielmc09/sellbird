@@ -125,6 +125,10 @@ _CAREERS_ANCHOR = re.compile(r"^(careers?|jobs|join us|join (our|the) team|we['â
 # Roles recorded per company from a board. The first few say it; twenty rows
 # of "Account Executive, <city>" don't say more.
 MAX_BOARD_ROLES = 5
+CHANNEL_CODES = ("WHATSAPP_NUMBER", "PHONE_LANDLINE", "SITE_EMAIL",
+                 "INSTAGRAM_URL", "WHATSAPP_WIDGET")
+CHANNEL_PATHS = ("/contacto", "/contactenos", "/contactanos", "/contact",
+                 "/contact-us", "/nosotros")
 CONTACT_PATHS = ("/contact", "/contact-us", "/get-a-quote", "/free-estimate",
                  "/request-estimate", "/quote")
 
@@ -875,6 +879,34 @@ class ProfileCollector:
         if self._client:
             await self._client.aclose()
 
+    async def _channels(self, site: str, home: str, add) -> None:
+        """Read the ways to reach the business: the homepage first, then its
+        contact page, then (only when Nimbleway is configured and both came
+        up empty, as with a page built in the browser) a rendered copy."""
+        from sellbird.contacts import extract_channels
+        from sellbird.integrations import nimble
+        found = extract_channels(home)
+        if not found.any():
+            _, page = await self._first_present(site, CHANNEL_PATHS)
+            if page:
+                more = extract_channels(page)
+                if more.any():
+                    found = more
+                    found.widget = found.widget or extract_channels(home).widget
+        if not found.any() and nimble.configured():
+            rendered = await nimble.fallback_html(site)
+            if rendered:
+                found = extract_channels(rendered)
+        for number in found.whatsapp:
+            add("WHATSAPP_NUMBER", text=number)
+        for number in found.landlines:
+            add("PHONE_LANDLINE", text=number)
+        for email in found.emails:
+            add("SITE_EMAIL", text=email)
+        if found.instagram:
+            add("INSTAGRAM_URL", text=found.instagram)
+        add("WHATSAPP_WIDGET", num=1 if found.widget else 0)
+
     async def _get(self, url: str) -> str:
         try:
             resp = await self._client.get(url)
@@ -1284,6 +1316,14 @@ class ProfileCollector:
                 curl, chtml = await self._first_present(site, CONTACT_PATHS)
                 if chtml and re.search(r"(?is)<form\b", _strip_code(chtml)):
                     add("CONTACT_FORM_URL", text=curl, url=curl)
+
+        # how to reach them: WhatsApp-capable mobile, landline, published
+        # email, Instagram, and whether the site has a WhatsApp button
+        if any(self.wants(c) for c in CHANNEL_CODES):
+            try:
+                await self._channels(site, home, add)
+            except Exception as e:
+                logger.info(f"profile: {domain} contact channels unread: {type(e).__name__}: {e}")
 
         # open roles â†’ hiring intent. The job-board feed when their site
         # links one (titles, departments and dates for every role), else
