@@ -23,7 +23,7 @@ sin que reciba ambos el mismo día y parando todo al primer indicio de respuesta
    portales externos, atención lenta); `fit_score` y secuencia recomendada (`WA_FIRST`, `EMAIL_FIRST`,
    `EMAIL_ONLY`, `WA_ONLY`).
 3. Reglas de cadencia en una función pura (`cadence.py`) con la regla de un canal por día y horario por país.
-4. Mapeo de etapas Sellbird <-> estados Quolix en un solo módulo.
+4. Mapeo de etapas Sellbird <-> estados del CRM en un solo módulo.
 
 ## Evals
 1. **Freno omnicanal:** lead con toque 2 de correo y toque 3 de WhatsApp pendientes; llega respuesta por

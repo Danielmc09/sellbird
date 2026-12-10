@@ -32,10 +32,10 @@ limpios y WhatsApp candidato, y que esos leads aparezcan en su dashboard como cu
    formato `icp:` de Sellbird; ya produce las `DiscoveryQuery` sin código nuevo.
 4. `NimbleFetcher`: alternativa a `public_http` para el paso de perfil, activada solo con `NIMBLE_API_KEY`
    y con la URL ya validada por Sellbird.
-5. Eliminado el motor paralelo `src/` y sus evals; los casos viven en `tests/test_quolix_discovery.py`.
+5. Eliminado el motor paralelo `src/` y sus evals; los casos viven en `tests/test_latam_discovery.py`.
    Estado: pasos 1-3 y 5 hechos; el paso 4 (Nimbleway) queda para el siguiente PR.
 
-## Evals (`tests/test_quolix_discovery.py`, sin red real)
+## Evals (`tests/test_latam_discovery.py`, sin red real)
 1. **Teléfonos CO:** 10 formatos sucios con resultado exacto (`310 555 1234`, `031 6012345`,
    `+57 (320) 999-8877`, `576042223344`, `0057 315 777 8899`, `(601) 744 5566`, cortos, texto, vacío,
    `+57 360 123 4567`).

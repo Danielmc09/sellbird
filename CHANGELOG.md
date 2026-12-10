@@ -11,9 +11,9 @@ minor versions can still change behaviour.
 
 - **Apify Google Maps discovery provider** (`apify_maps`), with LATAM phone
   normalisation to E.164 (`sellbird/phones.py`). Set `APIFY_TOKEN` in `.env`.
-- **Docker image for Quolix without Playwright** (`Dockerfile.quolix`,
-  `docker-compose.quolix.yml`), with the dashboard published to this machine
-  only. See `docs/quolix.md` and `specs/`.
+- **Docker image for the CRM engine without Playwright** (`Dockerfile.crm`,
+  `docker-compose.crm.yml`), with the dashboard published to this machine
+  only. See `docs/crm.md` and `specs/`.
 
 ### Fixed
 

@@ -1461,7 +1461,7 @@ class ScavioSearch(ScavioProvider):
 
 
 class ApifyMaps(DiscoveryProvider):
-    """Google Maps through an Apify actor: the Quolix / LATAM source.
+    """Google Maps through an Apify actor: a LATAM-friendly source.
 
     Apify runs the scraper on its own servers, so nothing here needs a
     browser. The run is started, polled and its dataset read, each request

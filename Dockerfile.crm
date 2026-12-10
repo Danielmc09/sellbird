@@ -1,9 +1,9 @@
-# Sellbird for Quolix: the full app WITHOUT Playwright or any browser.
-# Build: docker compose -f docker-compose.quolix.yml build
+# Sellbird as the multi-project CRM engine: the full app WITHOUT Playwright or any browser.
+# Build: docker compose -f docker-compose.crm.yml build
 FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 \
-    SELLBIRD_HOME=/home/appuser/quolix
+    SELLBIRD_HOME=/home/appuser/crm
 
 WORKDIR /build
 COPY pyproject.toml README.md ./
@@ -23,14 +23,14 @@ PY
 RUN pip install -r /tmp/requirements.txt && pip install --no-deps . \
     && pip uninstall -y playwright 2>/dev/null || true
 
-COPY scripts/quolix_entry.py /usr/local/bin/quolix_entry.py
+COPY scripts/crm_entry.py /usr/local/bin/crm_entry.py
 
 # The home (data, .env, local config) lives in a volume owned by appuser.
 RUN useradd --create-home --uid 10001 appuser \
     && mkdir -p "$SELLBIRD_HOME" && chown -R appuser:appuser /home/appuser
 USER appuser
-WORKDIR /home/appuser/quolix
-VOLUME ["/home/appuser/quolix"]
+WORKDIR /home/appuser/crm
+VOLUME ["/home/appuser/crm"]
 
-ENTRYPOINT ["python", "/usr/local/bin/quolix_entry.py"]
+ENTRYPOINT ["python", "/usr/local/bin/crm_entry.py"]
 CMD ["dashboard"]

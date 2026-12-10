@@ -1,4 +1,4 @@
-# Specs de Quolix sobre Sellbird
+# Specs del CRM multi-proyecto sobre Sellbird
 
 Sellbird es el **núcleo** (descubrimiento, análisis de sitios, calificación, redacción,
 aprobación humana, seguimientos, bajas, rebotes y dashboard). Todo lo nuestro son

@@ -1,4 +1,4 @@
-"""Container entrypoint for the Quolix image.
+"""Container entrypoint for the CRM image.
 
 Sellbird's dashboard refuses any bind except loopback, on purpose. Inside a
 container that loopback is unreachable from the host, so this script forwards

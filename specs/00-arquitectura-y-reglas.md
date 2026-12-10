@@ -1,9 +1,11 @@
 # SPEC 00: Sellbird como núcleo, restricciones y entorno
 
 ## Intención
-Usar Sellbird (fork `Danielmc09/sellbird`) como motor de prospección de Quolix y extenderlo
-para LATAM (Colombia primero): más fuentes de descubrimiento, teléfonos/WhatsApp, HubSpot.
-Quolix = agente de IA por WhatsApp para pymes inmobiliarias.
+Usar Sellbird (fork `Danielmc09/sellbird`) como motor de prospección **multi-proyecto** y
+extenderlo para LATAM (Colombia primero): más fuentes de descubrimiento, teléfonos/WhatsApp, HubSpot.
+La infraestructura es genérica (`crm`); cada proyecto (Quolix, Zenlo, Wazenda...) es solo un
+workspace en `workspaces/<proyecto>/`. Primer proyecto: Quolix (agente de IA por WhatsApp para
+pymes inmobiliarias).
 
 ## Contexto
 - Sellbird ya aporta: `collectors/discover.py` (interfaz `DiscoveryProvider`, estimación de costo,
@@ -12,8 +14,8 @@ Quolix = agente de IA por WhatsApp para pymes inmobiliarias.
   responder, rebotes, `suppressions`, eventos/webhooks salientes y dashboard (`sellbird dashboard`).
 - Datos: `data/sellbird.db` (tablas `companies`, `prospects`, `outbox`, `observations`...).
 - Etapas de persona: `new -> talking -> meeting_booked -> proposal -> won/lost` (`deals.py`).
-- Configuración por producto: `sellbird.yaml`, `skills/`, `prompts/`. Lo de Quolix vive en
-  `workspaces/quolix/` y se aplica sobre esos mecanismos.
+- Configuración por producto: `sellbird.yaml`, `skills/`, `prompts/`. Lo de cada proyecto vive en
+  `workspaces/<proyecto>/` y se aplica sobre esos mecanismos.
 
 ## Restricciones
 1. **Sin navegadores en producción.** La imagen Docker no instala Playwright/Chromium ni
@@ -33,18 +35,18 @@ Quolix = agente de IA por WhatsApp para pymes inmobiliarias.
 9. **Cerebro (Claude Max vs Codex):** decisión pendiente del usuario; nada de esta spec depende de ella.
 
 ## Ejecución
-- `Dockerfile.quolix` + `docker-compose.quolix.yml`: imagen `python:3.11-slim` que instala las
+- `Dockerfile.crm` + `docker-compose.crm.yml`: imagen `python:3.11-slim` que instala las
   dependencias de Sellbird salvo Playwright, usuario `appuser`, home de Sellbird en el volumen
-  `quolix-home` y dashboard publicado solo en `127.0.0.1:5555`. El dashboard de Sellbird se niega
-  a escuchar fuera de loopback; `scripts/quolix_entry.py` reenvía el puerto interno 5556 al 5555
+  `crm-home` y dashboard publicado solo en `127.0.0.1:5555`. El dashboard de Sellbird se niega
+  a escuchar fuera de loopback; `scripts/crm_entry.py` reenvía el puerto interno 5556 al 5555
   del propio contenedor.
-- Lista blanca de contexto en `Dockerfile.quolix.dockerignore`; claves en `quolix.env` (ignorado por git).
+- Lista blanca de contexto en `Dockerfile.crm.dockerignore`; claves en `crm.env` (ignorado por git).
 - Motor paralelo `src/` retirado.
 
 ## Evals
 1. La imagen se construye sin Playwright: `pip list` dentro del contenedor no lo contiene y
    `~/.cache/ms-playwright` no existe.
-2. `docker compose -f docker-compose.quolix.yml run --rm quolix status` arranca como usuario no-root (`id -u` != 0).
+2. `docker compose -f docker-compose.crm.yml run --rm crm status` arranca como usuario no-root (`id -u` != 0).
 3. `sellbird dashboard` responde 200 en `127.0.0.1:5555` dentro del contenedor.
 4. Test de empaquetado: `pytest tests/test_packaging.py` pasa; ningún módulo importa `playwright`
    al nivel superior (grep en CI).

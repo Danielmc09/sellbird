@@ -1,4 +1,4 @@
-"""Quolix discovery: LATAM phones and the Apify Maps provider (no real network)."""
+"""LATAM discovery: LATAM phones and the Apify Maps provider (no real network)."""
 
 import json
 import os
