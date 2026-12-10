@@ -9,6 +9,10 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **`sellbird workspace list | apply NAME`**: loads a project's `icp`, `product`,
+  `persona` and `writer` from `workspaces/NAME/workspace.yaml` into
+  `sellbird.local.yaml`. It can never change sending or compliance settings.
+
 - **Nimbleway as an optional page reader** (`NIMBLE_API_KEY`): a site that
   answers with a bot challenge is read through Nimbleway instead of being
   marked blocked. The URL is checked against the public-website boundary first.

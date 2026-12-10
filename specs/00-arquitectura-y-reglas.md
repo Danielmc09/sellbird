@@ -40,6 +40,9 @@ pymes inmobiliarias).
   `crm-home` y dashboard publicado solo en `127.0.0.1:5555`. El dashboard de Sellbird se niega
   a escuchar fuera de loopback; `scripts/crm_entry.py` reenvía el puerto interno 5556 al 5555
   del propio contenedor.
+- `sellbird workspace apply <proyecto>` carga `workspaces/<proyecto>/workspace.yaml` (solo `icp`, `product`,
+  `persona`, `writer`; nunca `channels` ni `compliance`). Un home de Sellbird = un proyecto; para dos proyectos
+  a la vez, un contenedor y un volumen por proyecto.
 - Lista blanca de contexto en `Dockerfile.crm.dockerignore`; claves en `crm.env` (ignorado por git).
 - Motor paralelo `src/` retirado.
 

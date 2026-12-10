@@ -3,7 +3,8 @@
 FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 \
-    SELLBIRD_HOME=/home/appuser/crm
+    SELLBIRD_HOME=/home/appuser/crm \
+    SELLBIRD_WORKSPACES=/usr/local/share/crm/workspaces
 
 WORKDIR /build
 COPY pyproject.toml README.md ./
@@ -12,6 +13,7 @@ COPY harvey/ harvey/
 COPY prompts/ prompts/
 COPY skills/ skills/
 COPY sellbird.yaml .env.example ./
+COPY workspaces/ /usr/local/share/crm/workspaces/
 
 # Install every dependency except playwright (only LinkedIn prospecting uses
 # it, and it is imported on demand), then the package itself without deps.
