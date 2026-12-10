@@ -1,7 +1,0 @@
-[
-  {"placeId": "plc_001", "title": "Inmobiliaria Ejemplo Uno", "address": "Calle 1 # 2-3, Chapinero", "city": "Bogotá", "website": "https://uno.example.com/", "phone": "310 555 1234", "categoryName": "Inmobiliaria", "url": "https://maps.example.com/1"},
-  {"placeId": "plc_002", "title": "Finca Raiz Ejemplo Dos", "address": "Carrera 7 # 8-9", "city": "Bogotá", "website": "https://dos.example.net", "phone": "(601) 744 5566"},
-  {"placeId": "plc_003", "title": "Bienes Ejemplo Tres", "address": "Av. 1", "city": "Bogotá", "website": null, "phone": "+57 (320) 999-8877"},
-  {"placeId": "plc_004", "title": "Sin Contacto Cuatro", "address": "Av. 2", "city": "Bogotá", "website": null, "phone": "601 234"},
-  {"placeId": "plc_005", "title": "Sucursal Uno Bis", "address": "Calle 9", "city": "Bogotá", "website": "https://www.uno.example.com/sede", "phone": null}
-]

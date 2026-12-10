@@ -1,0 +1,19 @@
+# Build context for Dockerfile.quolix: only what its COPY lines need.
+# Never claves, historial Git, bases de datos ni entornos.
+**
+!Dockerfile.quolix
+!pyproject.toml
+!README.md
+!sellbird/
+!sellbird/**
+!harvey/
+!harvey/**
+!prompts/
+!prompts/**
+!skills/
+!skills/**
+!sellbird.yaml
+!.env.example
+!scripts/quolix_entry.py
+**/__pycache__
+**/*.pyc

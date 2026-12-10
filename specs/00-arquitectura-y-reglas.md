@@ -33,17 +33,18 @@ Quolix = agente de IA por WhatsApp para pymes inmobiliarias.
 9. **Cerebro (Claude Max vs Codex):** decisión pendiente del usuario; nada de esta spec depende de ella.
 
 ## Ejecución
-- `Dockerfile.quolix` + `docker-compose.quolix.yml`: imagen `python:3.11-slim`, instala el paquete
-  sin Playwright, usuario `appuser`, volumen `quolix-data` en `/app/data`, dashboard en
-  `127.0.0.1:5555`.
-- `.dockerignore` de esa imagen con lista blanca; `engine.env` (ignorado) para claves.
-- Retirar el motor paralelo `src/` y su Dockerfile (`Dockerfile.engine`) cuando el provider
-  de la SPEC 01 lo reemplace.
+- `Dockerfile.quolix` + `docker-compose.quolix.yml`: imagen `python:3.11-slim` que instala las
+  dependencias de Sellbird salvo Playwright, usuario `appuser`, home de Sellbird en el volumen
+  `quolix-home` y dashboard publicado solo en `127.0.0.1:5555`. El dashboard de Sellbird se niega
+  a escuchar fuera de loopback; `scripts/quolix_entry.py` reenvía el puerto interno 5556 al 5555
+  del propio contenedor.
+- Lista blanca de contexto en `Dockerfile.quolix.dockerignore`; claves en `quolix.env` (ignorado por git).
+- Motor paralelo `src/` retirado.
 
 ## Evals
 1. La imagen se construye sin Playwright: `pip list` dentro del contenedor no lo contiene y
    `~/.cache/ms-playwright` no existe.
-2. `docker compose run --rm quolix status` arranca como usuario no-root (`id -u` != 0).
+2. `docker compose -f docker-compose.quolix.yml run --rm quolix status` arranca como usuario no-root (`id -u` != 0).
 3. `sellbird dashboard` responde 200 en `127.0.0.1:5555` dentro del contenedor.
 4. Test de empaquetado: `pytest tests/test_packaging.py` pasa; ningún módulo importa `playwright`
    al nivel superior (grep en CI).

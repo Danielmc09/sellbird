@@ -1,0 +1,36 @@
+# Sellbird for Quolix: the full app WITHOUT Playwright or any browser.
+# Build: docker compose -f docker-compose.quolix.yml build
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 \
+    SELLBIRD_HOME=/home/appuser/quolix
+
+WORKDIR /build
+COPY pyproject.toml README.md ./
+COPY sellbird/ sellbird/
+COPY harvey/ harvey/
+COPY prompts/ prompts/
+COPY skills/ skills/
+COPY sellbird.yaml .env.example ./
+
+# Install every dependency except playwright (only LinkedIn prospecting uses
+# it, and it is imported on demand), then the package itself without deps.
+RUN python - <<'PY' > /tmp/requirements.txt
+import tomllib
+deps = tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"]
+print("\n".join(d for d in deps if not d.lower().startswith("playwright")))
+PY
+RUN pip install -r /tmp/requirements.txt && pip install --no-deps . \
+    && pip uninstall -y playwright 2>/dev/null || true
+
+COPY scripts/quolix_entry.py /usr/local/bin/quolix_entry.py
+
+# The home (data, .env, local config) lives in a volume owned by appuser.
+RUN useradd --create-home --uid 10001 appuser \
+    && mkdir -p "$SELLBIRD_HOME" && chown -R appuser:appuser /home/appuser
+USER appuser
+WORKDIR /home/appuser/quolix
+VOLUME ["/home/appuser/quolix"]
+
+ENTRYPOINT ["python", "/usr/local/bin/quolix_entry.py"]
+CMD ["dashboard"]

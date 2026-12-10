@@ -1,21 +1,26 @@
-"""Normalizador de teléfonos LATAM a E.164 con clasificación de tipo.
+"""LATAM phone numbers to E.164, with a mobile / landline / invalid type.
 
-El tipo lo decide `phonenumbers` (metadatos de cada país), no prefijos fijos,
-para no quedar desactualizados cuando cambian los planes de numeración.
+The type comes from `phonenumbers` (per-country metadata), not hard-coded
+prefixes, so it keeps up when a numbering plan changes.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 
 import phonenumbers
 from phonenumbers import PhoneNumberFormat
 from phonenumbers import PhoneNumberType as PNT
 
-from src.core.status import PhoneType
 
-# Código de país ISO -> región de phonenumbers (por ahora idénticos).
+class PhoneType(StrEnum):
+    MOBILE = "MOBILE"
+    LANDLINE = "LANDLINE"
+    INVALID = "INVALID"
+
+
 _MOBILE_TYPES = {PNT.MOBILE}
 _LANDLINE_TYPES = {PNT.FIXED_LINE}
 # FIXED_LINE_OR_MOBILE: ambiguo en algunos países; no se asume móvil.

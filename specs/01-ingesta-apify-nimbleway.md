@@ -28,11 +28,12 @@ limpios y WhatsApp candidato, y que esos leads aparezcan en su dashboard como cu
    decidido por la librería (no por prefijos fijos); `031 6012345` = marcación antigua (03 + indicativo 1).
 2. `ApifyMaps` (provider `apify_maps`, `env_keys = ("apify_token",)`): inicia el actor, espera con
    polling, lee el dataset, devuelve `Business` con teléfono normalizado y `external_id=apify:<placeId>`.
-3. `workspaces/quolix/markets.yaml`: países, ciudades, zonas, términos; el comando de descubrimiento
-   los convierte en `DiscoveryQuery`.
+3. `workspaces/quolix/icp.example.yaml`: industrias, variantes y zonas (Chapinero, Usaquén...) en el
+   formato `icp:` de Sellbird; ya produce las `DiscoveryQuery` sin código nuevo.
 4. `NimbleFetcher`: alternativa a `public_http` para el paso de perfil, activada solo con `NIMBLE_API_KEY`
    y con la URL ya validada por Sellbird.
-5. Eliminar `src/` (motor paralelo) y `tests/test_spec01.py` al migrar sus casos.
+5. Eliminado el motor paralelo `src/` y sus evals; los casos viven en `tests/test_quolix_discovery.py`.
+   Estado: pasos 1-3 y 5 hechos; el paso 4 (Nimbleway) queda para el siguiente PR.
 
 ## Evals (`tests/test_quolix_discovery.py`, sin red real)
 1. **Teléfonos CO:** 10 formatos sucios con resultado exacto (`310 555 1234`, `031 6012345`,
