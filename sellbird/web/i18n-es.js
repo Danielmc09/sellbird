@@ -92,6 +92,35 @@ window.I18N_ES = {
   'Light': 'Claro', 'Dark': 'Oscuro', 'Match your computer': 'Igual que tu computador',
   'Match your computer, or pick light or dark': 'Igual que tu computador, o elige claro u oscuro',
   'Language': 'Idioma', 'Spanish or English': 'Español o inglés',
+  // Your path
+  'Your path': 'Tu ruta', 'All done': 'Todo listo',
+  'Connect your tools': 'Conectar herramientas', 'Find companies': 'Buscar empresas',
+  'Review the data': 'Revisar datos', 'Qualify': 'Calificar', 'Approve drafts': 'Aprobar borradores',
+  'Send': 'Enviar', 'Handle replies': 'Atender respuestas',
+  'Add your Apify and Nimbleway keys so Sellbird can find and read businesses.':
+    'Agrega tus claves de Apify y Nimbleway para que Sellbird encuentre y lea negocios.',
+  'Pick the market and run a search. It shows the cost first.': 'Elige el mercado y lanza una búsqueda. Antes te muestra el costo.',
+  'Sellbird reads each website for phones, WhatsApp, emails and Instagram.':
+    'Sellbird lee cada sitio web en busca de teléfonos, WhatsApp, correos e Instagram.',
+  'Confirm the signals that make a good prospect, so each company gets a fit score.':
+    'Confirma las señales que hacen buen prospecto, y cada empresa recibe su puntaje de encaje.',
+  'Read each email Sellbird wrote, then approve or reject it.': 'Lee cada correo que Sellbird escribió y apruébalo o recházalo.',
+  'Connect an inbox and let approved emails go out, inside your daily limit.':
+    'Conecta un buzón y deja salir los correos aprobados, dentro de tu límite diario.',
+  'Connect an inbox first, then approved emails can go out.': 'Conecta primero un buzón; después podrán salir los correos aprobados.',
+  'Read the answers and book meetings.': 'Lee las respuestas y agenda reuniones.',
+  'Open Sending and keys': 'Abrir Envío y claves', 'Open Companies': 'Abrir Empresas',
+  'Review signals': 'Revisar señales', 'Open the Outbox': 'Abrir la bandeja de salida',
+  'Open Inboxes': 'Abrir Buzones', 'Open Replies': 'Abrir Respuestas',
+  // Setup steps and Today
+  'Add your keys': 'Agrega tus claves', 'Connect your email': 'Conecta tu correo',
+  'Add a key for checking addresses': 'Agrega una clave para verificar correos',
+  'Install Sellbird': 'Instalar Sellbird', 'Tell Sellbird about your company': 'Cuéntale a Sellbird sobre tu empresa',
+  'Teach Sellbird your product': 'Enséñale tu producto a Sellbird',
+  'Your email and address-checking keys stay on this computer. Add them in Sending and keys.':
+    'Tus claves de correo y de verificación se quedan en este computador. Agrégalas en Envío y claves.',
+  'Emails sent': 'Correos enviados', 'Conversations': 'Conversaciones', 'nothing to approve': 'nada que aprobar',
+  'Add a key': 'Agregar clave', 'optional': 'opcional',
   // Lock screen
   'Dashboard locked': 'Panel bloqueado', 'Unlock': 'Desbloquear', 'Dashboard token': 'Token del panel',
   // Statuses
@@ -116,6 +145,11 @@ window.I18N_ES_PATTERNS = [
   [/^Page (\d+) of (\d+)$/, (m) => 'Página ' + m[1] + ' de ' + m[2]],
   [/^Fit (\d+) \/ 100$/, (m) => 'Encaje ' + m[1] + ' / 100'],
   [/^Requests today: (\d+), in total: (\d+)\.$/, (m) => 'Peticiones hoy: ' + m[1] + ', en total: ' + m[2] + '.'],
+  [/^(\d+) more steps? in Set up$/, (m) => m[1] + (m[1] === '1' ? ' paso más' : ' pasos más') + ' en Configuración'],
+  [/^Nothing new since yesterday\. (\d+) things? needs? you\.$/, (m) => 'Nada nuevo desde ayer. ' + m[1] + (m[1] === '1' ? ' cosa te necesita.' : ' cosas te necesitan.')],
+  [/^(\d+) needs? you$/, (m) => m[1] + (m[1] === '1' ? ' te necesita' : ' te necesitan')],
+  [/^Step (\d+) of (\d+)$/, (m) => 'Paso ' + m[1] + ' de ' + m[2]],
+  [/^(\d+) of (\d+) done$/, (m) => m[1] + ' de ' + m[2] + ' listos'],
   [/^(\d+) found$/, (m) => m[1] + ' encontradas'],
   [/^(\d+) booked$/, (m) => m[1] + ' agendadas'],
   [/^(\d+) to go$/, (m) => 'faltan ' + m[1]],

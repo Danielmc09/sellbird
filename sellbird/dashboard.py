@@ -4160,6 +4160,42 @@ def _require_approval_now() -> bool:
         return True
 
 
+@app.get("/api/journey")
+async def get_journey():
+    """The seven steps of working a market and which one you are on."""
+    from sellbird.journey import journey
+    state = _state()
+    await state.init_db()
+    env_vars = _read_env_file()
+
+    def on(k):
+        return bool((env_vars.get(k) or os.getenv(k, "")).strip())
+
+    async def count(sql):
+        rows = await query_db(sql)
+        return int(rows[0]["n"]) if rows else 0
+
+    counts = await state.count_prospects_by_status()
+    pending = await state.get_outbox(status="pending_review", limit=500)
+    approved = await state.get_outbox(status="approved", limit=500)
+    setup = await get_setup_status()
+    email_done = any(c.get("id") == "email_provider" and c.get("done")
+                     for c in (setup.get("checks", []) if isinstance(setup, dict) else []))
+    stats = {
+        "tools_connected": on("APIFY_TOKEN"),
+        "companies": await count("SELECT COUNT(*) AS n FROM companies"),
+        "unprofiled": await state.count_companies_needing_profile(),
+        "signals_confirmed": await count(
+            "SELECT COUNT(*) AS n FROM signal_codes WHERE status = 'confirmed'"),
+        "prospects": sum(counts.values()),
+        "outbox_pending": len(pending), "outbox_approved": len(approved),
+        "sent": await state.count_outbox_sent(),
+        "conversations": await count("SELECT COUNT(*) AS n FROM conversations"),
+        "email_connected": email_done,
+    }
+    return journey(stats)
+
+
 @app.get("/api/today")
 async def get_today():
     """What needs a human, right now.
