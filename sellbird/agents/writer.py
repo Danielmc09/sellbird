@@ -136,7 +136,8 @@ SEQUENCE_STYLE = """- Never be pushy or salesy. Be consultative and value-driven
 - Subject lines: lowercase, 2-5 words."""
 # Why the Writer stopped: Today and `sellbird status` show it.
 EMAIL_RULES_PROBLEM_KEY = "email_rules_problem"
-BUILT_IN_FOOTER = "- No postal address, unsubscribe or opt-out line: Sellbird adds them when it sends."
+BUILT_IN_FOOTER = ("- No postal address, source line, unsubscribe or opt-out line: Sellbird adds "
+                   "them when it sends.")
 
 
 def operator_rules_block(rules: str) -> str:
@@ -156,6 +157,23 @@ def operator_rules_block(rules: str) -> str:
         "conversation that never happened.\n"
         + rules
     )
+
+
+def language_block(config) -> str:
+    """Which language to write in, and how to address the reader (Spanish: usted, tú or vos)."""
+    writer = getattr(config, "writer", None)
+    lang = str(getattr(writer, "language", "") or "").lower()
+    if not lang.startswith("es"):
+        return ""
+    form = str(getattr(writer, "formality", "") or "").lower()
+    register = {
+        "usted": "Trátalo de usted (formal, cercano, sin rigidez).",
+        "tu": "Trátalo de tú.",
+        "vos": "Trátalo de vos, como se habla en Argentina.",
+    }.get(form, "Usa un trato neutro y respetuoso.")
+    return ("\n\nLANGUAGE: write the whole email (subject and body) in natural Latin American "
+            "Spanish, never a translation of English. " + register + " Keep every rule above "
+            "(length, no AI-sounding phrases, one question).")
 
 
 def offer_block(config) -> str:
@@ -188,6 +206,8 @@ def footer_rule(config, rules: str) -> str:
     lines = []
     if compliance.postal_address.strip():
         lines.append("- No postal address: Sellbird adds it under the email when it sends.")
+    if compliance.source_notice.strip():
+        lines.append("- No line about where you found their address: Sellbird adds it when it sends.")
     opt_out = compliance.opt_out_line.strip()
     if opt_out:
         lines.append(
@@ -612,6 +632,7 @@ class Writer:
         prompt += await self._feedback_block([prospect.id])
         rules = getattr(self, "email_rules", "")
         prompt += offer_block(self.config)
+        prompt += language_block(self.config)
         prompt += operator_rules_block(rules)
         if rules:
             shape = (
@@ -719,6 +740,7 @@ Pricing: {self.config.product.pricing}"""
         prompt += await self._feedback_block([])
         rules = getattr(self, "email_rules", "")
         prompt += offer_block(self.config)
+        prompt += language_block(self.config)
         prompt += operator_rules_block(rules)
         if rules:
             shape = (

@@ -292,6 +292,19 @@ def cmd_market(args):
     print(f"\n  Market {m.name} applied to {target}.")
     print(f"  {est['places']} cities, {est['queries']} searches, about ${est['cost']:.2f} with Apify.")
     print(f"  Rule: {m.rule}. {m.notes}")
+    from sellbird.config import load_config
+    from sellbird.market_rules import market_notice, suggested_lines
+    try:
+        loaded = load_config()
+        note = market_notice(loaded)
+        if note:
+            lines = suggested_lines(loaded)
+            print(f"\n  {note}")
+            print("  Suggested wording (yours to set under compliance: in the config file, after a lawyer checks it):")
+            print(f"    source_notice: \"{lines['source_notice']}\"")
+            print(f"    opt_out_line: \"{lines['opt_out_line']}\"")
+    except ConfigError:
+        pass
     print("  Next: sellbird discover --provider apify_maps --estimate\n")
 
 

@@ -176,6 +176,7 @@ def pre_send_check(
     kind: str = "sequence",
     postal_address: str = "",
     do_not_contact=(),
+    source_notice: str = "",
 ) -> GateResult:
     """Run every deterministic check. Returns ok=False with reasons on any hit.
 
@@ -235,6 +236,8 @@ def pre_send_check(
 
     if kind == "sequence" and postal_address.strip() and postal_address.strip() not in body:
         reasons.append("postal address footer missing")
+    if kind == "sequence" and source_notice.strip() and source_notice.strip() not in body:
+        reasons.append("source notice footer missing")
 
     # No HTML — Sellbird sends plain text only
     if re.search(r"<\s*(html|body|div|table|img|a)\b", body, re.IGNORECASE):

@@ -97,3 +97,19 @@ Zoho, Fastmail, Yahoo), pega tu correo y una **contraseña de aplicación** (el 
 crearla) y pulsa **Probar conexión**. No envía nada: solo comprueba el envío (SMTP) y la lectura de
 respuestas (IMAP) y te dice qué falla. Cuando salga bien, **Guardar SMTP**. Todo correo sigue esperando tu
 aprobación en la bandeja de salida.
+
+
+## Redacción y cumplimiento por país
+
+Al aplicar un mercado en español, Sellbird escribe los correos completos en español latino con el trato
+del país (usted, tú o vos) y deja las horas tranquilas fuera del horario hábil de ese país. Según la norma
+del mercado, Hoy te avisa si falta algo en `compliance:` (en `sellbird.local.yaml`), por ejemplo:
+
+```yaml
+compliance:
+  source_notice: "Encontré tu correo en el sitio web de tu empresa."
+  opt_out_line: "¿No te interesa? Respóndeme y no te escribo más."
+```
+
+Esas líneas las pones tú (Sellbird solo las sugiere) y salen debajo de cada correo en frío; la puerta de
+envío bloquea un correo si falta la línea de origen. No es asesoría legal: revísalo con tu abogado.
