@@ -890,6 +890,27 @@ class TextingConfig(BaseModel):
     default_country_code: str = "1"
 
 
+class WhatsAppTemplate(BaseModel):
+    """A message template your team got approved in Meta (WhatsApp Manager)."""
+    name: str
+    language: str = "es"
+    params: int = Field(default=0, ge=0, le=10)   # how many {{1}}, {{2}} it takes
+    preview: str = ""                             # what it says, for the person approving
+
+
+class WhatsAppConfig(BaseModel):
+    """WhatsApp through Meta's Cloud API (sellbird.whatsapp). Off until you turn it on.
+    Whatever is set here, a message goes only to someone with a stored yes (or who
+    wrote to you in the last 24 hours), never to a number that said stop, never in
+    quiet hours, and only after a person approves it. Outside the 24-hour window
+    only an approved template can go. That check is in code and has no off switch."""
+    enabled: bool = False
+    templates: list[WhatsAppTemplate] = []
+    # Someone who writes to your number first may be answered for 24 hours, and
+    # that counts as their yes. false = a yes has to be recorded by hand first.
+    reply_to_inbound: bool = True
+
+
 class InboundConfig(BaseModel):
     """Leads that come to you (sellbird.leads, sellbird.form_mail). Sellbird
     hosts no forms: it reads the notification emails your form tool already
@@ -952,6 +973,7 @@ class SellbirdConfig(BaseModel):
     handoff: HandoffConfig = HandoffConfig()
     webhooks: list[WebhookConfig] = []
     texting: TextingConfig = TextingConfig()
+    whatsapp: WhatsAppConfig = WhatsAppConfig()
     inbound: InboundConfig = InboundConfig()
     mentions: MentionsConfig = MentionsConfig()
     # The file it was loaded from, so a running Sellbird can re-read the

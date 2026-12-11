@@ -630,6 +630,7 @@ async def get_settings():
         "M365_CLIENT_ID", "M365_TENANT_ID",
         "REOON_API_KEY", "ZEROBOUNCE_API_KEY", "HUNTER_API_KEY",
         "APIFY_TOKEN", "NIMBLE_API_KEY",
+        "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN",
     ]
     for key in all_keys:
         if key not in env_vars:
@@ -671,6 +672,10 @@ async def get_settings():
         "hunter_api_key_set": is_set("HUNTER_API_KEY"),
         "apify_token_set": is_set("APIFY_TOKEN"),
         "nimble_api_key_set": is_set("NIMBLE_API_KEY"),
+        "whatsapp_token_set": is_set("WHATSAPP_TOKEN"),
+        "whatsapp_phone_number_id": env_vars.get("WHATSAPP_PHONE_NUMBER_ID", ""),
+        "whatsapp_app_secret_set": is_set("WHATSAPP_APP_SECRET"),
+        "whatsapp_verify_token_set": is_set("WHATSAPP_VERIFY_TOKEN"),
     }
 
 
@@ -721,7 +726,9 @@ async def save_env_settings(request: Request):
                      "IMAP_HOST", "IMAP_PORT", "IMAP_USERNAME", "IMAP_PASSWORD",
                      "M365_CLIENT_ID", "M365_TENANT_ID",
                      "REOON_API_KEY", "ZEROBOUNCE_API_KEY", "HUNTER_API_KEY",
-                     "APIFY_TOKEN", "NIMBLE_API_KEY"]:
+                     "APIFY_TOKEN", "NIMBLE_API_KEY",
+                     "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET",
+                     "WHATSAPP_VERIFY_TOKEN"]:
             if key in data and data[key] is not None:
                 value = data[key]
                 if isinstance(value, bool) or not isinstance(value, (str, int, float)):
@@ -1642,6 +1649,62 @@ async def reject_text(text_id: str):
     return {"success": True}
 
 
+# ── WhatsApp (sellbird.whatsapp) ──
+
+
+@app.get("/api/whatsapp")
+async def get_whatsapp():
+    """Connection status, templates, and the message queue."""
+    from sellbird import whatsapp
+    try:
+        state = _state()
+        await state.init_db()
+        config = _events_config()
+        items = await state.get_wa_list(limit=200)
+        return {"status": whatsapp.status(config), "pending": [m for m in items if m["status"] == "pending_review"],
+                "messages": items}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.post("/api/whatsapp/test")
+async def test_whatsapp():
+    """Read-only check of the connection: the number's name and quality. Sends nothing."""
+    from sellbird.integrations.whatsapp import MetaCloudClient, WhatsAppError, connection_problem
+    problem = connection_problem(os.environ)
+    if problem:
+        return {"ok": False, "problem": problem}
+    try:
+        info = await MetaCloudClient.from_env().check()
+    except WhatsAppError as e:
+        return {"ok": False, "problem": str(e)}
+    return {"ok": True, **info}
+
+
+@app.post("/api/whatsapp/{wa_id}/approve")
+async def approve_whatsapp(wa_id: str):
+    """Approve one drafted message. It goes once the consent check allows."""
+    from sellbird import whatsapp
+    state = _state()
+    await state.init_db()
+    if not await state.set_wa_status(wa_id, "approved", only_from=("pending_review",)):
+        return _refuse("That message is not waiting for approval.", 409)
+    await state.log_action("whatsapp_approved", "user", {"id": wa_id})
+    config = _events_config()
+    report = await whatsapp.send_approved(state, config) if config is not None else {}
+    after = await state.get_wa(wa_id) or {}
+    return {"success": True, "status": after.get("status"), "note": after.get("error") or "", "report": report}
+
+
+@app.post("/api/whatsapp/{wa_id}/reject")
+async def reject_whatsapp(wa_id: str):
+    state = _state()
+    await state.init_db()
+    if not await state.set_wa_status(wa_id, "rejected", only_from=("pending_review", "approved")):
+        return _refuse("That message can no longer be rejected.", 409)
+    return {"success": True}
+
+
 # ── Leads that came to you (sellbird.leads) ──
 
 
@@ -1941,7 +2004,7 @@ async def act_on_social_post(post_id: str, action: str, request: Request):
 
 @app.post("/api/consent")
 async def record_consent(request: Request):
-    """Record a yes or a no: {"phone" or "prospect_id", "channel": "sms"|"call",
+    """Record a yes or a no: {"phone" or "prospect_id", "channel": "sms"|"call"|"whatsapp",
     "status": "granted"|"revoked", "source": "form", "evidence": "what they agreed to"}.
     A yes needs evidence: it is what you would show if anyone asked."""
     from sellbird import consent
@@ -1949,7 +2012,7 @@ async def record_consent(request: Request):
     channel = str(body.get("channel") or "sms")
     status_ = str(body.get("status") or "granted")
     if channel not in consent.CHANNELS or status_ not in ("granted", "revoked"):
-        return _refuse('channel is "sms" or "call"; status is "granted" or "revoked".', 400)
+        return _refuse('channel is "sms", "call" or "whatsapp"; status is "granted" or "revoked".', 400)
     evidence = str(body.get("evidence") or "").strip()
     if status_ == "granted" and len(evidence) < 8:
         return _refuse("Say how they agreed (where, and to what), in a sentence.", 400)
@@ -1965,6 +2028,7 @@ async def record_consent(request: Request):
                             source=str(body.get("source") or "other"), evidence=evidence, recorded_by="you")
     if status_ == "revoked":
         await state.cancel_texts_for(number, "consent taken back")
+        await state.cancel_wa_for(number, "consent taken back")
     await state.log_action("consent_recorded", "user",
                            {"prospect_id": prospect_id, "channel": channel, "status": status_})
     return {"success": True, "phone": number, "channel": channel, "status": status_}

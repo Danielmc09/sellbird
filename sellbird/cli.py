@@ -308,6 +308,34 @@ def cmd_market(args):
     print("  Next: sellbird discover --provider apify_maps --estimate\n")
 
 
+def cmd_whatsapp(args):
+    """WhatsApp: show the connection, or run the webhook that receives replies."""
+    import os
+    from sellbird import whatsapp
+    from sellbird.config import load_config, load_env
+
+    load_env()
+    if args.action == "webhook":
+        import uvicorn
+        from sellbird.integrations.whatsapp import webhook_problem
+        problem = webhook_problem(os.environ)
+        if problem:
+            print(f"\n  The webhook can't start: {problem} (in .env).\n")
+            raise SystemExit(1)
+        print(f"\n  WhatsApp webhook on port {args.port}: /webhooks/whatsapp. Put your own HTTPS front "
+              "in front of it and give Meta that URL.\n")
+        uvicorn.run("sellbird.whatsapp_webhook:app", host=args.host, port=args.port, log_level="warning")
+        return
+    st = whatsapp.status(load_config())
+    print("\n  WhatsApp (Meta Cloud API)")
+    print("  " + "=" * 40)
+    print(f"  Turned on:   {'yes' if st['enabled'] else 'no (whatsapp.enabled: true in the config file)'}")
+    print(f"  Connected:   {'yes' if st['connected'] else 'no, ' + st['problem']}")
+    print(f"  Webhook:     {'ready' if not st['webhook_problem'] else 'no, ' + st['webhook_problem']}")
+    print(f"  Templates:   {', '.join(t['name'] for t in st['templates']) or 'none (whatsapp.templates)'}")
+    print(f"  Quiet hours: {st['quiet_hours']['start']} to {st['quiet_hours']['end']}\n")
+
+
 def cmd_tools(args):
     _print_tools()
 
@@ -1523,6 +1551,13 @@ def main():
     sub.add_argument("--vertical", default="", help="Kind of business (default: the market's first)")
     sub.add_argument("--city", default="", help="Only these cities, separated by ';'")
     sub.set_defaults(func=cmd_market)
+
+    # sellbird whatsapp
+    sub = subparsers.add_parser("whatsapp", help="WhatsApp (Meta Cloud API): status, or run the reply webhook")
+    sub.add_argument("action", choices=["status", "webhook"], nargs="?", default="status")
+    sub.add_argument("--host", default="127.0.0.1", help="webhook: address to listen on (inside Docker, pass the container address)")
+    sub.add_argument("--port", type=int, default=5560, help="webhook: port (default 5560)")
+    sub.set_defaults(func=cmd_whatsapp)
 
     # sellbird tools
     sub = subparsers.add_parser("tools", help="Show Sellbird, Apify and Nimbleway: what each does and whether it is on")

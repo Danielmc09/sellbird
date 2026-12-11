@@ -485,6 +485,16 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
             except Exception as e:
                 logger.warning(f"Texts: this cycle's pass failed: {type(e).__name__}")
 
+            # 6a1. WhatsApp (sellbird.whatsapp): send what a person approved and
+            # the consent check allows. Inbound arrives by webhook. Off unless on.
+            try:
+                from sellbird import whatsapp
+                sent_wa = await asyncio.wait_for(whatsapp.tick(state, config), timeout=120)
+                if any(sent_wa.values()):
+                    logger.info(f"WhatsApp: {sent_wa}")
+            except Exception as e:
+                logger.warning(f"WhatsApp: this cycle's pass failed: {type(e).__name__}")
+
             # 6a2. Brand mentions (sellbird.mentions): search for the watched
             # terms when a check is due. Nothing runs until a term is watched.
             try:
