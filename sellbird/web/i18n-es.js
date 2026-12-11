@@ -121,6 +121,10 @@ window.I18N_ES = {
     'Tus claves de correo y de verificación se quedan en este computador. Agrégalas en Envío y claves.',
   'Emails sent': 'Correos enviados', 'Conversations': 'Conversaciones', 'nothing to approve': 'nada que aprobar',
   'Add a key': 'Agregar clave', 'optional': 'opcional',
+  // Markets
+  'Market': 'Mercado', 'Where to look': 'Dónde buscar', 'Country': 'País', 'Use this market': 'Usar este mercado',
+  'Each market brings its own cities, search terms, language, time zone and the rule that governs cold contact. Choose one, then run the search below.':
+    'Cada mercado trae sus ciudades, términos de búsqueda, idioma, zona horaria y la norma que rige el contacto en frío. Elige uno y luego lanza la búsqueda de abajo.',
   // Lock screen
   'Dashboard locked': 'Panel bloqueado', 'Unlock': 'Desbloquear', 'Dashboard token': 'Token del panel',
   // Statuses
@@ -148,6 +152,10 @@ window.I18N_ES_PATTERNS = [
   [/^(\d+) more steps? in Set up$/, (m) => m[1] + (m[1] === '1' ? ' paso más' : ' pasos más') + ' en Configuración'],
   [/^Nothing new since yesterday\. (\d+) things? needs? you\.$/, (m) => 'Nada nuevo desde ayer. ' + m[1] + (m[1] === '1' ? ' cosa te necesita.' : ' cosas te necesitan.')],
   [/^(\d+) needs? you$/, (m) => m[1] + (m[1] === '1' ? ' te necesita' : ' te necesitan')],
+  [/^(\d+) cities: (.+)$/, (m) => m[1] + ' ciudades: ' + m[2]],
+  [/^(\d+) searches, about \$([\d.]+) with Apify \(before the spend cap\)$/, (m) => m[1] + ' búsquedas, unos $' + m[2] + ' con Apify (antes del tope de gasto)'],
+  [/^Language: (.+) · Time zone: (.+) · Hours: (.+)$/, (m) => 'Idioma: ' + m[1] + ' · Zona horaria: ' + m[2] + ' · Horario: ' + m[3]],
+  [/^(.+) \(in use\)$/, (m) => m[1] + ' (en uso)'],
   [/^Step (\d+) of (\d+)$/, (m) => 'Paso ' + m[1] + ' de ' + m[2]],
   [/^(\d+) of (\d+) done$/, (m) => m[1] + ' de ' + m[2] + ' listos'],
   [/^(\d+) found$/, (m) => m[1] + ' encontradas'],

@@ -25,9 +25,18 @@ _IG_SKIP = {"p", "reel", "reels", "explore", "accounts", "stories", "tv", "share
 _MAX = 3
 
 
+_region = ""
+
+
+def set_region(code: str) -> None:
+    """The market's country (icp.country_code); it wins over APIFY_COUNTRY_CODE."""
+    global _region
+    _region = (code or "").strip()
+
+
 def default_region() -> str:
-    """ISO country the phones belong to: APIFY_COUNTRY_CODE, else Colombia."""
-    return (os.environ.get("APIFY_COUNTRY_CODE", "").strip() or "co").upper()
+    """ISO country the phones belong to: the market's, else APIFY_COUNTRY_CODE, else Colombia."""
+    return (_region or os.environ.get("APIFY_COUNTRY_CODE", "").strip() or "co").upper()
 
 
 @dataclass

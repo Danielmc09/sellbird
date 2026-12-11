@@ -69,3 +69,22 @@ Modo de Nimbleway (`icp.page_reader` en el workspace): `fallback` solo cuando un
 `always` además lee la página principal de **cada** empresa (una petición por empresa, el
 workspace de Quolix lo usa así). Se aplica con `sellbird workspace apply quolix` y se nota
 la próxima vez que se leen los sitios (`sellbird profile --stale-days 0`).
+
+
+## Elegir el mercado (país)
+
+Cada país es un archivo en `markets/` (ciudades, términos de búsqueda locales, idioma, zona
+horaria, horario y la norma aplicable). Para ver los disponibles con su costo estimado de Apify:
+
+```bash
+docker compose -f docker-compose.crm.yml exec crm sellbird market list
+docker compose -f docker-compose.crm.yml exec crm sellbird market apply mx
+# solo algunas ciudades:
+docker compose -f docker-compose.crm.yml exec crm sellbird market apply co --city "Bogotá;Cali"
+```
+
+También en el dashboard: Salientes → Buscar negocios → tarjeta **Mercado**. Aplicar un mercado
+reemplaza las ciudades y los términos de búsqueda, fija el país de Apify y de los teléfonos, y el
+idioma; **no** toca el envío ni la lista de no contactar. Para un país nuevo, copia `markets/co.yaml`
+a `markets/<codigo>.yaml`, cambia los datos y reconstruye la imagen. Las normas (`notes`) son un
+recordatorio, no asesoría legal: revísalas con tu abogado.

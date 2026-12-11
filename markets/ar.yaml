@@ -1,0 +1,22 @@
+# Mercado: Argentina. `sellbird market apply ar` lo mezcla en la configuración.
+code: ar
+name: "Argentina"
+language: es
+country_code: ar     # país en el que busca Apify y con el que se leen los teléfonos
+timezone: America/Argentina/Buenos_Aires
+business_hours: "09:00-18:00"
+rule: ley_25326
+notes: "Ley 25.326 de protección de datos personales: origen del dato y baja."
+cities:
+  - "Buenos Aires, Argentina"
+  - "Córdoba, Argentina"
+  - "Rosario, Argentina"
+  - "Mendoza, Argentina"
+  - "La Plata, Argentina"
+verticals:
+  real_estate:
+    industry: "inmobiliaria"
+    variants:
+      - "agencia inmobiliaria"
+      - "corredor inmobiliario"
+      - "propiedades"

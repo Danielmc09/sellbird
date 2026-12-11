@@ -9,6 +9,13 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Markets you choose** (`markets/<code>.yaml`: CO, MX, PE, CL, AR, US, CA, ES): each has its
+  cities, local search terms, language, time zone, hours and the rule that governs cold
+  contact. `sellbird market list` shows each one's search count and Apify cost;
+  `sellbird market apply <code> [--city "A;B"]` sets `icp.geography`, `icp.keyword_variants`,
+  the new `icp.country_code` (the country Apify searches in and phones belong to) and
+  `writer.language`, and never touches `channels` or `compliance`. The dashboard's Find
+  businesses screen has a Market card with the same list and a Use this market button.
 - **"Your path" on Today**: the seven steps of working a market (connect tools, find
   companies, review data, qualify, approve drafts, send, handle replies), with the step
   you are on and a button to its screen. Same rail as the setup list; state comes from

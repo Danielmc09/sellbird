@@ -1,0 +1,22 @@
+# Mercado: Chile. `sellbird market apply cl` lo mezcla en la configuración.
+code: cl
+name: "Chile"
+language: es
+country_code: cl     # país en el que busca Apify y con el que se leen los teléfonos
+timezone: America/Santiago
+business_hours: "09:00-18:00"
+rule: ley_19628
+notes: "Ley 19.628 de protección de la vida privada: origen del dato y baja."
+cities:
+  - "Santiago, Chile"
+  - "Valparaíso, Chile"
+  - "Concepción, Chile"
+  - "Viña del Mar, Chile"
+  - "La Serena, Chile"
+verticals:
+  real_estate:
+    industry: "inmobiliaria"
+    variants:
+      - "corredora de propiedades"
+      - "corredor de propiedades"
+      - "agencia inmobiliaria"

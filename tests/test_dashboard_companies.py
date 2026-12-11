@@ -149,3 +149,14 @@ def test_journey_endpoint_has_seven_steps_and_one_current(client, monkeypatch):
                                          "approve", "send", "replies"]
     assert [s["state"] for s in steps].count("current") == 1
     assert steps[1]["state"] == "done"  # the fixture has companies
+
+
+def test_markets_endpoint_lists_countries_with_cost(client, monkeypatch):
+    from pathlib import Path
+    monkeypatch.setenv("SELLBIRD_MARKETS", str(Path(__file__).resolve().parent.parent / "markets"))
+    data = client.get("/api/markets").json()
+    codes = {m["code"] for m in data["markets"]}
+    assert {"co", "us", "es"} <= codes
+    co = next(m for m in data["markets"] if m["code"] == "co")
+    assert co["cost"] > 0 and co["queries"] > 0 and co["rule"] == "habeas_data"
+    assert client.post("/api/markets/apply", json={"code": "zz"}).status_code == 400

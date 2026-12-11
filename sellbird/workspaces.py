@@ -77,6 +77,11 @@ def apply_workspace(name: str) -> Path:
     except Exception as e:  # pydantic's message names the field
         raise ConfigError(f"The merged configuration is not valid: {e}")
 
+    return save_merged(current, merged)
+
+
+def save_merged(current: Path, merged: dict) -> Path:
+    """Write ``merged`` as sellbird.local.yaml next to ``current``, keeping a .bak."""
     target = current.with_name("sellbird.local.yaml")
     if target.exists():
         backup = target.with_name(target.name + ".bak")

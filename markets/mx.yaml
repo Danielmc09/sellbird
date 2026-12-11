@@ -1,0 +1,23 @@
+# Mercado: México. `sellbird market apply mx` lo mezcla en la configuración.
+code: mx
+name: "México"
+language: es
+country_code: mx     # país en el que busca Apify y con el que se leen los teléfonos
+timezone: America/Mexico_City
+business_hours: "09:00-18:00"
+rule: lfpdppp
+notes: "LFPDPPP: aviso de privacidad y baja en cada correo."
+cities:
+  - "Ciudad de México, México"
+  - "Guadalajara, México"
+  - "Monterrey, México"
+  - "Puebla, México"
+  - "Querétaro, México"
+  - "Mérida, México"
+verticals:
+  real_estate:
+    industry: "inmobiliaria"
+    variants:
+      - "bienes raíces"
+      - "agencia inmobiliaria"
+      - "asesor inmobiliario"

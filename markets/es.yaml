@@ -1,0 +1,22 @@
+# Mercado: España. `sellbird market apply es` lo mezcla en la configuración.
+code: es
+name: "España"
+language: es
+country_code: es     # país en el que busca Apify y con el que se leen los teléfonos
+timezone: Europe/Madrid
+business_hours: "09:00-18:00"
+rule: gdpr_lssi
+notes: "RGPD y LSSI: interés legítimo documentado, aviso del origen del dato y baja en cada correo."
+cities:
+  - "Madrid, España"
+  - "Barcelona, España"
+  - "Valencia, España"
+  - "Sevilla, España"
+  - "Málaga, España"
+verticals:
+  real_estate:
+    industry: "inmobiliaria"
+    variants:
+      - "agencia inmobiliaria"
+      - "inmobiliaria"
+      - "agente inmobiliario"

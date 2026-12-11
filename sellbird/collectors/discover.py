@@ -1859,6 +1859,9 @@ async def run_discovery(
         return report
 
     env = load_env().model_dump()
+    market_country = (getattr(config.icp, "country_code", "") or "").strip()
+    if market_country:
+        env["apify_country_code"] = market_country
     missing = provider.missing_keys(env)
     if missing:
         names = ", ".join(k.upper() for k in missing)

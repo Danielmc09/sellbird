@@ -1,0 +1,22 @@
+# Mercado: Canada. `sellbird market apply ca` lo mezcla en la configuración.
+code: ca
+name: "Canada"
+language: en
+country_code: ca     # país en el que busca Apify y con el que se leen los teléfonos
+timezone: America/Toronto
+business_hours: "09:00-17:00"
+rule: casl
+notes: "CASL: express or implied consent is required for commercial email; identify the sender and give a working opt-out."
+cities:
+  - "Toronto, ON"
+  - "Vancouver, BC"
+  - "Montréal, QC"
+  - "Calgary, AB"
+  - "Ottawa, ON"
+verticals:
+  real_estate:
+    industry: "real estate agency"
+    variants:
+      - "real estate brokerage"
+      - "realtor"
+      - "property management"
