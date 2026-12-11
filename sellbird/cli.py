@@ -308,6 +308,33 @@ def cmd_market(args):
     print("  Next: sellbird discover --provider apify_maps --estimate\n")
 
 
+def cmd_hubspot(args):
+    """HubSpot: show the connection, or run one sync (reads first, then writes the stages)."""
+    import asyncio
+    from sellbird import hubspot_sync
+    from sellbird.config import load_config, load_env
+    from sellbird.state import StateManager
+
+    load_env()
+    config = load_config()
+    st = hubspot_sync.status(config)
+    if args.action == "sync":
+        if not hubspot_sync.hubspot_on(config):
+            print("\n  HubSpot is off: set hubspot.enabled: true in the config file and HUBSPOT_TOKEN in .env.\n")
+            raise SystemExit(1)
+
+        async def go():
+            state = StateManager()
+            await state.init_db()
+            return await hubspot_sync.tick(state, config)
+        print(f"\n  Sync done: {asyncio.run(go())}\n")
+        return
+    print("\n  HubSpot")
+    print(f"  Turned on:   {'yes' if st['enabled'] else 'no (hubspot.enabled: true in the config file)'}")
+    print(f"  Token:       {'set' if st['token_set'] else 'missing (HUBSPOT_TOKEN in .env)'}")
+    print(f"  Field:       {st['stage_property']}  (a person's edit to one of {', '.join(st['stop_values'])} stops their emails)\n")
+
+
 def cmd_whatsapp(args):
     """WhatsApp: show the connection, or run the webhook that receives replies."""
     import os
@@ -1558,6 +1585,11 @@ def main():
     sub.add_argument("--host", default="127.0.0.1", help="webhook: address to listen on (inside Docker, pass the container address)")
     sub.add_argument("--port", type=int, default=5560, help="webhook: port (default 5560)")
     sub.set_defaults(func=cmd_whatsapp)
+
+    # sellbird hubspot
+    sub = subparsers.add_parser("hubspot", help="HubSpot: show the connection, or run one sync now")
+    sub.add_argument("action", choices=["status", "sync"], nargs="?", default="status")
+    sub.set_defaults(func=cmd_hubspot)
 
     # sellbird tools
     sub = subparsers.add_parser("tools", help="Show Sellbird, Apify and Nimbleway: what each does and whether it is on")

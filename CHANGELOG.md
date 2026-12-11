@@ -9,6 +9,17 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **HubSpot as the commercial board and reply intake** (`hubspot.enabled`, off by default).
+  Each new lead and stage change is written to one contact property (`hs_lead_status` by
+  default, changeable), updating the contact found by email and creating it only if missing,
+  at most 8 requests a second with a retry on 429. Before each cycle's sends, anyone with an
+  email queued is read back: a stop value (`hubspot.stop_values`, e.g. a deal moved to
+  "Demo agendada") that Sellbird did not write itself cancels their queued emails. Replies from
+  WhatsApp, or any mail tool that posts a signed JSON to `/webhooks/email-reply`, are sorted
+  by word rules into INTERESTED, OBJECTION, REFERRAL or OPT_OUT (a stop wins any doubt):
+  a stop blocks the address and number, the rest pause follow-ups and open a task under Replies.
+  The webhook app also gets `/webhooks/hubspot` (v3 signature). `sellbird hubspot status|sync`.
+  Token in `crm.env` or Sending and keys; nothing is sent from any of this.
 - **WhatsApp through Meta's Cloud API** (`whatsapp.enabled`, off by default): a message
   queue like Texts, with the same rules and no off switch. Every message waits for a
   person's approval; it goes only to someone with a stored yes (or who wrote first), never

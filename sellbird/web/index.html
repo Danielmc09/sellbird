@@ -459,6 +459,7 @@
 <!-- Conversations -->
 <div id="conversations" class="section">
   <div class="section-head"><div><h1 tabindex="-1">Replies</h1><p>Every reply to your outreach, and how Sellbird handled it. Drafted answers wait for you in the Outbox.</p></div></div>
+  <div id="reply-tasks"></div>
   <div id="conversations-list"></div>
 </div>
 
@@ -626,6 +627,29 @@
         <div id="wa-test-result"></div>
         <div class="btn-group"><button class="btn btn-secondary btn-sm" onclick="testWhatsApp()">Test connection</button>
         <button class="btn btn-primary btn-sm" onclick="saveWhatsApp()">Save WhatsApp</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="subhead">HubSpot <span class="hint">Optional: your partners see the funnel there</span></div>
+  <div class="card">
+    <div class="settings-row">
+      <div>
+        <h3>HubSpot (free plan works)</h3>
+        <p class="desc">Sellbird writes each person's stage to one HubSpot contact field and reads it back before every follow-up: if someone on your team moves a deal on by hand, that person's emails stop. Paste a private app token (contacts read and write). Turn it on with <code>hubspot.enabled: true</code>.</p>
+      </div>
+      <div class="fields">
+        <div class="form-group"><label class="form-label" for="hs-token">Private app token <span id="hs-token-status" class="email-tag"></span></label>
+          <input type="password" class="form-input" id="hs-token" placeholder="HubSpot private app token" autocomplete="off"></div>
+        <details><summary>Webhooks (to react in real time)</summary>
+          <div class="form-group"><label class="form-label" for="hs-secret">HubSpot app secret <span id="hs-secret-status" class="email-tag"></span></label>
+            <input type="password" class="form-input" id="hs-secret" placeholder="Client secret of the HubSpot app" autocomplete="off"></div>
+          <div class="form-group"><label class="form-label" for="hs-intake">Reply webhook secret <span id="hs-intake-status" class="email-tag"></span></label>
+            <input type="password" class="form-input" id="hs-intake" placeholder="A secret you choose" autocomplete="off"></div>
+        </details>
+        <div id="hs-test-result"></div>
+        <div class="btn-group"><button class="btn btn-secondary btn-sm" onclick="testHubSpot()">Test connection</button>
+        <button class="btn btn-primary btn-sm" onclick="saveHubSpot()">Save HubSpot</button></div>
       </div>
     </div>
   </div>

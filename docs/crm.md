@@ -139,3 +139,25 @@ whatsapp:
 4. Para recibir respuestas, pon también `WHATSAPP_APP_SECRET` y `WHATSAPP_VERIFY_TOKEN` y levanta el receptor:
    `docker compose -f docker-compose.crm.yml --profile webhook up -d`. Escucha solo en `127.0.0.1:5560`: pon tu propio
    túnel HTTPS delante y dale a Meta `https://tu-dominio/webhooks/whatsapp`. Estado: `sellbird whatsapp status`.
+
+## HubSpot y respuestas
+
+HubSpot es el tablero comercial de tus socios; Sellbird sigue siendo el motor que envía.
+
+1. En HubSpot crea una *app privada* con permisos de lectura y escritura de contactos y pon el token en `crm.env`
+   (`HUBSPOT_TOKEN`) o en el dashboard: Configuración → Envío y claves → *HubSpot* (botón **Probar conexión**: solo lee).
+2. Activa `hubspot.enabled: true` en la configuración. Cada lead nuevo y cada cambio de etapa escribe **una** propiedad del
+   contacto (`hs_lead_status`; se cambia con `hubspot.stage_property` y `hubspot.stage_map`). Si el contacto ya existe se
+   actualiza, si no se crea; nunca se duplica. Máximo 8 peticiones por segundo, con reintento ante un 429.
+3. **Edición manual:** antes de enviar, Sellbird lee de HubSpot a quien tenga un correo en cola. Si un socio movió el trato a
+   un valor de `hubspot.stop_values` (por defecto `OPEN_DEAL`, `UNQUALIFIED`, `BAD_TIMING`, `DEMO_AGENDADA`, `CUSTOMER`) y
+   no fue Sellbird quien lo escribió, esa persona deja de recibir correos. Con el webhook de HubSpot pasa en tiempo real.
+4. **Respuestas:** una respuesta por WhatsApp (o por correo, vía `POST /webhooks/email-reply` firmado con
+   `INTAKE_WEBHOOK_SECRET`) se clasifica con reglas de palabras (modismos colombianos incluidos) en `INTERESTED`,
+   `OBJECTION`, `REFERRAL` u `OPT_OUT`. Ante la duda es una baja. La baja bloquea correo y número; las demás pausan los
+   seguimientos y abren una tarea en **Respuestas**. Solo se guarda el significado, nunca el texto.
+5. Webhooks entrantes: `docker compose -f docker-compose.crm.yml --profile webhook up -d` expone (solo en 127.0.0.1:5560, tú
+   pones el HTTPS) `/webhooks/whatsapp`, `/webhooks/hubspot` y `/webhooks/email-reply`. Todos exigen firma válida y responden
+   401/403 sin escribir nada si falta. En HubSpot pon `HUBSPOT_APP_SECRET` y `HUBSPOT_WEBHOOK_URL` (la URL pública que diste).
+
+Comandos: `sellbird hubspot status` y `sellbird hubspot sync` (una pasada ahora).

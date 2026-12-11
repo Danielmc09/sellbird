@@ -23,6 +23,10 @@ correo detengan la automatización y actualicen el estado en tiempo real.
    `INTERESTED`, `OBJECTION`, `REFERRAL`, `OPT_OUT` y actúa (pausar, tarea, baja).
 4. Sincronización inversa antes de cada seguimiento.
 
+**Estado:** hecho. `integrations/hubspot.py`, `hubspot_sync.py`, `intake.py` e `intake_webhook.py` (mismo servicio de webhooks que WhatsApp,
+no un contenedor aparte). El clasificador usa reglas léxicas, no un modelo: es instantáneo, gratis y determinista. Los 5 evals están en
+`tests/test_hubspot_intake.py`. Pendiente de Angel: el contacto de prueba en su HubSpot real (no se tocó ningún dato real).
+
 ## Evals
 1. Firma HMAC inválida o ausente -> 401 y cero escrituras.
 2. Clasificador: 12 respuestas simuladas (3 por categoría, con modismos colombianos) con >= 90 % de aciertos y acción correcta.

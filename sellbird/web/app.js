@@ -1790,6 +1790,50 @@ async function loadSettings() {
   savedPh('wa-token', data.whatsapp_token_set, 'Permanent access token');
   const waId = document.getElementById('wa-phone-id');
   if (waId && !waId.value) waId.value = data.whatsapp_phone_number_id || '';
+  tag('hs-token-status', data.hubspot_token_set, 'set');
+  tag('hs-secret-status', data.hubspot_app_secret_set, 'set');
+  tag('hs-intake-status', data.intake_webhook_secret_set, 'set');
+  savedPh('hs-token', data.hubspot_token_set, 'HubSpot private app token');
+}
+
+function saveHubSpot() {
+  const payload = {};
+  [['hs-token', 'HUBSPOT_TOKEN'], ['hs-secret', 'HUBSPOT_APP_SECRET'], ['hs-intake', 'INTAKE_WEBHOOK_SECRET']]
+    .forEach(([id, key]) => { const v = document.getElementById(id).value; if (v) payload[key] = v; });
+  saveEnv(payload, 'HubSpot saved.').then(loadSettings);
+}
+
+async function testHubSpot() {
+  const out = document.getElementById('hs-test-result');
+  out.innerHTML = '<div class="notice info">Testing…</div>';
+  const res = await api('/api/hubspot/test', {method: 'POST'});
+  if (!res) { out.innerHTML = '<div class="notice bad">The test could not run.</div>'; return; }
+  out.innerHTML = res.ok
+    ? '<div class="notice good">&#10003; Connected. Nothing was changed in HubSpot.</div>'
+    : '<div class="notice bad">&#10007; ' + escHtml(res.problem || 'It did not connect.') + '</div>';
+}
+
+const INTENT_LABEL = {INTERESTED: 'Interested', OBJECTION: 'Objection', REFERRAL: 'Pointed to someone else'};
+const INTENT_TASK = {call_them: 'Call or write to them', answer_objection: 'Answer their objection', contact_referral: 'Contact the person they named'};
+
+async function loadReplyTasks() {
+  const el = document.getElementById('reply-tasks');
+  if (!el) return;
+  const d = await api('/api/hubspot');
+  const tasks = (d && d.tasks) || [];
+  if (!tasks.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="secs"><section class="sec"><h2>Replies that need a person</h2><div class="w">' + tasks.map(t =>
+    '<div class="row"><span class="time">' + relTime(t.created_at) + '</span><div class="grow"><p class="t">' +
+    escHtml([t.first_name, t.last_name].filter(Boolean).join(' ') || t.company || 'Someone') + ' · ' + escHtml(INTENT_LABEL[t.intent] || t.intent) +
+    '</p><p class="s">' + escHtml(INTENT_TASK[t.action] || '') + ' (' + escHtml(t.channel) + '). Their follow-ups are paused.</p></div>' +
+    '<div class="row-acts"><button class="btn btn-secondary btn-sm" onclick="doneIntent(' + jsq(t.id) + ')">Done</button></div></div>').join('') +
+    '</div></section></div>';
+}
+
+async function doneIntent(id) {
+  const res = await api('/api/intents/' + encodeURIComponent(id) + '/done', {method: 'POST'});
+  if (res && res.success) { showToast('Marked as done.', 'success'); loadReplyTasks(); }
+  else showToast(failMsg(res, 'That did not work.'), 'error');
 }
 
 function saveWhatsApp() {
@@ -3304,6 +3348,7 @@ const CONVO_FILTERS = [
 
 async function loadConversations() {
   const el = document.getElementById('conversations-list');
+  loadReplyTasks();
   const data = await api('/api/conversations?awaiting=1');
   if (!data) { el.innerHTML = offlineState(); return; }
   _convos = data;

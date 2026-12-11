@@ -911,6 +911,21 @@ class WhatsAppConfig(BaseModel):
     reply_to_inbound: bool = True
 
 
+class HubSpotConfig(BaseModel):
+    """HubSpot as the commercial board (sellbird.hubspot_sync). Off until you turn it on.
+    The token is read from HUBSPOT_TOKEN in the environment, never from this file.
+    Sellbird writes one contact property (``stage_property``) and reads it back before
+    each follow-up: a value in ``stop_values`` that Sellbird did not write itself is a
+    person's edit, and it stops that person's emails."""
+    enabled: bool = False
+    stage_property: str = "hs_lead_status"
+    stage_map: dict[str, str] = {
+        "new": "NEW", "talking": "CONNECTED", "meeting_booked": "OPEN_DEAL",
+        "proposal": "OPEN_DEAL", "won": "OPEN_DEAL", "lost": "UNQUALIFIED"}
+    stop_values: list[str] = ["OPEN_DEAL", "UNQUALIFIED", "BAD_TIMING", "DEMO_AGENDADA", "CUSTOMER"]
+    requests_per_second: float = 8.0
+
+
 class InboundConfig(BaseModel):
     """Leads that come to you (sellbird.leads, sellbird.form_mail). Sellbird
     hosts no forms: it reads the notification emails your form tool already
@@ -974,6 +989,7 @@ class SellbirdConfig(BaseModel):
     webhooks: list[WebhookConfig] = []
     texting: TextingConfig = TextingConfig()
     whatsapp: WhatsAppConfig = WhatsAppConfig()
+    hubspot: HubSpotConfig = HubSpotConfig()
     inbound: InboundConfig = InboundConfig()
     mentions: MentionsConfig = MentionsConfig()
     # The file it was loaded from, so a running Sellbird can re-read the
