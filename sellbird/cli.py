@@ -237,6 +237,34 @@ def cmd_workspace(args):
     print("  Next: sellbird discover --provider apify_maps --estimate\n")
 
 
+def _print_tools():
+    """The tools Sellbird works with, whether each is set up, and what it does."""
+    import os
+    from sellbird.config import load_config, load_env
+    from sellbird.integrations import nimble
+
+    load_env()
+    try:
+        mode = load_config().icp.page_reader
+    except Exception:
+        mode = "fallback"
+    use = nimble.usage()
+    on = lambda k: "on " if os.environ.get(k, "").strip() else "off"  # noqa: E731
+    print("\n  Tools")
+    print("  " + "=" * 40)
+    print("  Sellbird  on   reads sites, scores fit, finds emails, writes drafts for your approval")
+    print(f"  Apify     {on('APIFY_TOKEN')}  finds businesses on Google Maps (APIFY_TOKEN)")
+    print(f"  Nimble    {on('NIMBLE_API_KEY')}  reads blocked or JavaScript sites (NIMBLE_API_KEY), "
+          f"mode: {mode}")
+    if os.environ.get("NIMBLE_API_KEY", "").strip():
+        print(f"            requests today {use['today'].get('calls', 0)}, total {use['total_calls']}")
+    print()
+
+
+def cmd_tools(args):
+    _print_tools()
+
+
 def cmd_status(args):
     """Show current pipeline status."""
     from sellbird.state import StateManager
@@ -246,6 +274,7 @@ def cmd_status(args):
         await state.init_db()
         summary = await state.get_state_summary()
 
+        _print_tools()
         print("\n  Sellbird Pipeline Status")
         print("  " + "=" * 40)
         by_status = summary.get("prospects") or {}
@@ -680,6 +709,8 @@ def cmd_discover(args):
                           + (f" {m['signup_tag']}" if m.get("signup_tag") else ""))
                 if m["caveat"]:
                     print(f"    Note: {m['caveat']}")
+            print("\n  Nimbleway is not a discovery source: it reads each business's website "
+                  "afterwards (see 'sellbird tools').")
             print("\n  Run one with: sellbird discover --provider <key> --estimate\n")
             return
 
@@ -1437,6 +1468,10 @@ def main():
              "and login; Claude: CLI isolation flags; no model call)",
     )
     sub.set_defaults(func=cmd_status)
+
+    # sellbird tools
+    sub = subparsers.add_parser("tools", help="Show Sellbird, Apify and Nimbleway: what each does and whether it is on")
+    sub.set_defaults(func=cmd_tools)
 
     # sellbird export
     sub = subparsers.add_parser(

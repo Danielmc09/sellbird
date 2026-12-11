@@ -119,3 +119,11 @@ def test_companies_carry_reach_fields(env, client):
     assert acme["instagram"] == "https://www.instagram.com/acme/"
     detail = client.get("/api/companies/c1/profile").json()["register"]
     assert detail["whatsapp"] == "+573001234567"
+
+
+def test_tools_lists_the_three_tools(client, monkeypatch):
+    monkeypatch.setenv("NIMBLE_API_KEY", "k")
+    monkeypatch.delenv("APIFY_TOKEN", raising=False)
+    tools = {t["id"]: t for t in client.get("/api/tools").json()}
+    assert set(tools) == {"sellbird", "apify", "nimble"}
+    assert tools["nimble"]["on"] and not tools["apify"]["on"]
