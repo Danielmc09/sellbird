@@ -1293,7 +1293,46 @@ async function setSignals(codes, status) {
 let _provider = null;
 let _discoverPoll = null;
 
+// The country to search in: its cities, local terms and cost, chosen from a list.
+let _markets = null;
+async function loadMarkets() {
+  const el = document.getElementById('discover-market');
+  if (!el) return;
+  _markets = await api('/api/markets');
+  if (!_markets || !_markets.markets) { el.innerHTML = ''; return; }
+  const pick = _markets.current || _markets.markets[0].code;
+  el.innerHTML = '<div class="settings-row"><div>' +
+    '<h3>Country</h3><p class="desc">Each market brings its own cities, search terms, language, time zone and the rule that governs cold contact. Choose one, then run the search below.</p></div>' +
+    '<div class="fields"><div class="form-group"><label class="form-label" for="market-pick">Market</label>' +
+    '<select class="form-input" id="market-pick" onchange="showMarket()">' +
+    _markets.markets.map(m => '<option value="' + escHtml(m.code) + '"' + (m.code === pick ? ' selected' : '') + '>' +
+      escHtml(m.name) + (m.code === _markets.current ? ' (in use)' : '') + '</option>').join('') + '</select></div>' +
+    '<div id="market-info" class="muted" style="font-size:13px;margin-bottom:10px"></div>' +
+    '<button class="btn btn-primary btn-sm" onclick="useMarket()">Use this market</button></div></div>';
+  showMarket();
+}
+
+function showMarket() {
+  const code = document.getElementById('market-pick').value;
+  const m = (_markets.markets || []).find(x => x.code === code);
+  if (!m) return;
+  document.getElementById('market-info').innerHTML =
+    '<div>' + m.places + ' cities: ' + escHtml(m.cities.join(' · ')) + '</div>' +
+    '<div>' + m.queries + ' searches, about $' + m.cost.toFixed(2) + ' with Apify (before the spend cap)</div>' +
+    '<div>Language: ' + escHtml(m.language) + ' · Time zone: ' + escHtml(m.timezone) + ' · Hours: ' + escHtml(m.hours) + '</div>' +
+    '<div>' + escHtml(m.notes) + '</div>';
+}
+
+async function useMarket() {
+  const code = document.getElementById('market-pick').value;
+  const res = await api('/api/markets/apply', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                              body: JSON.stringify({code: code})});
+  if (res && res.success) { showToast(res.message, 'success'); loadMarkets(); }
+  else showToast((res && res.message) || 'Could not apply the market.', 'error');
+}
+
 async function loadDiscoverProviders() {
+  loadMarkets();
   fillRecommended('discover-recommended', ['businesses', 'people']);
   const el = document.getElementById('discover-providers');
   const data = await api('/api/discover/providers');

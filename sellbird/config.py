@@ -94,6 +94,9 @@ class ICPConfig(BaseModel):
     # homepage and contact page of every company are also read through
     # Nimbleway (needs NIMBLE_API_KEY; one request per page).
     page_reader: str = "fallback"
+    # ISO country (co, mx, us...) the market searches in and phones belong to.
+    # Set by `sellbird market apply`; empty falls back to APIFY_COUNTRY_CODE.
+    country_code: str = ""
 
 
 class WarmupConfig(BaseModel):

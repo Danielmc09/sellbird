@@ -1,0 +1,22 @@
+# Mercado: Perú. `sellbird market apply pe` lo mezcla en la configuración.
+code: pe
+name: "Perú"
+language: es
+country_code: pe     # país en el que busca Apify y con el que se leen los teléfonos
+timezone: America/Lima
+business_hours: "09:00-18:00"
+rule: ley_29733
+notes: "Ley 29733 de protección de datos personales: origen del dato y baja."
+cities:
+  - "Lima, Perú"
+  - "Arequipa, Perú"
+  - "Trujillo, Perú"
+  - "Cusco, Perú"
+  - "Piura, Perú"
+verticals:
+  real_estate:
+    industry: "inmobiliaria"
+    variants:
+      - "bienes raíces"
+      - "agencia inmobiliaria"
+      - "corredor inmobiliario"

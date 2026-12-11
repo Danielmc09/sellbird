@@ -1,0 +1,23 @@
+# Mercado: Colombia. `sellbird market apply co` lo mezcla en la configuración.
+code: co
+name: "Colombia"
+language: es
+country_code: co     # país en el que busca Apify y con el que se leen los teléfonos
+timezone: America/Bogota
+business_hours: "09:00-18:00"
+rule: habeas_data
+notes: "Ley 1581 de 2012 (Habeas Data): decir de dónde salió el dato y ofrecer baja en cada correo."
+cities:
+  - "Bogotá, Colombia"
+  - "Medellín, Colombia"
+  - "Cali, Colombia"
+  - "Barranquilla, Colombia"
+  - "Bucaramanga, Colombia"
+  - "Cartagena, Colombia"
+verticals:
+  real_estate:
+    industry: "inmobiliaria"
+    variants:
+      - "finca raiz"
+      - "agencia inmobiliaria"
+      - "corredores de propiedades"

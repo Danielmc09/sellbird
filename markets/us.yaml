@@ -1,0 +1,23 @@
+# Mercado: United States. `sellbird market apply us` lo mezcla en la configuración.
+code: us
+name: "United States"
+language: en
+country_code: us     # país en el que busca Apify y con el que se leen los teléfonos
+timezone: America/New_York
+business_hours: "09:00-17:00"
+rule: can_spam
+notes: "CAN-SPAM: sender identity, a physical postal address, and a working opt-out in every email. State laws may add rules."
+cities:
+  - "Miami, FL"
+  - "Houston, TX"
+  - "Los Angeles, CA"
+  - "New York, NY"
+  - "Chicago, IL"
+  - "Phoenix, AZ"
+verticals:
+  real_estate:
+    industry: "real estate agency"
+    variants:
+      - "real estate brokerage"
+      - "realtor"
+      - "property management"

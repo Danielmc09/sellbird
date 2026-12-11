@@ -261,6 +261,40 @@ def _print_tools():
     print()
 
 
+def cmd_market(args):
+    """List markets with their search cost, or apply one."""
+    from sellbird import markets
+    from sellbird.config import ConfigError
+
+    try:
+        if args.action == "list":
+            current = markets.current_market_code()
+            print("\n  Markets (Apify cost estimate, 30 places per search)")
+            print("  " + "=" * 64)
+            for m in markets.list_markets():
+                est = markets.estimate(m)
+                mark = "  <- in use" if m.code == current else ""
+                print(f"  {m.code}  {m.name:<15} {m.language}  {est['places']} cities, "
+                      f"{est['queries']} searches, about ${est['cost']:.2f}  [{m.rule}]{mark}")
+            print("\n  Choose one: sellbird market apply <code> [--vertical real_estate] "
+                  "[--city \"Bogotá;Cali\"]\n")
+            return
+        if not args.code:
+            print("\n  Usage: sellbird market apply CODE\n")
+            raise SystemExit(2)
+        cities = [c for c in (args.city or "").split(";") if c.strip()]
+        target = markets.apply_market(args.code, args.vertical, cities)
+        m = markets.get_market(args.code)
+        est = markets.estimate(m, args.vertical, cities=cities or None)
+    except ConfigError as e:
+        print(f"\n  {e}\n")
+        raise SystemExit(1)
+    print(f"\n  Market {m.name} applied to {target}.")
+    print(f"  {est['places']} cities, {est['queries']} searches, about ${est['cost']:.2f} with Apify.")
+    print(f"  Rule: {m.rule}. {m.notes}")
+    print("  Next: sellbird discover --provider apify_maps --estimate\n")
+
+
 def cmd_tools(args):
     _print_tools()
 
@@ -1468,6 +1502,14 @@ def main():
              "and login; Claude: CLI isolation flags; no model call)",
     )
     sub.set_defaults(func=cmd_status)
+
+    # sellbird market
+    sub = subparsers.add_parser("market", help="List or choose the country to search in")
+    sub.add_argument("action", choices=["list", "apply"])
+    sub.add_argument("code", nargs="?", default="", help="Market code, e.g. co, mx, us")
+    sub.add_argument("--vertical", default="", help="Kind of business (default: the market's first)")
+    sub.add_argument("--city", default="", help="Only these cities, separated by ';'")
+    sub.set_defaults(func=cmd_market)
 
     # sellbird tools
     sub = subparsers.add_parser("tools", help="Show Sellbird, Apify and Nimbleway: what each does and whether it is on")

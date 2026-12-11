@@ -1002,6 +1002,41 @@ async def test_instantly(request: Request):
 COMPANIES_TAB_LIMIT = 2000
 
 
+@app.get("/api/markets")
+async def get_markets():
+    """The countries to choose from, with search cost, and the one in use."""
+    from sellbird import markets
+    try:
+        items = markets.list_markets()
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
+    return {
+        "current": markets.current_market_code(),
+        "markets": [{
+            "code": m.code, "name": m.name, "language": m.language, "timezone": m.timezone,
+            "hours": m.business_hours, "rule": m.rule, "notes": m.notes, "cities": m.cities,
+            "verticals": list(m.verticals), **markets.estimate(m),
+        } for m in items],
+    }
+
+
+@app.post("/api/markets/apply")
+async def apply_market_route(request: Request):
+    """Choose a market: its cities, local terms, country and language."""
+    from sellbird import markets
+    from sellbird.config import ConfigError
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"success": False, "message": "Invalid request body."}, status_code=400)
+    code = str((body or {}).get("code") or "")
+    try:
+        markets.apply_market(code, str((body or {}).get("vertical") or ""))
+    except ConfigError as e:
+        return JSONResponse({"success": False, "message": str(e)}, status_code=400)
+    return {"success": True, "message": f"Market {code.upper()} applied."}
+
+
 @app.get("/api/ui")
 async def get_ui():
     """The dashboard's default language, from writer.language."""

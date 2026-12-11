@@ -1429,6 +1429,8 @@ async def profile_companies(state, companies: list[dict], config=None) -> tuple[
     run_id = await state.start_run("profile", provider="http")
     try:
         keywords = role_keywords(getattr(config, "icp", None))
+        from sellbird.contacts import set_region
+        set_region(getattr(getattr(config, "icp", None), "country_code", ""))
         from sellbird.integrations import nimble
         nimble.set_mode(getattr(getattr(config, "icp", None), "page_reader", "fallback"))
         async with ProfileCollector(state, confirmed, role_keywords=keywords) as collector:

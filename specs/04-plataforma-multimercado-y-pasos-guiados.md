@@ -30,13 +30,13 @@ Estado: hecho.
 numerados: 1 Conectar herramientas, 2 Buscar empresas, 3 Revisar datos, 4 Calificar, 5 Aprobar
 borradores, 6 Enviar, 7 Respuestas. El estado de cada paso sale de datos que ya existen (claves,
 empresas, señales, bandeja de salida, envíos, respuestas). Muestra el paso actual y el siguiente, y
-cada paso abre su pantalla. Mismo estilo visual que las tarjetas actuales.
+cada paso abre su pantalla. Mismo estilo visual que las tarjetas actuales. Estado: hecho (`/api/journey`).
 
 **Fase 3: mercados.** `markets/<código>.yaml` por país: prefijo telefónico, zona horaria, horario hábil,
 idioma, términos de búsqueda, ciudades y zonas, norma aplicable (`habeas_data`, `can_spam`, `casl`,
 `gdpr`) y texto legal. `sellbird market list|apply <código>` y un selector en Buscar negocios que
 rellena ciudades y términos y muestra la estimación de costo del país antes de ejecutar. Primeros:
-CO, MX, PE, CL, AR, US, CA, ES. Varios países a la vez suman costo y se estima antes.
+CO, MX, PE, CL, AR, US, CA, ES. Un mercado a la vez (un Sellbird = un proyecto); para otro país se aplica otro y se estima antes. Estado: hecho (`sellbird market`, `/api/markets`).
 
 **Fase 4: correo fácil.** En Envío y claves, formulario simple con presets (Gmail/Workspace con
 contraseña de aplicación, Outlook, Zoho) que rellenan servidor y puerto, y botón "Probar conexión"
