@@ -25,3 +25,7 @@ icp:
     - "El Poblado, Medellín"
     - "Laureles, Medellín"
     - "Granada, Cali"
+
+writer:
+  # El panel y los correos en español.
+  language: "es"

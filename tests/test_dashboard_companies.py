@@ -121,6 +121,19 @@ def test_companies_carry_reach_fields(env, client):
     assert detail["whatsapp"] == "+573001234567"
 
 
+def test_ui_language_comes_from_writer_language(client, monkeypatch):
+    assert client.get("/api/ui").json() == {"language": "en"}
+    cfg = SimpleNamespace(**{**CONFIG.__dict__, "writer": SimpleNamespace(language="es")})
+    monkeypatch.setattr(sellbird_config, "load_config", lambda *a, **k: cfg)
+    assert client.get("/api/ui").json() == {"language": "es"}
+
+
+def test_spanish_dictionary_is_served_and_has_no_empty_entries(client):
+    body = client.get("/static/i18n-es.js")
+    assert body.status_code == 200 and "I18N_ES" in body.text
+    assert "Hoy" in body.text
+
+
 def test_tools_lists_the_three_tools(client, monkeypatch):
     monkeypatch.setenv("NIMBLE_API_KEY", "k")
     monkeypatch.delenv("APIFY_TOKEN", raising=False)

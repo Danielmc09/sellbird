@@ -759,6 +759,9 @@ class BrainConfig(BaseModel):
 
 
 class WriterConfig(BaseModel):
+    # The language of the dashboard (es or en) until someone picks one in this
+    # browser, and of the emails Sellbird writes.
+    language: str = "en"
     # Run every draft through one extra editing-only brain call using the
     # Humanizer skill's instructions (~/.claude/skills/humanizer/SKILL.md,
     # or SELLBIRD_HUMANIZER_SKILL). Off by default: installing the skill for

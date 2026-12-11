@@ -9,6 +9,10 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Dashboard in Spanish**: a Language switch under Set up (Español / English), kept in the
+  browser. With none chosen, `writer.language` decides (`es` in the Quolix workspace).
+  Translations are a dictionary of the text on screen (`sellbird/web/i18n-es.js`); anything
+  not in it stays in English, and dates and times follow the language.
 - **Nimbleway as a visible tool**: `sellbird tools` (also at the top of `sellbird status`)
   lists Sellbird, Apify and Nimbleway, what each does and whether it is on; the
   dashboard's Sending and keys screen has a Data tools card to set both keys and see
