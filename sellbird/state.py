@@ -693,6 +693,21 @@ MIGRATIONS: list[str] = [
     CREATE INDEX IF NOT EXISTS idx_wa_phone ON whatsapp_messages(phone, created_at);
     CREATE UNIQUE INDEX IF NOT EXISTS uq_wa_provider ON whatsapp_messages(provider_id) WHERE provider_id != '';
     """,
+    # ── v25: HubSpot link + reply intents (sellbird.hubspot_sync, sellbird.intake) ──
+    # hubspot_links remembers which HubSpot contact a person is, and the last
+    # value Sellbird wrote there, so a different value is known to be a human's
+    # edit. reply_intents keeps what a reply meant (never its text).
+    """
+    CREATE TABLE IF NOT EXISTS hubspot_links (prospect_id TEXT PRIMARY KEY, hubspot_id TEXT DEFAULT '',
+      last_written TEXT DEFAULT '', paused INTEGER DEFAULT 0, pause_reason TEXT DEFAULT '',
+      synced_at TIMESTAMP);
+    CREATE INDEX IF NOT EXISTS idx_hs_links_hubspot ON hubspot_links(hubspot_id);
+    CREATE TABLE IF NOT EXISTS hubspot_sync_state (key TEXT PRIMARY KEY, value TEXT DEFAULT '');
+    CREATE TABLE IF NOT EXISTS reply_intents (id TEXT PRIMARY KEY, prospect_id TEXT DEFAULT '',
+      channel TEXT NOT NULL, intent TEXT NOT NULL, action TEXT DEFAULT '', matched TEXT DEFAULT '',
+      status TEXT DEFAULT 'open', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+    CREATE INDEX IF NOT EXISTS idx_reply_intents_status ON reply_intents(status, created_at);
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -1515,6 +1530,99 @@ class StateManager:
                 "AND direction = 'out' AND status IN ('pending_review', 'approved')", (reason, phone))
             await db.commit()
             return cursor.rowcount
+
+    # ── HubSpot link and reply intents (v25) ──
+
+    async def events_after(self, after: str, types: tuple, limit: int = 200) -> list[dict]:
+        """Stored events newer than ``after`` (an ISO time), oldest first."""
+        marks = ",".join("?" for _ in types)
+        async with self._connect() as db:
+            db.row_factory = aiosqlite.Row
+            async with db.execute(
+                    f"SELECT id, type, payload_json, created_at FROM events WHERE created_at > ? "
+                    f"AND type IN ({marks}) ORDER BY created_at, rowid LIMIT ?",
+                    (after or "", *types, limit)) as cursor:
+                rows = [dict(r) for r in await cursor.fetchall()]
+        for r in rows:
+            try:
+                r["data"] = json.loads(r.pop("payload_json") or "{}")
+            except ValueError:
+                r["data"] = {}
+        return rows
+
+    async def hs_state_get(self, key: str, default: str = "") -> str:
+        async with self._connect() as db:
+            async with db.execute("SELECT value FROM hubspot_sync_state WHERE key = ?", (key,)) as cursor:
+                row = await cursor.fetchone()
+        return row[0] if row else default
+
+    async def hs_state_set(self, key: str, value: str) -> None:
+        async with self._connect() as db:
+            await db.execute("INSERT INTO hubspot_sync_state (key, value) VALUES (?, ?) "
+                             "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
+            await db.commit()
+
+    async def hs_link_get(self, prospect_id: str) -> dict | None:
+        async with self._connect() as db:
+            db.row_factory = aiosqlite.Row
+            async with db.execute("SELECT * FROM hubspot_links WHERE prospect_id = ?", (prospect_id,)) as cursor:
+                row = await cursor.fetchone()
+        return dict(row) if row else None
+
+    async def hs_link_by_hubspot_id(self, hubspot_id: str) -> dict | None:
+        async with self._connect() as db:
+            db.row_factory = aiosqlite.Row
+            async with db.execute("SELECT * FROM hubspot_links WHERE hubspot_id = ?", (hubspot_id,)) as cursor:
+                row = await cursor.fetchone()
+        return dict(row) if row else None
+
+    async def hs_link_set(self, prospect_id: str, **fields) -> None:
+        allowed = {"hubspot_id", "last_written", "paused", "pause_reason"}
+        fields = {k: v for k, v in fields.items() if k in allowed}
+        async with self._connect() as db:
+            await db.execute("INSERT OR IGNORE INTO hubspot_links (prospect_id) VALUES (?)", (prospect_id,))
+            for k, v in fields.items():
+                await db.execute(f"UPDATE hubspot_links SET {k} = ? WHERE prospect_id = ?", (v, prospect_id))
+            await db.execute("UPDATE hubspot_links SET synced_at = ? WHERE prospect_id = ?",
+                             (_utcnow().isoformat(), prospect_id))
+            await db.commit()
+
+    async def hs_linked_with_queue(self) -> list[dict]:
+        """Linked people who still have an email waiting to go: the ones a manual
+        HubSpot edit has to be checked for before the next send."""
+        async with self._connect() as db:
+            db.row_factory = aiosqlite.Row
+            async with db.execute(
+                    "SELECT l.* FROM hubspot_links l WHERE l.hubspot_id != '' AND l.paused = 0 AND EXISTS "
+                    "(SELECT 1 FROM outbox o WHERE o.prospect_id = l.prospect_id "
+                    "AND o.status IN ('pending_review', 'approved'))") as cursor:
+                return [dict(r) for r in await cursor.fetchall()]
+
+    async def add_intent(self, *, prospect_id: str, channel: str, intent: str, action: str, matched: str = "") -> str:
+        iid = _new_id()
+        async with self._connect() as db:
+            await db.execute("INSERT INTO reply_intents (id, prospect_id, channel, intent, action, matched) "
+                             "VALUES (?, ?, ?, ?, ?, ?)", (iid, prospect_id, channel, intent, action, matched[:80]))
+            await db.commit()
+        return iid
+
+    async def get_intents(self, status: str = "", limit: int = 100) -> list[dict]:
+        async with self._connect() as db:
+            db.row_factory = aiosqlite.Row
+            q = ("SELECT i.*, p.first_name, p.last_name, p.company FROM reply_intents i "
+                 "LEFT JOIN prospects p ON p.id = i.prospect_id ")
+            args: tuple = ()
+            if status:
+                q += "WHERE i.status = ? "
+                args = (status,)
+            async with db.execute(q + "ORDER BY i.created_at DESC LIMIT ?", (*args, limit)) as cursor:
+                return [dict(r) for r in await cursor.fetchall()]
+
+    async def set_intent_status(self, intent_id: str, status: str) -> bool:
+        async with self._connect() as db:
+            cursor = await db.execute("UPDATE reply_intents SET status = ? WHERE id = ?", (status, intent_id))
+            await db.commit()
+            return cursor.rowcount > 0
 
     # ── Events (sellbird.events) ──
 

@@ -184,7 +184,12 @@ async def handle_inbound(state, config, parsed: dict) -> dict:
         await state.add_wa(prospect_id=person_id, phone=number, direction="in", status="received",
                            body=m["text"][:1600], provider_id=m["id"], created_at=m["at"])
         report["received"] += 1
-        if is_stop(m["text"]):
+        stopped = is_stop(m["text"])
+        if not stopped:      # what else the reply means (interest, objection, referral, or a softer stop)
+            from sellbird import intake
+            done = await intake.apply(state, person_id, "whatsapp", m["text"])
+            stopped = bool(done and done["intent"] == intake.OPT_OUT)
+        if stopped:
             await state.block_phone(number, reason="opted_out", source="WhatsApp stop")
             for channel in consent.CHANNELS:
                 await state.add_consent(phone=number, channel=channel, status="revoked", prospect_id=person_id,

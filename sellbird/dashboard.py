@@ -631,6 +631,7 @@ async def get_settings():
         "REOON_API_KEY", "ZEROBOUNCE_API_KEY", "HUNTER_API_KEY",
         "APIFY_TOKEN", "NIMBLE_API_KEY",
         "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN",
+        "HUBSPOT_TOKEN", "HUBSPOT_APP_SECRET", "INTAKE_WEBHOOK_SECRET",
     ]
     for key in all_keys:
         if key not in env_vars:
@@ -676,6 +677,9 @@ async def get_settings():
         "whatsapp_phone_number_id": env_vars.get("WHATSAPP_PHONE_NUMBER_ID", ""),
         "whatsapp_app_secret_set": is_set("WHATSAPP_APP_SECRET"),
         "whatsapp_verify_token_set": is_set("WHATSAPP_VERIFY_TOKEN"),
+        "hubspot_token_set": is_set("HUBSPOT_TOKEN"),
+        "hubspot_app_secret_set": is_set("HUBSPOT_APP_SECRET"),
+        "intake_webhook_secret_set": is_set("INTAKE_WEBHOOK_SECRET"),
     }
 
 
@@ -728,7 +732,8 @@ async def save_env_settings(request: Request):
                      "REOON_API_KEY", "ZEROBOUNCE_API_KEY", "HUNTER_API_KEY",
                      "APIFY_TOKEN", "NIMBLE_API_KEY",
                      "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET",
-                     "WHATSAPP_VERIFY_TOKEN"]:
+                     "WHATSAPP_VERIFY_TOKEN", "HUBSPOT_TOKEN", "HUBSPOT_APP_SECRET",
+                     "INTAKE_WEBHOOK_SECRET"]:
             if key in data and data[key] is not None:
                 value = data[key]
                 if isinstance(value, bool) or not isinstance(value, (str, int, float)):
@@ -1702,6 +1707,46 @@ async def reject_whatsapp(wa_id: str):
     await state.init_db()
     if not await state.set_wa_status(wa_id, "rejected", only_from=("pending_review", "approved")):
         return _refuse("That message can no longer be rejected.", 409)
+    return {"success": True}
+
+
+# ── HubSpot and reply tasks (sellbird.hubspot_sync, sellbird.intake) ──
+
+
+@app.get("/api/hubspot")
+async def get_hubspot():
+    """Connection status and what replies are waiting for a person."""
+    from sellbird import hubspot_sync
+    try:
+        state = _state()
+        await state.init_db()
+        config = _events_config()
+        return {"status": hubspot_sync.status(config) if config is not None else {},
+                "tasks": await state.get_intents(status="open", limit=100)}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.post("/api/hubspot/test")
+async def test_hubspot():
+    """Read-only check of the token. Changes nothing in HubSpot."""
+    from sellbird.integrations.hubspot import HubSpotClient, HubSpotError, connection_problem
+    problem = connection_problem(os.environ)
+    if problem:
+        return {"ok": False, "problem": problem}
+    try:
+        await HubSpotClient.from_env().check()
+    except HubSpotError as e:
+        return {"ok": False, "problem": str(e)}
+    return {"ok": True}
+
+
+@app.post("/api/intents/{intent_id}/done")
+async def finish_intent(intent_id: str):
+    state = _state()
+    await state.init_db()
+    if not await state.set_intent_status(intent_id, "done"):
+        return _refuse("That task does not exist.", 404)
     return {"success": True}
 
 
@@ -4447,6 +4492,19 @@ async def get_today():
                     "title": "Check your market's rules before sending",
                     "detail": rule_note, "action": "Open Limits and rules", "tab": "limits",
                 })
+
+        try:
+            waiting = await _state().get_intents(status="open", limit=100)
+        except Exception:
+            waiting = []
+        if waiting:
+            items.append({
+                "key": "reply-tasks", "tone": "warn",
+                "title": f"{len(waiting)} {'reply needs' if len(waiting) == 1 else 'replies need'} a person",
+                "detail": "Someone is interested, has an objection or pointed you to a colleague. "
+                          "Their follow-ups are already paused.",
+                "action": "Open Replies", "tab": "conversations",
+            })
 
         setup = await get_setup_status()
         if isinstance(setup, dict) and setup.get("percent", 100) < 100:

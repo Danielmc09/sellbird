@@ -24,12 +24,14 @@ import os
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+from sellbird import intake_webhook
 from sellbird.integrations.whatsapp import parse_webhook, verify_signature
 
 logger = logging.getLogger("sellbird.whatsapp_webhook")
 MAX_BODY = 1_000_000
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.include_router(intake_webhook.router)
 
 
 @app.get("/webhooks/whatsapp")
