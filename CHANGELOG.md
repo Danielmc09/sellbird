@@ -9,6 +9,12 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Nimbleway as a visible tool**: `sellbird tools` (also at the top of `sellbird status`)
+  lists Sellbird, Apify and Nimbleway, what each does and whether it is on; the
+  dashboard's Sending and keys screen has a Data tools card to set both keys and see
+  Nimbleway's request count (`/api/tools`). New `icp.page_reader: always` also reads
+  every company's homepage through Nimbleway (default `fallback`: only blocked sites);
+  the Quolix workspace uses `always`.
 - **Reach column and detail rows in the dashboard's Companies view**: WhatsApp,
   landline, site emails and Instagram now show in the list and on each company's
   card, not only in the CSV.

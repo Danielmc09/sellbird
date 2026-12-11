@@ -893,10 +893,17 @@ class ProfileCollector:
                 if more.any():
                     found = more
                     found.widget = found.widget or extract_channels(home).widget
-        if not found.any() and nimble.configured():
+        if nimble.always() or (not found.any() and nimble.configured()):
+            # icp.page_reader "always": also read the rendered homepage, and
+            # keep what either copy shows.
             rendered = await nimble.fallback_html(site)
             if rendered:
-                found = extract_channels(rendered)
+                extra = extract_channels(rendered)
+                for attr in ("whatsapp", "landlines", "emails"):
+                    mine = getattr(found, attr)
+                    mine.extend(x for x in getattr(extra, attr) if x not in mine)
+                found.instagram = found.instagram or extra.instagram
+                found.widget = found.widget or extra.widget
         for number in found.whatsapp:
             add("WHATSAPP_NUMBER", text=number)
         for number in found.landlines:
@@ -1422,6 +1429,8 @@ async def profile_companies(state, companies: list[dict], config=None) -> tuple[
     run_id = await state.start_run("profile", provider="http")
     try:
         keywords = role_keywords(getattr(config, "icp", None))
+        from sellbird.integrations import nimble
+        nimble.set_mode(getattr(getattr(config, "icp", None), "page_reader", "fallback"))
         async with ProfileCollector(state, confirmed, role_keywords=keywords) as collector:
             n = await collector.run(companies, run_id=run_id)
         await state.finish_run(run_id, records=n, cost_usd=0.0)
