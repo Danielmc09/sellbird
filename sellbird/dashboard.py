@@ -969,6 +969,18 @@ async def test_instantly(request: Request):
 COMPANIES_TAB_LIMIT = 2000
 
 
+@app.get("/api/ui")
+async def get_ui():
+    """The dashboard's default language, from writer.language."""
+    lang = "en"
+    try:
+        from sellbird.config import load_config
+        lang = getattr(load_config().writer, "language", "en") or "en"
+    except Exception as e:
+        logger.warning(f"UI language unavailable: {e}")
+    return {"language": "es" if str(lang).lower().startswith("es") else "en"}
+
+
 @app.get("/api/companies")
 async def get_companies():
     """Companies with contact counts, fit score and register status, best fit first."""

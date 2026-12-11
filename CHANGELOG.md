@@ -9,6 +9,10 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Dashboard in Spanish**: a Language switch under Set up (Español / English), kept in the
+  browser. With none chosen, `writer.language` decides (`es` in the Quolix workspace).
+  Translations are a dictionary of the text on screen (`sellbird/web/i18n-es.js`); anything
+  not in it stays in English, and dates and times follow the language.
 - **Reach column and detail rows in the dashboard's Companies view**: WhatsApp,
   landline, site emails and Instagram now show in the list and on each company's
   card, not only in the CSV.
