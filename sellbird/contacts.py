@@ -120,7 +120,7 @@ def phones_for(company: dict, observations: list[dict],
     """
     region = region or default_region()
     raw = (company.get("phone") or "").strip()
-    parsed = normalize_phone(raw, region) if raw else None
+    parsed = normalize_phone(raw, region, company.get("location") or "") if raw else None
     phone = (parsed.e164 or raw) if parsed else ""
     ptype = parsed.phone_type.value if parsed else ""
     whatsapp = parsed.e164 if parsed and parsed.phone_type is PhoneType.MOBILE else ""

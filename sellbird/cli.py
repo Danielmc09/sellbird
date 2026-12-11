@@ -445,6 +445,25 @@ def cmd_usage(args):
     asyncio.run(_usage())
 
 
+def _companies_prune(args, db_path):
+    from sellbird.config import load_config
+    from sellbird.prune import prune_companies
+
+    res = prune_companies(db_path, load_config().icp, apply=args.apply,
+                          extra_domains=args.domain or [], extra_names=args.name or [])
+    verb = "Deleted" if res.applied else "Would delete"
+    print(f"\n  {verb} {len(res.delete)} compan{'y' if len(res.delete) == 1 else 'ies'} with no contacts:")
+    for it in res.delete:
+        print(f"    - {it['name'] or it['domain']} ({it['domain'] or 'no website'})")
+    verb = "Suppressed" if res.applied else "Would suppress"
+    print(f"  {verb} {len(res.suppress)} with contacts (kept, never emailed):")
+    for it in res.suppress:
+        print(f"    - {it['name'] or it['domain']} ({it['domain'] or 'no website'})")
+    if not res.applied and (res.delete or res.suppress):
+        print("\n  Nothing changed. Run again with --apply to do it.")
+    print()
+
+
 def cmd_companies(args):
     """Write the company register to a CSV and summarise it."""
     from collections import Counter
@@ -457,6 +476,8 @@ def cmd_companies(args):
     if not DB_PATH.exists():
         print("\n  No database yet: run 'sellbird discover' or 'sellbird run' first.\n")
         return
+    if getattr(args, "action", "export") == "prune":
+        return _companies_prune(args, DB_PATH)
     rows = asyncio.run(build_register(sqlite_query(DB_PATH), load_config()))
     out = Path(args.out) if args.out else (
         PROJECT_ROOT / "data" / "exports" / f"company-register-{date.today():%Y-%m-%d}.csv")
@@ -1435,7 +1456,12 @@ def main():
     sub = subparsers.add_parser(
         "companies", help="Export the company register: every company, why it fits, and why it wasn't contacted"
     )
+    sub.add_argument("action", nargs="?", choices=["export", "prune"], default="export",
+                     help="export (default) writes the CSV; prune removes companies the filters now exclude")
     sub.add_argument("--out", default="", help="Output file (default: data/exports/company-register-<date>.csv)")
+    sub.add_argument("--apply", action="store_true", help="prune: do it (default is a dry run that only lists)")
+    sub.add_argument("--domain", action="append", help="prune: also exclude this domain (repeatable)")
+    sub.add_argument("--name", action="append", help="prune: also exclude names containing this text (repeatable)")
     sub.set_defaults(func=cmd_companies)
 
     # sellbird gmail auth|test

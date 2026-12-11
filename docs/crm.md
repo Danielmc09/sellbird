@@ -35,3 +35,20 @@ En tu máquina solo hace falta Docker. Los comandos se ejecutan en una terminal,
 
 Notas: la imagen no incluye Playwright ni navegadores (LinkedIn queda desactivado). Con `NIMBLE_API_KEY`
 en `crm.env`, los sitios que bloquean a Sellbird se leen a través de Nimbleway; sin la clave, nada cambia.
+
+
+## Limpiar empresas que ya no cumplen los filtros
+
+Los filtros (portales, franquicias, `exclude_domains`, `exclude_names`) solo aplican a
+empresas nuevas. Para aplicarlos a las que ya tienes:
+
+```bash
+# 1. Ver qué se quitaría (no cambia nada)
+docker compose -f docker-compose.crm.yml exec crm sellbird companies prune
+# 2. Hacerlo de verdad
+docker compose -f docker-compose.crm.yml exec crm sellbird companies prune --apply
+```
+
+Añade `--domain ejemplo.com` o `--name "Marca"` (repetibles) para excluir otras a mano.
+Las empresas sin contactos se borran; las que ya tienen contactos se conservan y su
+dominio queda suprimido (no se les escribe).

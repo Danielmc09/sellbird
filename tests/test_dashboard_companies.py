@@ -103,3 +103,19 @@ def test_register_export_failure_is_an_error(client, monkeypatch):
         raise RuntimeError("boom")
     monkeypatch.setattr(register, "build_register", broken)
     assert client.get("/api/export/companies.csv").status_code == 500
+
+
+def test_companies_carry_reach_fields(env, client):
+    with sqlite3.connect(dash.DB_PATH) as c:
+        c.execute("UPDATE companies SET phone = '3001234567' WHERE id = 'c1'")
+        c.execute("INSERT INTO observations (id, company_id, prospect_id, signal_code, value_text) "
+                  "VALUES ('o2', 'c1', '', 'SITE_EMAIL', 'hello@acme.example')")
+        c.execute("INSERT INTO observations (id, company_id, prospect_id, signal_code, value_text) "
+                  "VALUES ('o3', 'c1', '', 'INSTAGRAM_URL', 'https://www.instagram.com/acme/')")
+    acme = next(r for r in client.get("/api/companies").json() if r["id"] == "c1")
+    assert acme["whatsapp"] == "+573001234567"
+    assert acme["phone_type"] == "MOBILE"
+    assert acme["site_emails"] == "hello@acme.example"
+    assert acme["instagram"] == "https://www.instagram.com/acme/"
+    detail = client.get("/api/companies/c1/profile").json()["register"]
+    assert detail["whatsapp"] == "+573001234567"

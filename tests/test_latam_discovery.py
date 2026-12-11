@@ -158,3 +158,19 @@ async def test_running_discovery_twice_does_not_duplicate(state, monkeypatch):
     second = await D.run_discovery(state, cfg, "apify_maps", q, max_spend=5.0)
     assert (first.new_companies, second.new_companies) == (3, 0)
     assert second.known_companies == 3
+
+
+def test_colombia_eight_digit_bogota_landline():
+    from sellbird.phones import PhoneType, normalize_phone
+    for raw in ("+57 17454111", "1 7454111", "5717454111"):
+        got = normalize_phone(raw, "CO")
+        assert got.e164 == "+576017454111", raw
+        assert got.phone_type is PhoneType.LANDLINE
+
+
+def test_colombia_seven_digit_needs_known_city():
+    from sellbird.phones import PhoneType, normalize_phone
+    assert normalize_phone("6337700", "CO").phone_type is PhoneType.INVALID
+    got = normalize_phone("6337700", "CO", "Chapinero, Bogot\u00e1")
+    assert got.e164 == "+576016337700" and got.phone_type is PhoneType.LANDLINE
+    assert normalize_phone("2223344", "CO", "Medell\u00edn").e164 == "+576042223344"
