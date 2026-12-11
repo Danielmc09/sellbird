@@ -1714,6 +1714,34 @@ async function loadSettings() {
   tag('reoon-status', data.reoon_api_key_set, 'set');
   tag('zerobounce-status', data.zerobounce_api_key_set, 'set');
   tag('hunter-status', data.hunter_api_key_set, 'set');
+  tag('apify-status', data.apify_token_set, 'set');
+  tag('nimble-status', data.nimble_api_key_set, 'set');
+  savedPh('apify-token', data.apify_token_set, 'Apify API token');
+  savedPh('nimble-key', data.nimble_api_key_set, 'Nimbleway API key');
+  loadTools();
+}
+
+async function loadTools() {
+  const el = document.getElementById('tools-status');
+  if (!el) return;
+  const tools = await api('/api/tools');
+  if (!Array.isArray(tools)) return;
+  const names = {sellbird: 'Sellbird', apify: 'Apify', nimble: 'Nimbleway'};
+  el.innerHTML = tools.map(t => '<div style="margin:6px 0"><b>' + names[t.id] + '</b> ' +
+    '<span class="email-tag ' + (t.on ? 'verified' : 'guess') + '">' + (t.on ? 'on' : 'not set up') + '</span>' +
+    '<div class="muted" style="font-size:13px">' + escHtml(t.role) +
+    (t.id === 'nimble' && t.on ? ' Requests today: ' + t.calls_today + ', in total: ' + t.calls_total + '.' : '') +
+    '</div></div>').join('');
+}
+
+function saveDataTools() {
+  const payload = {};
+  const a = document.getElementById('apify-token').value;
+  const n = document.getElementById('nimble-key').value;
+  if (a) payload.APIFY_TOKEN = a;
+  if (n) payload.NIMBLE_API_KEY = n;
+  if (!Object.keys(payload).length) { showToast('Enter at least one key first.', 'error'); return; }
+  saveEnv(payload, 'Data tools saved.').then(loadSettings);
 }
 
 function saveGmail() {

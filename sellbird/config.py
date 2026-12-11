@@ -89,6 +89,11 @@ class ICPConfig(BaseModel):
     # ignored. Counted with the directories Discover already filters out.
     exclude_domains: list[str] = []
     exclude_names: list[str] = []
+    # How websites are read to find contacts. "fallback": Sellbird reads them
+    # itself and asks Nimbleway only when a site blocks it. "always": the
+    # homepage and contact page of every company are also read through
+    # Nimbleway (needs NIMBLE_API_KEY; one request per page).
+    page_reader: str = "fallback"
 
 
 class WarmupConfig(BaseModel):

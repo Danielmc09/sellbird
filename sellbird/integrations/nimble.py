@@ -11,8 +11,11 @@ fetches before it leaves this machine. The key travels in a header only.
 """
 
 import asyncio
+import json
 import logging
 import os
+from datetime import date
+from pathlib import Path
 
 import httpx
 
@@ -24,6 +27,52 @@ ENDPOINT = "https://api.nimbleway.com/v2/extract"
 TIMEOUT = 30.0
 RETRIES = 2          # after the first try
 MAX_BYTES = 2_000_000
+
+
+_mode = "fallback"
+
+
+def set_mode(mode: str) -> None:
+    """``fallback`` (only when a site blocks Sellbird) or ``always`` (also
+    read each company's homepage and contact page through Nimbleway to find
+    contacts). Set from ``icp.page_reader``."""
+    global _mode
+    _mode = "always" if (mode or "").strip().lower() in ("always", "nimble") else "fallback"
+
+
+def always() -> bool:
+    return _mode == "always" and configured()
+
+
+def _usage_file() -> Path:
+    from sellbird.paths import PROJECT_ROOT
+    return PROJECT_ROOT / "data" / "nimble-usage.json"
+
+
+def _record(ok: bool) -> None:
+    """Count one request per day. Never raises: counting is not worth a failure."""
+    try:
+        f = _usage_file()
+        data = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        day = data.setdefault(date.today().isoformat(), {"calls": 0, "ok": 0})
+        day["calls"] += 1
+        day["ok"] += 1 if ok else 0
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(data), encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+
+
+def usage() -> dict:
+    """{"today": {...}, "total_calls": n, "total_ok": n}; zeros when unused."""
+    try:
+        data = json.loads(_usage_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    today = data.get(date.today().isoformat(), {"calls": 0, "ok": 0})
+    return {"today": today,
+            "total_calls": sum(d.get("calls", 0) for d in data.values()),
+            "total_ok": sum(d.get("ok", 0) for d in data.values())}
 
 
 def configured() -> bool:
@@ -52,16 +101,19 @@ async def fallback_html(url: str, *, client: httpx.AsyncClient | None = None) ->
                 resp = None
             if resp is not None:
                 if resp.status_code == 200:
+                    _record(True)
                     try:
                         html = resp.json()["data"]["html"]
                     except (KeyError, TypeError, ValueError):
                         return ""
                     return html[:MAX_BYTES] if isinstance(html, str) else ""
                 if resp.status_code not in (429, 500, 502, 503, 504):
+                    _record(False)
                     logger.debug("Nimbleway answered %s", resp.status_code)
                     return ""
             if attempt < RETRIES:
                 await asyncio.sleep(2 ** attempt)
+        _record(False)
         logger.debug("Nimbleway did not answer; keeping what Sellbird read itself")
         return ""
     finally:

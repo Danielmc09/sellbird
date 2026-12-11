@@ -52,3 +52,20 @@ docker compose -f docker-compose.crm.yml exec crm sellbird companies prune --app
 Añade `--domain ejemplo.com` o `--name "Marca"` (repetibles) para excluir otras a mano.
 Las empresas sin contactos se borran; las que ya tienen contactos se conservan y su
 dominio queda suprimido (no se les escribe).
+
+
+## Qué hace cada herramienta
+
+| Herramienta | Para qué | Clave en `crm.env` |
+|---|---|---|
+| **Sellbird** | Lee cada web, califica el encaje, busca y verifica correos, escribe borradores y espera tu aprobación | (ninguna; usa tu Claude) |
+| **Apify** | Encuentra los negocios en Google Maps (nombre, teléfono, web, valoración) | `APIFY_TOKEN` |
+| **Nimbleway** | Lee webs que bloquean a Sellbird o que cargan sus contactos con JavaScript | `NIMBLE_API_KEY` |
+
+Ver el estado y el uso: `docker compose -f docker-compose.crm.yml exec crm sellbird tools`,
+o en el dashboard: Set up → Sending and keys → *Data tools* (ahí también puedes pegar las claves).
+
+Modo de Nimbleway (`icp.page_reader` en el workspace): `fallback` solo cuando un sitio bloquea;
+`always` además lee la página principal de **cada** empresa (una petición por empresa, el
+workspace de Quolix lo usa así). Se aplica con `sellbird workspace apply quolix` y se nota
+la próxima vez que se leen los sitios (`sellbird profile --stale-days 0`).

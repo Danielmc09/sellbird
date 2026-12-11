@@ -158,3 +158,20 @@ def test_phone_numbers_are_masked_in_logs():
     assert redact("sent to +573001234567 ok") == "sent to +57300***4567 ok"
     assert redact("call +57 (300) 123-4567") == "call +57300***4567"
     assert redact("id 20261210 at 12:30:45") == "id 20261210 at 12:30:45"
+
+
+def test_always_mode_needs_a_key_and_counts_requests(tmp_path, monkeypatch):
+    from sellbird.integrations import nimble
+    monkeypatch.setattr(nimble, "_usage_file", lambda: tmp_path / "u.json")
+    monkeypatch.delenv("NIMBLE_API_KEY", raising=False)
+    nimble.set_mode("always")
+    assert not nimble.always()
+    monkeypatch.setenv("NIMBLE_API_KEY", "k")
+    assert nimble.always()
+    nimble.set_mode("fallback")
+    assert not nimble.always()
+    assert nimble.usage()["total_calls"] == 0
+    nimble._record(True)
+    nimble._record(False)
+    got = nimble.usage()
+    assert got["today"] == {"calls": 2, "ok": 1} and got["total_calls"] == 2
