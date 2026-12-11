@@ -9,6 +9,10 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **"Your path" on Today**: the seven steps of working a market (connect tools, find
+  companies, review data, qualify, approve drafts, send, handle replies), with the step
+  you are on and a button to its screen. Same rail as the setup list; state comes from
+  `/api/journey`, read only.
 - **Dashboard in Spanish**: a Language switch under Set up (Español / English), kept in the
   browser. With none chosen, `writer.language` decides (`es` in the Quolix workspace).
   Translations are a dictionary of the text on screen (`sellbird/web/i18n-es.js`); anything

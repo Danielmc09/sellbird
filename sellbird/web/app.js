@@ -1070,6 +1070,31 @@ async function dismissRenameNotice() {
   await api('/api/rename-notice/dismiss', {method: 'POST'});
 }
 
+// The seven steps of working a market, drawn with the same rail as setup.
+async function loadJourney() {
+  const el = document.getElementById('today-journey');
+  if (!el) return;
+  const steps = await api('/api/journey');
+  const sec = document.getElementById('today-journey-sec');
+  if (!Array.isArray(steps)) { if (sec) sec.hidden = true; return; }
+  if (sec) sec.hidden = false;
+  const cur = steps.findIndex(s => s.state === 'current');
+  const count = document.getElementById('today-journey-count');
+  if (count) count.textContent = cur < 0 ? 'All done' : 'Step ' + (cur + 1) + ' of ' + steps.length;
+  el.innerHTML = '<ol class="rail">' + steps.map((s, i) => {
+    const state = s.state === 'current' ? 'next' : s.state;
+    return '<li class="rstep ' + state + '"><span class="rdot" aria-hidden="true">' +
+      (s.state === 'done' ? CHECK_SVG : String(i + 1)) + '</span>' +
+      '<div class="rbody"><p class="t">' + escHtml(s.label) +
+        (s.count ? ' <span class="muted">· ' + s.count + '</span>' : '') +
+        '<span class="sr-only">' + (s.state === 'done' ? ', done' : s.state === 'current' ? ', you are here' : '') + '</span></p>' +
+        (s.state === 'current' ? '<p class="s">' + escHtml(s.text) + '</p>' +
+          '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" onclick="goTab(\'' + s.tab + '\')">' +
+          escHtml(s.action) + '</button></div>' : '') +
+      '</div></li>';
+  }).join('') + '</ol>';
+}
+
 async function loadSetupStatus() {
   const el = document.getElementById('today-setup');
   if (!el) return;
@@ -5749,7 +5774,7 @@ async function loadTodayPage() {
   if (secs && !secs.dataset.ready) secs.classList.add('pending');
   loadRenameNotice();
   loadTrend();
-  await Promise.all([loadToday(), loadSetupStatus(), loadTodayActivity()]);
+  await Promise.all([loadToday(), loadJourney(), loadSetupStatus(), loadTodayActivity()]);
   if (secs) { secs.dataset.ready = '1'; secs.classList.remove('pending'); }
 }
 
@@ -5867,7 +5892,7 @@ setInterval(async () => {
 setInterval(() => {
   if (document.hidden || _locked) return;
   switch (currentTab) {
-    case 'today': loadToday(); loadTrend(); loadSetupStatus(); loadTodayActivity(); break;
+    case 'today': loadToday(); loadTrend(); loadJourney(); loadSetupStatus(); loadTodayActivity(); break;
     case 'calendar': loadCalendar(); break;
     case 'numbers': loadNumbers(); break;
     case 'companies': if (!companyDrill) loadCompanies(); break;

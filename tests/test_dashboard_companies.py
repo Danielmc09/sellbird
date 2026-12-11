@@ -140,3 +140,12 @@ def test_tools_lists_the_three_tools(client, monkeypatch):
     tools = {t["id"]: t for t in client.get("/api/tools").json()}
     assert set(tools) == {"sellbird", "apify", "nimble"}
     assert tools["nimble"]["on"] and not tools["apify"]["on"]
+
+
+def test_journey_endpoint_has_seven_steps_and_one_current(client, monkeypatch):
+    monkeypatch.delenv("APIFY_TOKEN", raising=False)
+    steps = client.get("/api/journey").json()
+    assert [s["id"] for s in steps] == ["connect", "find", "review", "qualify",
+                                         "approve", "send", "replies"]
+    assert [s["state"] for s in steps].count("current") == 1
+    assert steps[1]["state"] == "done"  # the fixture has companies
