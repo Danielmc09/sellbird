@@ -9,6 +9,15 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Reach column and detail rows in the dashboard's Companies view**: WhatsApp,
+  landline, site emails and Instagram now show in the list and on each company's
+  card, not only in the CSV.
+- **`sellbird companies prune`**: applies today's discovery filters (junk domains,
+  `icp.exclude_domains`, `icp.exclude_names`, plus `--domain` / `--name`) to companies
+  already stored. Dry run by default; `--apply` deletes those with no contacts and
+  suppresses the domain of those that have contacts.
+- Colombian 8-digit numbers (`+57 1 7454111`) now normalise to `+57 601…` landlines, and
+  7-digit local numbers get their area code when the city is known.
 - **Ways to reach a business, read from its own site**: a WhatsApp-capable mobile
   (wa.me links, `tel:` links, footer), landline, published email, Instagram and
   whether the site has a WhatsApp button (new signals `WHATSAPP_NUMBER`,

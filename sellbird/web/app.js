@@ -2540,6 +2540,18 @@ async function loadCompanies() {
   renderCompaniesPage(_companiesPage);
 }
 
+// Small tags for the ways to reach a company: WhatsApp, landline, email, Instagram.
+function reachChips(c) {
+  const chip = (t, title) => '<span class="tag" title="' + escHtml(title) + '">' + t + '</span> ';
+  let out = '';
+  if (c.whatsapp) out += chip('WhatsApp', c.whatsapp);
+  else if (c.reg_phone && c.phone_type === 'LANDLINE') out += chip('Phone', c.reg_phone);
+  const emails = (c.site_emails || '').split(';').map(x => x.trim()).filter(Boolean);
+  if (emails.length) out += chip('Email' + (emails.length > 1 ? ' ×' + emails.length : ''), emails.join(', '));
+  if (c.instagram) out += chip('Instagram', c.instagram);
+  return out;
+}
+
 function renderCompaniesPage(page) {
   const el = document.getElementById('companies-list');
   const data = _companies;
@@ -2549,7 +2561,9 @@ function renderCompaniesPage(page) {
   let html = '<div class="table-card"><table class="nowrap"><thead><tr><th>Company</th>' +
     '<th title="Company fit, 0-100: sector, decision maker, reachability, buying signal. Hover a score for why.">Fit</th>' +
     '<th title="Hover a status for why the company was or wasn\'t contacted">Status</th>' +
-    '<th>Industry</th><th>Location</th><th class="num">Contacts</th><th>Added</th></tr></thead><tbody>';
+    '<th>Industry</th><th>Location</th>' +
+    '<th title="How to reach them: WhatsApp number, landline, emails from their site, Instagram">Reach</th>' +
+    '<th class="num">Contacts</th><th>Added</th></tr></thead><tbody>';
   data.slice(start, start + COMPANIES_PER_PAGE).forEach((c, j) => {
     const i = start + j;
     const website = c.website || (c.domain ? 'https://' + c.domain : '');
@@ -2566,6 +2580,7 @@ function renderCompaniesPage(page) {
       '<td title="' + escHtml(c.register_why || '') + '">' + escHtml(c.register_status || '') + '</td>' +
       '<td>' + (c.industry ? '<span class="tag">' + escHtml(c.industry) + '</span>' : '') + '</td>' +
       '<td>' + escHtml(c.location) + '</td>' +
+      '<td>' + reachChips(c) + '</td>' +
       '<td class="num">' + (c.contact_count || 0) + '</td>' +
       '<td class="muted">' + relTime(c.created_at) + '</td></tr>';
   });
@@ -2604,7 +2619,7 @@ function companyInfoCard(company, profile) {
   ).join('<br>');
   const people = by('DECISION_MAKER_TITLE').length ? by('DECISION_MAKER_TITLE') : by('CONTACT_FOUND');
   const form = by('CONTACT_FORM_URL')[0];
-  const shown = new Set(['DECISION_MAKER_TITLE', 'CONTACT_FOUND', 'CONTACT_FORM_URL', 'HIRING_ROLE', 'FOUND_IN_SERP', 'TECH_STACK']);
+  const shown = new Set(['DECISION_MAKER_TITLE', 'CONTACT_FOUND', 'CONTACT_FORM_URL', 'HIRING_ROLE', 'FOUND_IN_SERP', 'TECH_STACK', 'WHATSAPP_NUMBER', 'PHONE_LANDLINE', 'SITE_EMAIL', 'INSTAGRAM_URL', 'WHATSAPP_WIDGET']);
   const other = Object.values(latest).filter(o => !shown.has(o.signal_code));
   let html = '<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>' + escHtml(c.name || c.domain) + '</h3>' +
     '<span class="meta">' + (typeof company.fit === 'number' ? 'Fit ' + company.fit + ' / 100' : '') + '</span></div>' +
@@ -2615,6 +2630,11 @@ function companyInfoCard(company, profile) {
     row('Why selected', escHtml(reg.why_selected || (company.fit_reasons || []).join(' · '))) +
     row('Status', '<b>' + escHtml(reg.status || company.register_status || '') + '</b>' +
       (reg.why_not_contacted || company.register_why ? ': ' + escHtml(reg.why_not_contacted || company.register_why) : '')) +
+    row('Phone', escHtml(reg.phone || '') + (reg.phone_type ? ' <span class="muted">(' + escHtml(reg.phone_type.toLowerCase()) + ')</span>' : '')) +
+    row('WhatsApp', escHtml(reg.whatsapp || '') +
+      (reg.whatsapp_button === 'yes' ? ' <span class="muted">· WhatsApp button on their site</span>' : '')) +
+    row('Emails on site', escHtml(reg.site_emails || '').split('; ').join('<br>')) +
+    row('Instagram', reg.instagram ? link(reg.instagram, reg.instagram.replace(/^https?:\/\/(www\.)?instagram\.com\//, '@').replace(/\/$/, '')) : '') +
     row('People named on site', list(people, 8)) +
     row('Contact form', form ? link(form.value_text, form.value_text) : '') +
     row('Hiring', list(by('HIRING_ROLE'), 6)) +

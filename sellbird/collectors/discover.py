@@ -1570,7 +1570,7 @@ class ApifyMaps(DiscoveryProvider):
                 continue
             site = item.get("website") or ""
             phone = item.get("phone") or item.get("phoneUnformatted") or ""
-            parsed = normalize_phone(phone, country.upper())
+            parsed = normalize_phone(phone, country.upper(), item.get("city") or query.location)
             out.append(Business(
                 name=name,
                 domain=normalize_domain(site),

@@ -986,6 +986,9 @@ async def get_companies():
             if r:
                 c["fit"], c["fit_reasons"] = r["fit"], r["fit_reasons"]
                 c["register_status"], c["register_why"] = r["status"], r["why_not_contacted"]
+                c["reg_phone"], c["phone_type"], c["whatsapp"] = r["phone"], r["phone_type"], r["whatsapp"]
+                c["site_emails"], c["instagram"] = r["site_emails"], r["instagram"]
+                c["whatsapp_button"] = r["whatsapp_button"]
         rows.sort(key=lambda c: c.get("fit", 0), reverse=True)
     except Exception as e:
         # A config that won't load must not take the Companies tab down with it.
