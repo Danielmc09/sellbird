@@ -37,6 +37,7 @@ class Market(BaseModel):
     code: str
     name: str
     language: str = "en"
+    formality: str = ""
     country_code: str
     timezone: str
     business_hours: str = "09:00-18:00"
@@ -122,7 +123,10 @@ def apply_market(code: str, vertical: str = "", cities: list[str] | None = None)
     section = {
         "icp": {"industries": [industry], "keyword_variants": {industry: variants},
                 "geography": chosen, "country_code": market.country_code},
-        "writer": {"language": market.language},
+        "writer": {"language": market.language, "formality": market.formality},
+        # Outside business hours is quiet time, in the market's own zone.
+        "usage": {"quiet_hours": {"timezone": market.timezone, "start": _hours(market)[1],
+                                  "end": _hours(market)[0]}},
     }
     current = Path(_find_config_file())
     base = yaml.safe_load(current.read_text(encoding="utf-8-sig")) or {}
@@ -135,6 +139,11 @@ def apply_market(code: str, vertical: str = "", cities: list[str] | None = None)
     except Exception as e:
         raise ConfigError(f"The merged configuration is not valid: {e}")
     return save_merged(current, merged)
+
+
+def _hours(market: Market) -> tuple[str, str]:
+    start, _, end = market.business_hours.partition("-")
+    return start.strip() or "09:00", end.strip() or "18:00"
 
 
 def current_market_code() -> str:

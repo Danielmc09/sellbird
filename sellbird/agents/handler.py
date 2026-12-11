@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from sellbird.booking import booking_instruction, said_they_booked
 from sellbird.brain import Brain, BrainUnavailable
 from sellbird.config import (
-    DEFAULT_OPT_OUT_LINE, PREVIOUS_DEFAULT_OPT_OUT_LINE, SellbirdConfig, EnvConfig, compliance_of, legacy_sending_held,
+    DEFAULT_OPT_OUT_LINE, DEFAULT_OPT_OUT_LINE_ES, PREVIOUS_DEFAULT_OPT_OUT_LINE, SellbirdConfig, EnvConfig, compliance_of, legacy_sending_held,
     live_do_not_contact,
 )
 from sellbird.form_mail import is_form_notification
@@ -760,8 +760,8 @@ class Handler:
         return OurText([
             *await self.state.get_texts_for_prospect(prospect.id),
             *await self.state.get_footer_history(),
-            compliance.postal_address, compliance.opt_out_line, DEFAULT_OPT_OUT_LINE,
-            PREVIOUS_DEFAULT_OPT_OUT_LINE,
+            compliance.postal_address, compliance.source_notice, compliance.opt_out_line,
+            DEFAULT_OPT_OUT_LINE, DEFAULT_OPT_OUT_LINE_ES, PREVIOUS_DEFAULT_OPT_OUT_LINE,
         ])
 
     async def _suppress(self, email: str, reason: str, source: str) -> None:

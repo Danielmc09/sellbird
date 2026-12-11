@@ -4374,6 +4374,16 @@ async def get_today():
                 "url": message["url"], "url_label": message["url_label"],
             })
 
+        if loaded is not None:
+            from sellbird.market_rules import market_notice
+            rule_note = market_notice(loaded)
+            if rule_note:
+                items.append({
+                    "key": "market-rule", "tone": "warn",
+                    "title": "Check your market's rules before sending",
+                    "detail": rule_note, "action": "Open Limits and rules", "tab": "limits",
+                })
+
         setup = await get_setup_status()
         if isinstance(setup, dict) and setup.get("percent", 100) < 100:
             missing = [c["label"] for c in setup.get("checks", [])
