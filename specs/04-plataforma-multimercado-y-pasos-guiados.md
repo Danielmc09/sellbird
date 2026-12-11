@@ -40,7 +40,7 @@ CO, MX, PE, CL, AR, US, CA, ES. Un mercado a la vez (un Sellbird = un proyecto);
 
 **Fase 4: correo fácil.** En Envío y claves, formulario simple con presets (Gmail/Workspace con
 contraseña de aplicación, Outlook, Zoho) que rellenan servidor y puerto, y botón "Probar conexión"
-(SMTP e IMAP) con el error en palabras claras. Usa el proveedor SMTP existente.
+(SMTP e IMAP) con el error en palabras claras. Usa el proveedor SMTP existente. Estado: hecho (`/api/smtp/test`, `/api/mail-presets`).
 
 **Fase 5: cumplimiento y redacción por país.** El mercado decide el pie del correo (baja y origen del
 dato: Habeas Data, CAN-SPAM, CASL, GDPR), el idioma del redactor, el tuteo o usted, y las horas de

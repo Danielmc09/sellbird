@@ -1783,6 +1783,7 @@ async function loadSettings() {
   savedPh('apify-token', data.apify_token_set, 'Apify API token');
   savedPh('nimble-key', data.nimble_api_key_set, 'Nimbleway API key');
   loadTools();
+  loadMailPresets();
 }
 
 async function loadTools() {
@@ -1813,6 +1814,41 @@ function saveGmail() {
   const sec = document.getElementById('gmail-secret').value;
   if (sec) payload.GMAIL_CLIENT_SECRET = sec;
   saveEnv(payload, 'Saved. Now sign in under Set up, Inboxes.').then(loadSettings);
+}
+
+// Mailbox presets fill the server names; the test logs in without sending anything.
+let _mailPresets = null;
+async function loadMailPresets() {
+  const sel = document.getElementById('smtp-preset');
+  if (!sel || sel.options.length > 1) return;
+  _mailPresets = await api('/api/mail-presets');
+  if (!Array.isArray(_mailPresets)) return;
+  _mailPresets.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+}
+
+function pickMailPreset() {
+  const p = (_mailPresets || []).find(x => x.id === document.getElementById('smtp-preset').value);
+  if (!p) return;
+  document.getElementById('smtp-host').value = p.smtp_host;
+  document.getElementById('smtp-port').value = p.smtp_port;
+  document.getElementById('imap-host').value = p.imap_host;
+  document.getElementById('imap-port').value = p.imap_port;
+  document.getElementById('smtp-preset-help').textContent = p.help;
+}
+
+async function testSmtp() {
+  const out = document.getElementById('smtp-test-result');
+  out.innerHTML = '<div class="notice info">Testing…</div>';
+  const field = id => document.getElementById(id).value.trim();
+  const res = await api('/api/smtp/test', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({smtp_host: field('smtp-host'), smtp_port: field('smtp-port'), username: field('smtp-user'),
+      password: document.getElementById('smtp-pass').value, imap_host: field('imap-host'), imap_port: field('imap-port')})});
+  if (!res || !res.smtp) { out.innerHTML = '<div class="notice bad">The test could not run. Is the dashboard still running?</div>'; return; }
+  const line = (name, r) => '<div>' + (r.ok ? '&#10003; ' : '&#10007; ') + '<b>' + name + ':</b> ' +
+    (r.ok ? 'connected' : escHtml(r.problem)) + '</div>';
+  out.innerHTML = '<div class="notice ' + (res.ok ? 'good' : 'bad') + '">' +
+    line('Sending (SMTP)', res.smtp) + line('Reading replies (IMAP)', res.imap) +
+    (res.ok ? '<div>Looks good. Save it.</div>' : '') + '</div>';
 }
 
 function saveSmtp() {

@@ -88,3 +88,12 @@ reemplaza las ciudades y los términos de búsqueda, fija el país de Apify y de
 idioma; **no** toca el envío ni la lista de no contactar. Para un país nuevo, copia `markets/co.yaml`
 a `markets/<codigo>.yaml`, cambia los datos y reconstruye la imagen. Las normas (`notes`) son un
 recordatorio, no asesoría legal: revísalas con tu abogado.
+
+
+## Conectar el correo (sin Google Cloud)
+
+Salientes → Configuración → Envío y claves → **Buzón SMTP + IMAP**: elige tu proveedor (Gmail/Workspace,
+Zoho, Fastmail, Yahoo), pega tu correo y una **contraseña de aplicación** (el texto de ayuda dice dónde
+crearla) y pulsa **Probar conexión**. No envía nada: solo comprueba el envío (SMTP) y la lectura de
+respuestas (IMAP) y te dice qué falla. Cuando salga bien, **Guardar SMTP**. Todo correo sigue esperando tu
+aprobación en la bandeja de salida.
