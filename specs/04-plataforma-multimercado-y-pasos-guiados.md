@@ -49,7 +49,7 @@ envío por zona horaria. La puerta previa al envío bloquea un correo al que le 
 **Fase 6: WhatsApp (API Cloud de Meta).** Interfaz `WhatsAppProvider` con una implementación Meta
 (token y ID de número en `crm.env` o en el dashboard, nunca en el chat), plantillas aprobadas, envío por la
 misma bandeja de aprobación, una sola vía por día, parar al responder, y recepción por webhook con
-firma verificada. Después, HubSpot (SPEC 03).
+firma verificada. Estado: hecho (`sellbird/whatsapp.py`, `integrations/whatsapp.py`, `whatsapp_webhook.py`). Después, HubSpot (SPEC 03).
 
 ## Evals
 1. **Español:** una clave inexistente deja el texto en inglés; cambiar de idioma restaura el original.

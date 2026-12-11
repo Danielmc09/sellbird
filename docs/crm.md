@@ -113,3 +113,29 @@ compliance:
 
 Esas líneas las pones tú (Sellbird solo las sugiere) y salen debajo de cada correo en frío; la puerta de
 envío bloquea un correo si falta la línea de origen. No es asesoría legal: revísalo con tu abogado.
+
+
+## WhatsApp (API Cloud de Meta)
+
+1. En `crm.env` (o en el dashboard: Configuración → Envío y claves → *WhatsApp*) pon `WHATSAPP_TOKEN` y
+   `WHATSAPP_PHONE_NUMBER_ID` (el ID numérico del número, no el teléfono). Pulsa **Probar conexión**: lee el nombre
+   del número y no envía nada.
+2. Enciende el canal en la configuración (`sellbird.local.yaml`) y registra tus plantillas aprobadas en Meta:
+
+```yaml
+whatsapp:
+  enabled: true
+  templates:
+    - name: hola_intro
+      language: es
+      params: 1
+      preview: "Hola {{1}}, vi tu inmobiliaria y ..."
+```
+
+3. Reglas que el código aplica siempre: cada mensaje espera tu aprobación (Entrantes → Textos); solo va a quien
+   dio su sí o escribió primero; nunca a quien pidió parar ("baja", "STOP"…); nunca en horas tranquilas; y fuera de
+   las 24 h desde su último mensaje solo sale una plantilla aprobada. El primer contacto en frío por WhatsApp
+   no sale sin un sí registrado (Configuración → Textos y consentimiento, canal WhatsApp).
+4. Para recibir respuestas, pon también `WHATSAPP_APP_SECRET` y `WHATSAPP_VERIFY_TOKEN` y levanta el receptor:
+   `docker compose -f docker-compose.crm.yml --profile webhook up -d`. Escucha solo en `127.0.0.1:5560`: pon tu propio
+   túnel HTTPS delante y dale a Meta `https://tu-dominio/webhooks/whatsapp`. Estado: `sellbird whatsapp status`.

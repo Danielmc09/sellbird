@@ -131,6 +131,13 @@ window.I18N_ES = {
   'Testing…': 'Probando…', 'Looks good. Save it.': 'Todo bien. Guárdalo.', 'connected': 'conectado',
   'Sending (SMTP)': 'Envío (SMTP)', 'Reading replies (IMAP)': 'Lectura de respuestas (IMAP)',
   'Another mailbox': 'Otro buzón',
+  // WhatsApp
+  'WhatsApp': 'WhatsApp', 'Meta Cloud API': 'API Cloud de Meta', 'WhatsApp Business (Meta)': 'WhatsApp Business (Meta)',
+  'Access token': 'Token de acceso', 'Phone number ID': 'ID del número de teléfono', 'Save WhatsApp': 'Guardar WhatsApp',
+  'Webhook (to receive replies)': 'Webhook (para recibir respuestas)', 'App secret': 'Secreto de la app', 'Verify token': 'Token de verificación',
+  'WhatsApp waiting for you': 'WhatsApp esperando por ti', 'WhatsApp recent': 'WhatsApp reciente',
+  'WhatsApp is off': 'WhatsApp está apagado', 'Nothing to approve': 'Nada que aprobar',
+  'No WhatsApp messages yet': 'Aún no hay mensajes de WhatsApp', 'Texts': 'Textos',
   // Lock screen
   'Dashboard locked': 'Panel bloqueado', 'Unlock': 'Desbloquear', 'Dashboard token': 'Token del panel',
   // Statuses

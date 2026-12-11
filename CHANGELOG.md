@@ -9,6 +9,16 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **WhatsApp through Meta's Cloud API** (`whatsapp.enabled`, off by default): a message
+  queue like Texts, with the same rules and no off switch. Every message waits for a
+  person's approval; it goes only to someone with a stored yes (or who wrote first), never
+  to a number that said stop (Spanish stop words included), never in quiet hours, and free
+  text only inside the 24 hours after they wrote (otherwise an approved template from
+  `whatsapp.templates`). Token and phone number ID go in `crm.env` or the dashboard's
+  Sending and keys; a **Test connection** button reads the number's name and sends nothing.
+  Replies arrive by a separate webhook app (`sellbird whatsapp webhook`, compose profile
+  `webhook`) that refuses anything without Meta's HMAC signature. `WhatsAppProvider` is a
+  small interface, so another provider can stand in. Messages appear on the Texts screen.
 - **Per-market drafting and compliance**: a Spanish market writes the whole email in Latin
   American Spanish, addressed de usted, tú or vos (`writer.formality`, set by `sellbird
   market apply`); applying a market also puts quiet hours in its time zone (outside
