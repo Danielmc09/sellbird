@@ -520,6 +520,9 @@
         <p class="desc">Any real mailbox (AgentMail, Fastmail, a Workspace app password). IMAP defaults to the SMTP host and login if left blank.</p>
       </div>
       <div class="fields">
+        <div class="form-group"><label class="form-label" for="smtp-preset">Mailbox</label>
+          <select class="form-input" id="smtp-preset" onchange="pickMailPreset()"><option value="">Choose yours…</option></select>
+          <div id="smtp-preset-help" class="muted" style="font-size:13px;margin-top:6px"></div></div>
         <div class="form-row">
           <div class="form-group"><label class="form-label" for="smtp-host">SMTP host</label>
             <input type="text" class="form-input" id="smtp-host" placeholder="smtp.example.com" autocomplete="off"></div>
@@ -546,7 +549,9 @@
               <button class="btn btn-secondary" onclick="toggleVisibility('imap-pass')">Show</button></div></div>
           <label class="check-line"><input type="checkbox" id="imap-same-pass"> Use the SMTP password for IMAP</label>
         </details>
-        <button class="btn btn-primary btn-sm" onclick="saveSmtp()">Save SMTP</button>
+        <div id="smtp-test-result"></div>
+        <div class="btn-group"><button class="btn btn-secondary btn-sm" onclick="testSmtp()">Test connection</button>
+        <button class="btn btn-primary btn-sm" onclick="saveSmtp()">Save SMTP</button></div>
       </div>
     </div>
 

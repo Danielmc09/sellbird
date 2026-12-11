@@ -1037,6 +1037,40 @@ async def apply_market_route(request: Request):
     return {"success": True, "message": f"Market {code.upper()} applied."}
 
 
+@app.get("/api/mail-presets")
+async def get_mail_presets():
+    from sellbird.mail_presets import PRESETS
+    return PRESETS
+
+
+@app.post("/api/smtp/test")
+async def test_smtp(request: Request):
+    """Log in to SMTP and IMAP with what is typed (a blank password uses the saved
+    one). Sends no email and saves nothing."""
+    from sellbird.mail_test import test_connection
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"success": False, "message": "Invalid request body."}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"success": False, "message": "Invalid request body."}, status_code=400)
+    env_vars = _read_env_file()
+
+    def pick(field, key):
+        value = str(body.get(field) or "").strip()
+        return value or (env_vars.get(key) or os.getenv(key, "")).strip()
+
+    def port(field, key, default):
+        raw = pick(field, key)
+        return int(raw) if raw.isdigit() else default
+
+    result = await test_connection(
+        smtp_host=pick("smtp_host", "SMTP_HOST"), smtp_port=port("smtp_port", "SMTP_PORT", 587),
+        username=pick("username", "SMTP_USERNAME"), password=pick("password", "SMTP_PASSWORD"),
+        imap_host=pick("imap_host", "IMAP_HOST"), imap_port=port("imap_port", "IMAP_PORT", 993))
+    return result
+
+
 @app.get("/api/ui")
 async def get_ui():
     """The dashboard's default language, from writer.language."""

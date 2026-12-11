@@ -160,3 +160,19 @@ def test_markets_endpoint_lists_countries_with_cost(client, monkeypatch):
     co = next(m for m in data["markets"] if m["code"] == "co")
     assert co["cost"] > 0 and co["queries"] > 0 and co["rule"] == "habeas_data"
     assert client.post("/api/markets/apply", json={"code": "zz"}).status_code == 400
+
+
+def test_smtp_test_endpoint_uses_saved_password_and_never_echoes_it(client, monkeypatch):
+    import sellbird.mail_test as mt
+    seen = {}
+
+    async def fake(**kw):
+        seen.update(kw)
+        return {"ok": True, "smtp": {"ok": True}, "imap": {"ok": True}}
+
+    monkeypatch.setattr(mt, "test_connection", fake)
+    monkeypatch.setenv("SMTP_PASSWORD", "saved-secret")
+    res = client.post("/api/smtp/test", json={"smtp_host": "smtp.example.com", "username": "a@example.com"})
+    assert res.json()["ok"] and seen["password"] == "saved-secret"
+    assert "saved-secret" not in res.text
+    assert client.get("/api/mail-presets").json()[0]["id"] == "gmail"

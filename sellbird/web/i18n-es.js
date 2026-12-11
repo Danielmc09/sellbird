@@ -125,6 +125,12 @@ window.I18N_ES = {
   'Market': 'Mercado', 'Where to look': 'Dónde buscar', 'Country': 'País', 'Use this market': 'Usar este mercado',
   'Each market brings its own cities, search terms, language, time zone and the rule that governs cold contact. Choose one, then run the search below.':
     'Cada mercado trae sus ciudades, términos de búsqueda, idioma, zona horaria y la norma que rige el contacto en frío. Elige uno y luego lanza la búsqueda de abajo.',
+  // Mail
+  'Mailbox': 'Buzón', 'Choose yours…': 'Elige el tuyo…', 'Test connection': 'Probar conexión',
+  'SMTP + IMAP mailbox': 'Buzón SMTP + IMAP', 'SMTP host': 'Servidor SMTP',
+  'Testing…': 'Probando…', 'Looks good. Save it.': 'Todo bien. Guárdalo.', 'connected': 'conectado',
+  'Sending (SMTP)': 'Envío (SMTP)', 'Reading replies (IMAP)': 'Lectura de respuestas (IMAP)',
+  'Another mailbox': 'Otro buzón',
   // Lock screen
   'Dashboard locked': 'Panel bloqueado', 'Unlock': 'Desbloquear', 'Dashboard token': 'Token del panel',
   // Statuses

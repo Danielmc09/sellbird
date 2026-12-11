@@ -9,6 +9,11 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Easier mailbox connection**: the SMTP + IMAP card has a Mailbox picker (Gmail/Workspace,
+  Zoho, Fastmail, Yahoo, other) that fills the server names and says where to make an app
+  password, and a **Test connection** button that logs in to SMTP and IMAP, sends nothing,
+  saves nothing, and explains in plain words what failed (`POST /api/smtp/test`). A blank
+  password uses the saved one; servers on private networks are refused.
 - **Markets you choose** (`markets/<code>.yaml`: CO, MX, PE, CL, AR, US, CA, ES): each has its
   cities, local search terms, language, time zone, hours and the rule that governs cold
   contact. `sellbird market list` shows each one's search count and Apify cost;
