@@ -27,7 +27,7 @@ from datetime import datetime, time, timezone
 
 import pytz
 
-CHANNELS = ("sms", "call")
+CHANNELS = ("sms", "call", "whatsapp")
 # How a yes was given. Free text is accepted; these are the common ones.
 SOURCES = ("form", "booking_page", "verbal", "written", "inbound_text", "import", "other")
 
@@ -144,7 +144,7 @@ async def check(state, config, *, channel: str, phone: str, prospect_id: str = "
 
     consent = await state.current_consent(number, channel)
     if consent is None or consent["status"] != "granted":
-        what = "text" if channel == "sms" else "call"
+        what = {"sms": "text", "whatsapp": "WhatsApp message"}.get(channel, "call")
         if consent is None:
             return Decision(False, NO_CONSENT, f"there is no stored yes to {what}s from this number, "
                                                f"and Sellbird never sends a first {what} without one")

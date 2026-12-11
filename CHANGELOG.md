@@ -9,6 +9,36 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **HubSpot as the commercial board and reply intake** (`hubspot.enabled`, off by default).
+  Each new lead and stage change is written to one contact property (`hs_lead_status` by
+  default, changeable), updating the contact found by email and creating it only if missing,
+  at most 8 requests a second with a retry on 429. Before each cycle's sends, anyone with an
+  email queued is read back: a stop value (`hubspot.stop_values`, e.g. a deal moved to
+  "Demo agendada") that Sellbird did not write itself cancels their queued emails. Replies from
+  WhatsApp, or any mail tool that posts a signed JSON to `/webhooks/email-reply`, are sorted
+  by word rules into INTERESTED, OBJECTION, REFERRAL or OPT_OUT (a stop wins any doubt):
+  a stop blocks the address and number, the rest pause follow-ups and open a task under Replies.
+  The webhook app also gets `/webhooks/hubspot` (v3 signature). `sellbird hubspot status|sync`.
+  Token in `crm.env` or Sending and keys; nothing is sent from any of this.
+- **WhatsApp through Meta's Cloud API** (`whatsapp.enabled`, off by default): a message
+  queue like Texts, with the same rules and no off switch. Every message waits for a
+  person's approval; it goes only to someone with a stored yes (or who wrote first), never
+  to a number that said stop (Spanish stop words included), never in quiet hours, and free
+  text only inside the 24 hours after they wrote (otherwise an approved template from
+  `whatsapp.templates`). Token and phone number ID go in `crm.env` or the dashboard's
+  Sending and keys; a **Test connection** button reads the number's name and sends nothing.
+  Replies arrive by a separate webhook app (`sellbird whatsapp webhook`, compose profile
+  `webhook`) that refuses anything without Meta's HMAC signature. `WhatsAppProvider` is a
+  small interface, so another provider can stand in. Messages appear on the Texts screen.
+- **Per-market drafting and compliance**: a Spanish market writes the whole email in Latin
+  American Spanish, addressed de usted, tú or vos (`writer.formality`, set by `sellbird
+  market apply`); applying a market also puts quiet hours in its time zone (outside
+  business hours). New `compliance.source_notice` (a line saying where the address came
+  from) goes under cold email and the gate checks it is there. The Spanish default
+  opt-out line is used when `opt_out_line` is still the English default. When the market's
+  rule (Habeas Data, LFPDPPP, GDPR, CAN-SPAM, CASL...) needs a line or a postal address you
+  haven't set, Today and `market apply` say so and suggest wording. A market never writes
+  `compliance` for you; these are reminders, not legal advice.
 - **Easier mailbox connection**: the SMTP + IMAP card has a Mailbox picker (Gmail/Workspace,
   Zoho, Fastmail, Yahoo, other) that fills the server names and says where to make an app
   password, and a **Test connection** button that logs in to SMTP and IMAP, sends nothing,

@@ -408,6 +408,17 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
                 summary = await state.get_state_summary()
                 action = await decide_next_action(brain, state, config, summary=summary)
 
+            # 4b. HubSpot (sellbird.hubspot_sync): read first, so a deal a person
+            # moved on by hand stops its emails before anything is sent, then
+            # write the stages that changed. Off unless turned on.
+            try:
+                from sellbird import hubspot_sync
+                hs = await asyncio.wait_for(hubspot_sync.tick(state, config), timeout=120)
+                if any(hs.values()):
+                    logger.info(f"HubSpot: {hs}")
+            except Exception as e:
+                logger.warning(f"HubSpot: this cycle's pass failed: {type(e).__name__}")
+
             # 5. Execute — run independent agents in parallel where possible
             # Handler is always safe to run alongside other agents
             tasks = []
@@ -484,6 +495,16 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
                     logger.info(f"Texts: {texts}")
             except Exception as e:
                 logger.warning(f"Texts: this cycle's pass failed: {type(e).__name__}")
+
+            # 6a1. WhatsApp (sellbird.whatsapp): send what a person approved and
+            # the consent check allows. Inbound arrives by webhook. Off unless on.
+            try:
+                from sellbird import whatsapp
+                sent_wa = await asyncio.wait_for(whatsapp.tick(state, config), timeout=120)
+                if any(sent_wa.values()):
+                    logger.info(f"WhatsApp: {sent_wa}")
+            except Exception as e:
+                logger.warning(f"WhatsApp: this cycle's pass failed: {type(e).__name__}")
 
             # 6a2. Brand mentions (sellbird.mentions): search for the watched
             # terms when a check is due. Nothing runs until a term is watched.

@@ -4,6 +4,7 @@ name: "Chile"
 language: es
 country_code: cl     # país en el que busca Apify y con el que se leen los teléfonos
 timezone: America/Santiago
+formality: usted          # trato en los correos: usted, tu o vos
 business_hours: "09:00-18:00"
 rule: ley_19628
 notes: "Ley 19.628 de protección de la vida privada: origen del dato y baja."

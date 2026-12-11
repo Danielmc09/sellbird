@@ -21,5 +21,29 @@ services:
     init: true
     restart: unless-stopped
 
+  # Receives WhatsApp replies from Meta. Off by default: start it with
+  #   docker compose -f docker-compose.crm.yml --profile webhook up -d
+  # It listens only on this machine (127.0.0.1:5560); put your own HTTPS tunnel or
+  # reverse proxy in front of it and give Meta that URL + /webhooks/whatsapp.
+  crm-webhook:
+    profiles: ["webhook"]
+    build:
+      context: .
+      dockerfile: Dockerfile.crm
+    command: ["whatsapp", "webhook", "--host", "0.0.0.0", "--port", "5560"]
+    env_file:
+      - path: crm.env
+        required: false
+    ports:
+      - "127.0.0.1:5560:5560"
+    volumes:
+      - crm-home:/home/appuser/crm
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    restart: unless-stopped
+
 volumes:
   crm-home:

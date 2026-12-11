@@ -404,7 +404,7 @@ function actionText(a) {
     case 'text_approved': return 'You approved a text';
     case 'text_blocked': return 'Held a text: the consent check said no';
     case 'text_opt_out': return 'A number replied STOP' + (d.cancelled ? ' · ' + n(d.cancelled, 'queued text', 'queued texts') + ' cancelled' : '');
-    case 'consent_recorded': return 'You recorded consent · ' + escHtml(d.channel === 'call' ? 'calls' : 'texts') + ' · ' + escHtml(d.status === 'granted' ? 'yes' : 'taken back');
+    case 'consent_recorded': return 'You recorded consent · ' + escHtml(d.channel === 'call' ? 'calls' : d.channel === 'whatsapp' ? 'WhatsApp' : 'texts') + ' · ' + escHtml(d.status === 'granted' ? 'yes' : 'taken back');
     case 'meeting_booked': return 'Meeting booked' + (d.cancelled ? ' · ' + n(d.cancelled, 'queued email', 'queued emails') + ' cancelled' : '');
     case 'agent_connect': {
       const name = own({'claude': 'Claude Code', 'claude-desktop': 'Claude desktop', 'codex': 'Codex'}, d.agent) || 'an agent';
@@ -1784,6 +1784,74 @@ async function loadSettings() {
   savedPh('nimble-key', data.nimble_api_key_set, 'Nimbleway API key');
   loadTools();
   loadMailPresets();
+  tag('wa-token-status', data.whatsapp_token_set, 'set');
+  tag('wa-secret-status', data.whatsapp_app_secret_set, 'set');
+  tag('wa-verify-status', data.whatsapp_verify_token_set, 'set');
+  savedPh('wa-token', data.whatsapp_token_set, 'Permanent access token');
+  const waId = document.getElementById('wa-phone-id');
+  if (waId && !waId.value) waId.value = data.whatsapp_phone_number_id || '';
+  tag('hs-token-status', data.hubspot_token_set, 'set');
+  tag('hs-secret-status', data.hubspot_app_secret_set, 'set');
+  tag('hs-intake-status', data.intake_webhook_secret_set, 'set');
+  savedPh('hs-token', data.hubspot_token_set, 'HubSpot private app token');
+}
+
+function saveHubSpot() {
+  const payload = {};
+  [['hs-token', 'HUBSPOT_TOKEN'], ['hs-secret', 'HUBSPOT_APP_SECRET'], ['hs-intake', 'INTAKE_WEBHOOK_SECRET']]
+    .forEach(([id, key]) => { const v = document.getElementById(id).value; if (v) payload[key] = v; });
+  saveEnv(payload, 'HubSpot saved.').then(loadSettings);
+}
+
+async function testHubSpot() {
+  const out = document.getElementById('hs-test-result');
+  out.innerHTML = '<div class="notice info">Testing…</div>';
+  const res = await api('/api/hubspot/test', {method: 'POST'});
+  if (!res) { out.innerHTML = '<div class="notice bad">The test could not run.</div>'; return; }
+  out.innerHTML = res.ok
+    ? '<div class="notice good">&#10003; Connected. Nothing was changed in HubSpot.</div>'
+    : '<div class="notice bad">&#10007; ' + escHtml(res.problem || 'It did not connect.') + '</div>';
+}
+
+const INTENT_LABEL = {INTERESTED: 'Interested', OBJECTION: 'Objection', REFERRAL: 'Pointed to someone else'};
+const INTENT_TASK = {call_them: 'Call or write to them', answer_objection: 'Answer their objection', contact_referral: 'Contact the person they named'};
+
+async function loadReplyTasks() {
+  const el = document.getElementById('reply-tasks');
+  if (!el) return;
+  const d = await api('/api/hubspot');
+  const tasks = (d && d.tasks) || [];
+  if (!tasks.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="secs"><section class="sec"><h2>Replies that need a person</h2><div class="w">' + tasks.map(t =>
+    '<div class="row"><span class="time">' + relTime(t.created_at) + '</span><div class="grow"><p class="t">' +
+    escHtml([t.first_name, t.last_name].filter(Boolean).join(' ') || t.company || 'Someone') + ' · ' + escHtml(INTENT_LABEL[t.intent] || t.intent) +
+    '</p><p class="s">' + escHtml(INTENT_TASK[t.action] || '') + ' (' + escHtml(t.channel) + '). Their follow-ups are paused.</p></div>' +
+    '<div class="row-acts"><button class="btn btn-secondary btn-sm" onclick="doneIntent(' + jsq(t.id) + ')">Done</button></div></div>').join('') +
+    '</div></section></div>';
+}
+
+async function doneIntent(id) {
+  const res = await api('/api/intents/' + encodeURIComponent(id) + '/done', {method: 'POST'});
+  if (res && res.success) { showToast('Marked as done.', 'success'); loadReplyTasks(); }
+  else showToast(failMsg(res, 'That did not work.'), 'error');
+}
+
+function saveWhatsApp() {
+  const payload = {WHATSAPP_PHONE_NUMBER_ID: document.getElementById('wa-phone-id').value.trim()};
+  [['wa-token', 'WHATSAPP_TOKEN'], ['wa-secret', 'WHATSAPP_APP_SECRET'], ['wa-verify', 'WHATSAPP_VERIFY_TOKEN']]
+    .forEach(([id, key]) => { const v = document.getElementById(id).value; if (v) payload[key] = v; });
+  saveEnv(payload, 'WhatsApp saved.').then(loadSettings);
+}
+
+async function testWhatsApp() {
+  const out = document.getElementById('wa-test-result');
+  out.innerHTML = '<div class="notice info">Testing…</div>';
+  const res = await api('/api/whatsapp/test', {method: 'POST'});
+  if (!res) { out.innerHTML = '<div class="notice bad">The test could not run.</div>'; return; }
+  out.innerHTML = res.ok
+    ? '<div class="notice good">&#10003; Connected: ' + escHtml(res.name || res.number) + (res.number ? ' · ' + escHtml(res.number) : '') +
+      (res.quality ? ' · quality ' + escHtml(res.quality) : '') + '. Nothing was sent.</div>'
+    : '<div class="notice bad">&#10007; ' + escHtml(res.problem || 'It did not connect.') + '</div>';
 }
 
 async function loadTools() {
@@ -3280,6 +3348,7 @@ const CONVO_FILTERS = [
 
 async function loadConversations() {
   const el = document.getElementById('conversations-list');
+  loadReplyTasks();
   const data = await api('/api/conversations?awaiting=1');
   if (!data) { el.innerHTML = offlineState(); return; }
   _convos = data;
@@ -4873,6 +4942,7 @@ function textingBanner(d) {
 }
 
 async function loadTexts() {
+  loadWhatsApp();
   const el = document.getElementById('texts-body');
   if (!el) return;
   const d = await api('/api/texting');
@@ -4906,6 +4976,41 @@ async function loadTexts() {
         '<p class="s">Texts in and out are listed here.</p></div></div>') + '</div></section></div>';
 }
 
+// WhatsApp messages share the Texts screen: the same wait for your yes.
+async function loadWhatsApp() {
+  const el = document.getElementById('whatsapp-body');
+  if (!el) return;
+  const d = await api('/api/whatsapp');
+  if (!d || d.error) { el.innerHTML = ''; return; }
+  const st = d.status || {};
+  const rows = (d.pending || []).map(m =>
+    '<div class="row"><span class="who" aria-hidden="true">' + icon('message') + '</span>' +
+    '<div class="grow"><p class="t">To ' + escHtml([m.first_name, m.last_name].filter(Boolean).join(' ') || m.phone) + '</p>' +
+      '<p class="s">' + escHtml(m.phone) + (m.kind === 'template' ? ' · template ' + escHtml(m.template_name) : ' · free text') + '</p>' +
+      '<div class="tb draft">' + escHtml(m.body) + '</div></div>' +
+    '<div class="row-acts"><button class="btn btn-primary btn-sm" onclick="waAct(' + jsq(m.id) + ',\'approve\')">Approve</button>' +
+      '<button class="btn btn-secondary btn-sm" onclick="waAct(' + jsq(m.id) + ',\'reject\')">Reject</button>' + onlyYou() + '</div></div>').join('');
+  const recent = (d.messages || []).filter(m => m.status !== 'pending_review').slice(0, 30).map(m =>
+    '<div class="row"><span class="time">' + relTime(m.sent_at || m.created_at) + '</span>' +
+    '<div class="grow"><p class="t">' + (m.direction === 'in' ? 'From ' : 'To ') +
+      escHtml([m.first_name, m.last_name].filter(Boolean).join(' ') || m.phone) + '</p><p class="s">' + escHtml(m.body) + '</p>' +
+      (m.error ? '<p class="s" style="color:var(--wait)">' + escHtml(m.error) + '</p>' : '') + '</div>' +
+    '<span class="tag">' + escHtml(m.status) + '</span></div>').join('');
+  el.innerHTML = '<div class="secs"><section class="sec"><h2>WhatsApp waiting for you</h2><div class="w">' +
+    (st.enabled ? '' : '<div class="row"><div class="grow"><p class="t">WhatsApp is off</p><p class="s">Turn it on with <code>whatsapp.enabled: true</code>, and connect it under Sending and keys.</p></div></div>') +
+    (rows || '<div class="row"><div class="grow"><p class="t">Nothing to approve</p></div></div>') + '</div></section>' +
+    '<section class="sec"><h2>WhatsApp recent</h2><div class="w">' +
+    (recent || '<div class="row"><div class="grow"><p class="t">No WhatsApp messages yet</p></div></div>') + '</div></section></div>';
+}
+
+async function waAct(id, action) {
+  const res = await api('/api/whatsapp/' + encodeURIComponent(id) + '/' + action, {method: 'POST'});
+  if (res && res.success) showToast(action === 'reject' ? 'Rejected.' : res.status === 'sent' ? 'Approved and sent.'
+    : 'Approved. ' + (res.note ? 'It waits: ' + res.note + '.' : 'It sends on the next cycle.'), 'success');
+  else showToast(failMsg(res, 'That did not work.'), 'error');
+  loadWhatsApp();
+}
+
 async function textAct(id, action) {
   const res = await api('/api/texts/' + encodeURIComponent(id) + '/' + action, {method: 'POST'});
   if (res && res.success) showToast(action === 'reject' ? 'Rejected.'
@@ -4930,7 +5035,7 @@ async function loadTexting() {
     '<div class="row"><span class="time">' + relTime(c.created_at) + '</span><div class="grow"><p class="t">' +
     (escHtml([c.first_name, c.last_name].filter(Boolean).join(' ')) || escHtml(c.phone)) + '</p>' +
     '<p class="s">' + escHtml(c.phone) + ' · ' + escHtml(c.evidence || c.source || '') + '</p></div>' +
-    '<span class="tag">' + (c.channel === 'call' ? 'Calls' : 'Texts') + '</span>' +
+    '<span class="tag">' + (c.channel === 'call' ? 'Calls' : c.channel === 'whatsapp' ? 'WhatsApp' : 'Texts') + '</span>' +
     '<span class="tag ' + (c.status === 'granted' ? 'good' : 'bad') + '">' + (c.status === 'granted' ? 'Yes' : 'Took it back') + '</span></div>').join('');
   const blocked = (d.blocked || []).map(b =>
     '<div class="row"><div class="grow"><p class="t">' + escHtml(b.phone) + '</p><p class="s">' +
@@ -4957,7 +5062,7 @@ async function loadTexting() {
       '<div class="form-row"><div class="form-group"><label class="form-label" for="cs-phone">Phone number</label>' +
         '<input class="form-input" id="cs-phone" type="tel" autocomplete="off" placeholder="(303) 555-0119"></div>' +
       '<div class="form-group"><label class="form-label" for="cs-channel">For</label>' +
-        '<select class="form-input" id="cs-channel"><option value="sms">Texts</option><option value="call">Calls</option></select></div></div>' +
+        '<select class="form-input" id="cs-channel"><option value="sms">Texts</option><option value="call">Calls</option><option value="whatsapp">WhatsApp</option></select></div></div>' +
       '<div class="form-group"><label class="form-label" for="cs-evidence">How they agreed</label>' +
         '<input class="form-input" id="cs-evidence" maxlength="300" placeholder="Ticked the box on the quote form on March 3"></div>' +
       '<div class="btn-group" style="margin-top:0"><button class="btn btn-primary btn-sm" onclick="recordConsent(\'granted\')">Record their yes</button>' +

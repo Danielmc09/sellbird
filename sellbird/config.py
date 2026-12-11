@@ -482,6 +482,9 @@ class PreclearedConfig(BaseModel):
 
 
 DEFAULT_OPT_OUT_LINE = "Not interested? Just let me know and I won't email you again."
+# The same default for a Spanish-language market (writer.language: es), used when
+# opt_out_line is still the English default. Replies quoting it are "our text" too.
+DEFAULT_OPT_OUT_LINE_ES = "¿No te interesa? Respóndeme y no te escribo más."
 # The default before any wording was allowed: emails already sent carry it, so a
 # reply quoting it is still recognised as our text.
 PREVIOUS_DEFAULT_OPT_OUT_LINE = 'Not interested? Reply "no thanks" and I won\'t email again.'
@@ -508,6 +511,7 @@ _SAYS_IT_STOPS_HE_RE = re.compile(
     r"(?:הסר|להסיר|הסירו|הסרה|נסיר|לא,?\s+תודה|להפסיק|אפסיק|תורידו|לא\s+אפנה|לא\s+אכתוב|לא\s+אשלח)")
 _SAYS_IT_STOPS_ES_RE = re.compile(
     r"(?:\bbaja\b|no,?\s+gracias|dejar[ée]?\s+de|dejo\s+de|no\s+(?:le|te|les)\s+(?:escribir|volver|molestar)"
+    r"|no\s+(?:te|le|les)\s+(?:escribo|escribiré|molesto|molestaré|contacto|contactaré)"
     r"|no\s+volver[ée]|eliminar|quitar|\bparar\b)",
     re.IGNORECASE)
 _SAYS_IT_STOPS_IT_RE = re.compile(
@@ -560,6 +564,11 @@ class ComplianceConfig(BaseModel):
     # Any wording that tells people they can opt out by replying. "" leaves it
     # off (and sellbird warns).
     opt_out_line: str = DEFAULT_OPT_OUT_LINE
+    # Where the address came from ("Encontré tu correo en el sitio web de tu
+    # empresa."). Added under cold email between the postal address and the
+    # opt-out line. Data-protection laws (Habeas Data, LFPDPPP, GDPR...) ask
+    # for it; "" adds nothing. Only you set it: a market never does.
+    source_notice: str = ""
     # Companies this operator will never email: competitors, existing
     # customers, anyone under a legal hold, a partner you agreed not to
     # approach. An entry is an address ("jane@acme.example") or a domain
@@ -635,8 +644,12 @@ def compliance_of(config) -> ComplianceConfig:
 def compliance_footer_lines(config) -> list[str]:
     """The lines added under every cold email: address, then opt-out line."""
     compliance = compliance_of(config)
+    opt_out = compliance.opt_out_line.strip()
+    language = str(getattr(getattr(config, "writer", None), "language", "") or "").lower()
+    if opt_out == DEFAULT_OPT_OUT_LINE and language.startswith("es"):
+        opt_out = DEFAULT_OPT_OUT_LINE_ES
     return [line for line in (compliance.postal_address.strip(),
-                              compliance.opt_out_line.strip()) if line]
+                              compliance.source_notice.strip(), opt_out) if line]
 
 
 def compliance_notice(config) -> str:
@@ -652,13 +665,16 @@ def compliance_notice(config) -> str:
                        "address, PO box or virtual mailbox)")
     if not compliance.opt_out_line.strip():
         missing.append("a way to opt out (compliance.opt_out_line)")
+    from sellbird.market_rules import market_notice
+    market = market_notice(config)
     if not missing:
-        return ""
-    return (
+        return market
+    base = (
         "Cold emails will go out without " + " or ".join(missing) + ". US law "
         "(CAN-SPAM) requires both in every cold email. Set them in sellbird.yaml "
         "(or sellbird.local.yaml if you trained Sellbird)."
     )
+    return (base + " " + market).strip()
 
 
 class QuietHoursConfig(BaseModel):
@@ -765,6 +781,9 @@ class WriterConfig(BaseModel):
     # The language of the dashboard (es or en) until someone picks one in this
     # browser, and of the emails Sellbird writes.
     language: str = "en"
+    # How Spanish emails address the reader: usted, tu or vos. Empty = the
+    # writer chooses a neutral register. Set by `sellbird market apply`.
+    formality: str = ""
     # Run every draft through one extra editing-only brain call using the
     # Humanizer skill's instructions (~/.claude/skills/humanizer/SKILL.md,
     # or SELLBIRD_HUMANIZER_SKILL). Off by default: installing the skill for
@@ -871,6 +890,42 @@ class TextingConfig(BaseModel):
     default_country_code: str = "1"
 
 
+class WhatsAppTemplate(BaseModel):
+    """A message template your team got approved in Meta (WhatsApp Manager)."""
+    name: str
+    language: str = "es"
+    params: int = Field(default=0, ge=0, le=10)   # how many {{1}}, {{2}} it takes
+    preview: str = ""                             # what it says, for the person approving
+
+
+class WhatsAppConfig(BaseModel):
+    """WhatsApp through Meta's Cloud API (sellbird.whatsapp). Off until you turn it on.
+    Whatever is set here, a message goes only to someone with a stored yes (or who
+    wrote to you in the last 24 hours), never to a number that said stop, never in
+    quiet hours, and only after a person approves it. Outside the 24-hour window
+    only an approved template can go. That check is in code and has no off switch."""
+    enabled: bool = False
+    templates: list[WhatsAppTemplate] = []
+    # Someone who writes to your number first may be answered for 24 hours, and
+    # that counts as their yes. false = a yes has to be recorded by hand first.
+    reply_to_inbound: bool = True
+
+
+class HubSpotConfig(BaseModel):
+    """HubSpot as the commercial board (sellbird.hubspot_sync). Off until you turn it on.
+    The token is read from HUBSPOT_TOKEN in the environment, never from this file.
+    Sellbird writes one contact property (``stage_property``) and reads it back before
+    each follow-up: a value in ``stop_values`` that Sellbird did not write itself is a
+    person's edit, and it stops that person's emails."""
+    enabled: bool = False
+    stage_property: str = "hs_lead_status"
+    stage_map: dict[str, str] = {
+        "new": "NEW", "talking": "CONNECTED", "meeting_booked": "OPEN_DEAL",
+        "proposal": "OPEN_DEAL", "won": "OPEN_DEAL", "lost": "UNQUALIFIED"}
+    stop_values: list[str] = ["OPEN_DEAL", "UNQUALIFIED", "BAD_TIMING", "DEMO_AGENDADA", "CUSTOMER"]
+    requests_per_second: float = 8.0
+
+
 class InboundConfig(BaseModel):
     """Leads that come to you (sellbird.leads, sellbird.form_mail). Sellbird
     hosts no forms: it reads the notification emails your form tool already
@@ -933,6 +988,8 @@ class SellbirdConfig(BaseModel):
     handoff: HandoffConfig = HandoffConfig()
     webhooks: list[WebhookConfig] = []
     texting: TextingConfig = TextingConfig()
+    whatsapp: WhatsAppConfig = WhatsAppConfig()
+    hubspot: HubSpotConfig = HubSpotConfig()
     inbound: InboundConfig = InboundConfig()
     mentions: MentionsConfig = MentionsConfig()
     # The file it was loaded from, so a running Sellbird can re-read the

@@ -4,6 +4,7 @@ name: "España"
 language: es
 country_code: es     # país en el que busca Apify y con el que se leen los teléfonos
 timezone: Europe/Madrid
+formality: tu          # trato en los correos: usted, tu o vos
 business_hours: "09:00-18:00"
 rule: gdpr_lssi
 notes: "RGPD y LSSI: interés legítimo documentado, aviso del origen del dato y baja en cada correo."

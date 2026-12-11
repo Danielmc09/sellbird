@@ -851,6 +851,7 @@ class Sender:
             item["to_email"], item["subject"], self._outgoing_body(item),
             prospect=prospect, allow_risky=allow_risky, kind=item["kind"],
             postal_address=compliance_of(self.config).postal_address,
+            source_notice=compliance_of(self.config).source_notice,
             do_not_contact=live_do_not_contact(self.config),
         )
         if not gate:

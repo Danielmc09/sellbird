@@ -44,12 +44,12 @@ contraseña de aplicación, Outlook, Zoho) que rellenan servidor y puerto, y bot
 
 **Fase 5: cumplimiento y redacción por país.** El mercado decide el pie del correo (baja y origen del
 dato: Habeas Data, CAN-SPAM, CASL, GDPR), el idioma del redactor, el tuteo o usted, y las horas de
-envío por zona horaria. La puerta previa al envío bloquea lo que la norma del país no permita.
+envío por zona horaria. La puerta previa al envío bloquea un correo al que le falte la línea de origen configurada. El mercado nunca escribe `compliance`: solo recuerda y sugiere. Estado: hecho.
 
 **Fase 6: WhatsApp (API Cloud de Meta).** Interfaz `WhatsAppProvider` con una implementación Meta
 (token y ID de número en `crm.env` o en el dashboard, nunca en el chat), plantillas aprobadas, envío por la
 misma bandeja de aprobación, una sola vía por día, parar al responder, y recepción por webhook con
-firma verificada. Después, HubSpot (SPEC 03).
+firma verificada. Estado: hecho (`sellbird/whatsapp.py`, `integrations/whatsapp.py`, `whatsapp_webhook.py`). Después, HubSpot (SPEC 03).
 
 ## Evals
 1. **Español:** una clave inexistente deja el texto en inglés; cambiar de idioma restaura el original.

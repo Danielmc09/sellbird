@@ -170,10 +170,11 @@
   <div class="section-head">
     <div>
       <h1 tabindex="-1">Texts</h1>
-      <p>Texts wait here for your approval, then go out through your own Twilio number. Only to people who said yes, never in quiet hours.</p>
+      <p>Texts wait here for your approval, then go out through your own Twilio number. Only to people who said yes, never in quiet hours. WhatsApp messages wait here too.</p>
     </div>
   </div>
   <div id="texts-body"></div>
+  <div id="whatsapp-body"></div>
 </div>
 
 <!-- Everything Sellbird does: every part of the suite and its state -->
@@ -458,6 +459,7 @@
 <!-- Conversations -->
 <div id="conversations" class="section">
   <div class="section-head"><div><h1 tabindex="-1">Replies</h1><p>Every reply to your outreach, and how Sellbird handled it. Drafted answers wait for you in the Outbox.</p></div></div>
+  <div id="reply-tasks"></div>
   <div id="conversations-list"></div>
 </div>
 
@@ -599,6 +601,55 @@
         <div class="form-group"><label class="form-label" for="nimble-key">Nimbleway API key <span id="nimble-status" class="email-tag"></span></label>
           <input type="password" class="form-input" id="nimble-key" placeholder="Nimbleway API key" autocomplete="off"></div>
         <button class="btn btn-primary btn-sm" onclick="saveDataTools()">Save data tools</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="subhead">WhatsApp <span class="hint">Meta Cloud API</span></div>
+  <div class="card">
+    <div class="settings-row">
+      <div>
+        <h3>WhatsApp Business (Meta)</h3>
+        <p class="desc">Messages go out from your own number through Meta's Cloud API. Paste the access token and the phone number ID from your Meta app. Every message waits for your approval, goes only to people who said yes or wrote first, and outside 24 hours only as an approved template.</p>
+        <div id="whatsapp-status" class="rec"></div>
+      </div>
+      <div class="fields">
+        <div class="form-group"><label class="form-label" for="wa-token">Access token <span id="wa-token-status" class="email-tag"></span></label>
+          <input type="password" class="form-input" id="wa-token" placeholder="Permanent access token" autocomplete="off"></div>
+        <div class="form-group"><label class="form-label" for="wa-phone-id">Phone number ID</label>
+          <input type="text" class="form-input" id="wa-phone-id" placeholder="The numeric ID of the number" autocomplete="off"></div>
+        <details><summary>Webhook (to receive replies)</summary>
+          <div class="form-group"><label class="form-label" for="wa-secret">App secret <span id="wa-secret-status" class="email-tag"></span></label>
+            <input type="password" class="form-input" id="wa-secret" placeholder="Meta app secret" autocomplete="off"></div>
+          <div class="form-group"><label class="form-label" for="wa-verify">Verify token <span id="wa-verify-status" class="email-tag"></span></label>
+            <input type="password" class="form-input" id="wa-verify" placeholder="A word you choose" autocomplete="off"></div>
+        </details>
+        <div id="wa-test-result"></div>
+        <div class="btn-group"><button class="btn btn-secondary btn-sm" onclick="testWhatsApp()">Test connection</button>
+        <button class="btn btn-primary btn-sm" onclick="saveWhatsApp()">Save WhatsApp</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="subhead">HubSpot <span class="hint">Optional: your partners see the funnel there</span></div>
+  <div class="card">
+    <div class="settings-row">
+      <div>
+        <h3>HubSpot (free plan works)</h3>
+        <p class="desc">Sellbird writes each person's stage to one HubSpot contact field and reads it back before every follow-up: if someone on your team moves a deal on by hand, that person's emails stop. Paste a private app token (contacts read and write). Turn it on with <code>hubspot.enabled: true</code>.</p>
+      </div>
+      <div class="fields">
+        <div class="form-group"><label class="form-label" for="hs-token">Private app token <span id="hs-token-status" class="email-tag"></span></label>
+          <input type="password" class="form-input" id="hs-token" placeholder="HubSpot private app token" autocomplete="off"></div>
+        <details><summary>Webhooks (to react in real time)</summary>
+          <div class="form-group"><label class="form-label" for="hs-secret">HubSpot app secret <span id="hs-secret-status" class="email-tag"></span></label>
+            <input type="password" class="form-input" id="hs-secret" placeholder="Client secret of the HubSpot app" autocomplete="off"></div>
+          <div class="form-group"><label class="form-label" for="hs-intake">Reply webhook secret <span id="hs-intake-status" class="email-tag"></span></label>
+            <input type="password" class="form-input" id="hs-intake" placeholder="A secret you choose" autocomplete="off"></div>
+        </details>
+        <div id="hs-test-result"></div>
+        <div class="btn-group"><button class="btn btn-secondary btn-sm" onclick="testHubSpot()">Test connection</button>
+        <button class="btn btn-primary btn-sm" onclick="saveHubSpot()">Save HubSpot</button></div>
       </div>
     </div>
   </div>

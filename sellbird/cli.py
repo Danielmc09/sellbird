@@ -292,7 +292,75 @@ def cmd_market(args):
     print(f"\n  Market {m.name} applied to {target}.")
     print(f"  {est['places']} cities, {est['queries']} searches, about ${est['cost']:.2f} with Apify.")
     print(f"  Rule: {m.rule}. {m.notes}")
+    from sellbird.config import load_config
+    from sellbird.market_rules import market_notice, suggested_lines
+    try:
+        loaded = load_config()
+        note = market_notice(loaded)
+        if note:
+            lines = suggested_lines(loaded)
+            print(f"\n  {note}")
+            print("  Suggested wording (yours to set under compliance: in the config file, after a lawyer checks it):")
+            print(f"    source_notice: \"{lines['source_notice']}\"")
+            print(f"    opt_out_line: \"{lines['opt_out_line']}\"")
+    except ConfigError:
+        pass
     print("  Next: sellbird discover --provider apify_maps --estimate\n")
+
+
+def cmd_hubspot(args):
+    """HubSpot: show the connection, or run one sync (reads first, then writes the stages)."""
+    import asyncio
+    from sellbird import hubspot_sync
+    from sellbird.config import load_config, load_env
+    from sellbird.state import StateManager
+
+    load_env()
+    config = load_config()
+    st = hubspot_sync.status(config)
+    if args.action == "sync":
+        if not hubspot_sync.hubspot_on(config):
+            print("\n  HubSpot is off: set hubspot.enabled: true in the config file and HUBSPOT_TOKEN in .env.\n")
+            raise SystemExit(1)
+
+        async def go():
+            state = StateManager()
+            await state.init_db()
+            return await hubspot_sync.tick(state, config)
+        print(f"\n  Sync done: {asyncio.run(go())}\n")
+        return
+    print("\n  HubSpot")
+    print(f"  Turned on:   {'yes' if st['enabled'] else 'no (hubspot.enabled: true in the config file)'}")
+    print(f"  Token:       {'set' if st['token_set'] else 'missing (HUBSPOT_TOKEN in .env)'}")
+    print(f"  Field:       {st['stage_property']}  (a person's edit to one of {', '.join(st['stop_values'])} stops their emails)\n")
+
+
+def cmd_whatsapp(args):
+    """WhatsApp: show the connection, or run the webhook that receives replies."""
+    import os
+    from sellbird import whatsapp
+    from sellbird.config import load_config, load_env
+
+    load_env()
+    if args.action == "webhook":
+        import uvicorn
+        from sellbird.integrations.whatsapp import webhook_problem
+        problem = webhook_problem(os.environ)
+        if problem:
+            print(f"\n  The webhook can't start: {problem} (in .env).\n")
+            raise SystemExit(1)
+        print(f"\n  WhatsApp webhook on port {args.port}: /webhooks/whatsapp. Put your own HTTPS front "
+              "in front of it and give Meta that URL.\n")
+        uvicorn.run("sellbird.whatsapp_webhook:app", host=args.host, port=args.port, log_level="warning")
+        return
+    st = whatsapp.status(load_config())
+    print("\n  WhatsApp (Meta Cloud API)")
+    print("  " + "=" * 40)
+    print(f"  Turned on:   {'yes' if st['enabled'] else 'no (whatsapp.enabled: true in the config file)'}")
+    print(f"  Connected:   {'yes' if st['connected'] else 'no, ' + st['problem']}")
+    print(f"  Webhook:     {'ready' if not st['webhook_problem'] else 'no, ' + st['webhook_problem']}")
+    print(f"  Templates:   {', '.join(t['name'] for t in st['templates']) or 'none (whatsapp.templates)'}")
+    print(f"  Quiet hours: {st['quiet_hours']['start']} to {st['quiet_hours']['end']}\n")
 
 
 def cmd_tools(args):
@@ -1510,6 +1578,18 @@ def main():
     sub.add_argument("--vertical", default="", help="Kind of business (default: the market's first)")
     sub.add_argument("--city", default="", help="Only these cities, separated by ';'")
     sub.set_defaults(func=cmd_market)
+
+    # sellbird whatsapp
+    sub = subparsers.add_parser("whatsapp", help="WhatsApp (Meta Cloud API): status, or run the reply webhook")
+    sub.add_argument("action", choices=["status", "webhook"], nargs="?", default="status")
+    sub.add_argument("--host", default="127.0.0.1", help="webhook: address to listen on (inside Docker, pass the container address)")
+    sub.add_argument("--port", type=int, default=5560, help="webhook: port (default 5560)")
+    sub.set_defaults(func=cmd_whatsapp)
+
+    # sellbird hubspot
+    sub = subparsers.add_parser("hubspot", help="HubSpot: show the connection, or run one sync now")
+    sub.add_argument("action", choices=["status", "sync"], nargs="?", default="status")
+    sub.set_defaults(func=cmd_hubspot)
 
     # sellbird tools
     sub = subparsers.add_parser("tools", help="Show Sellbird, Apify and Nimbleway: what each does and whether it is on")
