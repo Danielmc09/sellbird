@@ -659,20 +659,23 @@ def compliance_notice(config) -> str:
     if not getattr(email, "enabled", False):
         return ""
     compliance = compliance_of(config)
+    from sellbird.market_rules import market_needs_postal, market_notice
+    # A market whose rule doesn't ask for a postal address (Colombia, Mexico...)
+    # is not nagged about one, nor told about US law: its own notice speaks.
+    us_rule = market_needs_postal(config)
     missing = []
-    if not compliance.postal_address.strip():
+    if us_rule and not compliance.postal_address.strip():
         missing.append("a postal address (compliance.postal_address: a street "
                        "address, PO box or virtual mailbox)")
     if not compliance.opt_out_line.strip():
         missing.append("a way to opt out (compliance.opt_out_line)")
-    from sellbird.market_rules import market_notice
     market = market_notice(config)
     if not missing:
         return market
     base = (
-        "Cold emails will go out without " + " or ".join(missing) + ". US law "
-        "(CAN-SPAM) requires both in every cold email. Set them in sellbird.yaml "
-        "(or sellbird.local.yaml if you trained Sellbird)."
+        "Cold emails will go out without " + " or ".join(missing) + ". "
+        + ("US law (CAN-SPAM) requires both in every cold email. " if us_rule else "")
+        + "Set them in sellbird.yaml (or sellbird.local.yaml if you trained Sellbird)."
     )
     return (base + " " + market).strip()
 

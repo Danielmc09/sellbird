@@ -40,3 +40,19 @@ def test_the_guide_is_wired_into_the_panel():
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert '<div id="guide" class="section' in html and "/static/guide.js" in html
     assert "guide" in _screens()
+
+
+def test_the_screen_by_screen_guide_covers_every_screen_with_a_page():
+    g = _guide()
+    covered = [s["s"] for s in g["screens"]]
+    assert len(covered) == len(set(covered))
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    for s in g["screens"]:
+        assert s["s"] in _screens(), s["s"]
+        assert s["t"].strip() and s["what"].strip(), s["s"]
+        for label, text in s["b"]:
+            assert label.strip() and text.strip(), (s["s"], label)
+    # every top-level screen that holds buttons is explained
+    for must in ("today", "outbox", "discover", "signals", "settings", "company", "prospects"):
+        assert must in covered
+    assert 'id="guide-body"' in html

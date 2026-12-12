@@ -635,6 +635,9 @@ function renderScreenNav(id) {
         SCREENS[k].count + '">' + (_counts[SCREENS[k].count] > 0 ? _counts[SCREENS[k].count] : '') + '</span>' : '') +
       '</button>').join('') + '</div>';
   }
+  if (id !== 'guide' && window.GUIDE && (window.GUIDE.screens || []).some(x => x.s === id)) {
+    html += '<button type="button" class="back guide-help" onclick="openGuideFor(' + jsq(id) + ')">Help for this screen</button>';
+  }
   el.innerHTML = html;
   // A way back goes above the page head; a place's views go under its answer.
   const head = document.querySelector('#' + id + ' .section-head, #' + id + ' .person-head');
@@ -6533,7 +6536,16 @@ function renderGuide() {
   html += '<div class="help-section"><h2>El ciclo completo, en siete pasos</h2><ol class="guide-cycle">' +
     G.cycle.map(c => '<li><b>' + e(c[0]) + '.</b> ' + e(c[1]) + '</li>').join('') + '</ol></div>';
   html += '<nav class="guide-toc" aria-label="Contenido">' + G.topics.map(t =>
-    '<a href="#" onclick="guideJump(' + jsq(t.id) + ');return false">' + e(t.title) + '</a>').join('') + '</nav>';
+    '<a href="#" onclick="guideJump(' + jsq(t.id) + ');return false">' + e(t.title) + '</a>').join('') +
+    '<a href="#" onclick="guideJump(\'g-screens\');return false">8. Pantalla por pantalla</a></nav>';
+  html += '<div class="help-section" id="g-screens"><h2>8. Pantalla por pantalla: cada botón</h2>' +
+    '<p>Aquí está cada pantalla del panel, para qué sirve y qué hace cada botón. El botón «Abrir» te lleva directo a esa pantalla; ' +
+    'y en cada pantalla hay un enlace «Ayuda de esta pantalla» que vuelve aquí.</p>' + (G.screens || []).map(sc =>
+    '<details class="guide-item" id="gs-' + sc.s + '"><summary>' + e(sc.t) + '</summary><div class="faq-body">' +
+    '<p><b>Para qué sirve.</b> ' + e(sc.what) + '</p>' +
+    (sc.b.length ? '<p><b>Qué hace cada botón</b></p><ul>' + sc.b.map(x => '<li><b>' + e(x[0]) + ':</b> ' + e(x[1]) + '</li>').join('') + '</ul>' : '') +
+    '<p><button type="button" class="btn btn-sm btn-secondary" onclick="goTab(' + jsq(sc.s) + ')">Abrir ' + e(sc.t) + '</button></p>' +
+    '</div></details>').join('') + '</div>';
   G.topics.forEach(t => {
     html += '<div class="help-section" id="' + t.id + '"><h2>' + e(t.title) + '</h2>' + t.items.map((it, i) =>
       '<details class="guide-item"' + (i === 0 && t === G.topics[0] ? ' open' : '') + '><summary>' + e(it.h) + '</summary>' +
@@ -6554,4 +6566,16 @@ function renderGuide() {
 function guideJump(id) {
   const el = document.getElementById(id);
   if (el) el.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+
+// From any screen: open the guide at that screen's explanation.
+function openGuideFor(id) {
+  showTab('guide');
+  const started = performance.now();
+  const go = () => {
+    const el = document.getElementById('gs-' + id);
+    if (el) { el.open = true; el.scrollIntoView({block: 'start'}); return; }
+    if (performance.now() - started < 2000) requestAnimationFrame(go);
+  };
+  requestAnimationFrame(go);
 }

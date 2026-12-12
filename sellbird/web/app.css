@@ -2125,3 +2125,6 @@ body.wiz-open { overflow: hidden; }
 .guide-list { padding-left: 20px; color: var(--text-2); line-height: 1.65; }
 .guide-gloss dt { font-weight: 600; margin-top: 8px; }
 .guide-gloss dd { margin: 0 0 4px; color: var(--text-2); }
+.guide-help { margin-left: auto; }
+.guide-item .faq-body ul { padding-left: 20px; margin: 0 0 8px; }
+.guide-item .faq-body ul li { margin-bottom: 4px; }

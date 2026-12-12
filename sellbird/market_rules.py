@@ -72,3 +72,20 @@ def market_notice(config) -> str:
 
 def suggested_lines(config) -> dict:
     return SUGGESTED["es" if _spanish(config) else "en"]
+
+
+def market_needs_postal(config) -> bool:
+    """True unless the chosen market's rule says a postal address isn't required.
+
+    No market chosen (or an unknown one) keeps the old behaviour: ask for one.
+    """
+    icp = getattr(config, "icp", None)
+    country = str(getattr(icp, "country_code", "") or "").lower()
+    if not country:
+        return True
+    try:
+        from sellbird.markets import get_market
+        need = REQUIRES.get(get_market(country).rule)
+    except Exception:
+        return True
+    return True if need is None else bool(need["postal"])

@@ -9,6 +9,7 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Guía pantalla por pantalla.** Cada pantalla del panel con para qué sirve, qué hace cada botón y un botón «Abrir»; en cada pantalla, un enlace «Ayuda de esta pantalla» que abre su explicación. Auditoría para Colombia en `docs/auditoria-colombia.md`.
 - **Guía: cómo funciona.** Pantalla nueva (Configuración → Guía, y «How it works» en Hoy) con el ciclo completo en siete pasos y más de 20 temas para principiantes: qué es, cómo se usa paso a paso, ejemplo, qué esperar y un botón a la pantalla. Cubre lo original de Sellbird y lo agregado (Apify, Nimbleway, mercados, correo fácil, WhatsApp, HubSpot). Incluye lo que no hace, problemas comunes y glosario (SPEC 07).
 - **Español revisado pantalla por pantalla.** Cadenas del panel, del servidor, errores, avisos, vacíos, fechas y plazos, campos y listas.
 - **Full-screen step-by-step guide.** One step at a time with a 7-step progress bar; each step says what it is, why it matters and what happens next, with a single main button. Opens on first run and from Today ("Open the guide"). Spanish now covers nearly every screen, field placeholder and list option.
@@ -19,6 +20,7 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- El aviso de cumplimiento ya no pide dirección postal ni cita la ley de EE. UU. (CAN-SPAM) cuando el mercado elegido (por ejemplo Colombia) no la exige.
 - A brand-new database no longer fails on first load with "duplicate column name": `init_db`
   runs one migration at a time per file and tolerates another process migrating first.
 

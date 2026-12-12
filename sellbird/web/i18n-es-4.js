@@ -719,3 +719,5 @@ Object.assign(window.I18N_ES, {
              August: 'agosto', September: 'septiembre', October: 'octubre', November: 'noviembre', December: 'diciembre'};
   window.I18N_ES_PATTERNS.push([/^(\w+), (\w+) (\d{1,2})$/, (m) => D[m[1]] && M[m[2]] ? D[m[1]] + ', ' + m[3] + ' de ' + M[m[2]] : null]);
 })();
+
+Object.assign(window.I18N_ES, {"Help for this screen": "Ayuda de esta pantalla"});

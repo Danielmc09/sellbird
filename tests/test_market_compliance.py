@@ -89,3 +89,13 @@ def test_apply_market_sets_register_and_quiet_hours_but_not_compliance(tmp_path,
     assert out["usage"]["quiet_hours"] == {"timezone": "America/Argentina/Buenos_Aires",
                                            "start": "18:00", "end": "09:00"}
     assert out["compliance"] == base["compliance"] and out["channels"] == base["channels"]
+
+
+def test_a_market_without_a_postal_rule_is_not_asked_for_one_or_told_about_us_law():
+    text = compliance_notice(_cfg("co", "es", postal_address=""))
+    assert "postal" not in text.split("Mercado")[0] and "CAN-SPAM" not in text
+    assert "habeas_data" in text
+
+
+def test_a_us_market_still_asks_for_a_postal_address():
+    assert "compliance.postal_address" in compliance_notice(_cfg("us", "en", postal_address=""))
