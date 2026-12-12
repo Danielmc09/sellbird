@@ -581,12 +581,13 @@ const SCREENS = {
   limits:        {place: 'setup', parent: 'setup'},
   agent:         {place: 'setup', parent: 'setup'},
   help:          {place: 'setup', parent: 'setup'},
+  guide:         {place: 'setup', parent: 'setup'},
 };
 // The dock's own names, and the old tab names links may still carry.
 const SCREEN_ALIASES = {outbound: 'outbox', inbound: 'leads', inbox: 'conversations', people: 'prospects',
                         contacts: 'prospects', replies: 'conversations'};
 // Screens that are one decision or one form stay chat width.
-const CARD_SCREENS = ['company', 'settings', 'controls', 'help'];
+const CARD_SCREENS = ['company', 'settings', 'controls', 'help', 'guide'];
 const PARENT_NAMES = {setup: 'Set up', prospects: 'People', mentions: 'Mentions', today: 'Today'};
 let _personId = '';     // whose page the person screen shows
 let _statKey = 'found';  // which number the stat screen shows
@@ -735,6 +736,7 @@ function loadCurrentTab() {
     case 'leads': loadLeads(); break;
     case 'texts': loadTexts(); break;
     case 'suite': loadSuite(); break;
+    case 'guide': renderGuide(); break;
     case 'mentions': loadMentions(); break;
     case 'mentionsetup': loadMentionSetup(); break;
     case 'social': loadSocial(); break;
@@ -4644,6 +4646,7 @@ function setupHtml(st, engine, mode, setup) {
           engine ? (running ? 'Running' : 'Stopped') : '', running ? 'good' : '') +
       row('events', 'Events and webhooks', 'Send every reply, new lead, booking and stage change to the tools you already use', '', '') +
       row('activity', 'Activity', 'Every action Sellbird took, newest first', '', '') +
+      row('guide', 'Guide: how it works', 'Step by step for beginners: what Sellbird does, what it can do today and how to use each part', '', '') +
       row('help', 'Help', 'How it works, where files live, and fixes for the usual problems', '', '') +
       '<div class="row"><div class="grow"><p class="t">Appearance</p><p class="s">Match your computer, or pick light or dark</p></div>' +
       '<div class="theme-switch" role="group" aria-label="Appearance">' +
@@ -4666,7 +4669,7 @@ function setupHtml(st, engine, mode, setup) {
 }
 
 const SETUP_ICONS = {company: 'company', campaigns: 'campaigns', signals: 'signals', discover: 'discover', leads: 'inboxes', mentionsetup: 'message',
-                     inboxes: 'inboxes', settings: 'settings', controls: 'controls', activity: 'activity', help: 'help',
+                     inboxes: 'inboxes', settings: 'settings', controls: 'controls', activity: 'activity', help: 'help', guide: 'help',
                      events: 'arrow', suite: 'sparkle', texting: 'message', records: 'check', neveremail: 'flag',
                      limits: 'alert', agent: 'sparkle'};
 
@@ -6518,3 +6521,37 @@ async function dismissProposedOffer() {
   d.addEventListener('close', () => { if (_inboxPoll) { clearInterval(_inboxPoll); _inboxPoll = null; } });
   d.addEventListener('click', e => { if (e.target === d) closeInboxDialog(); });
 })();
+
+
+// ── Guide: how it works, step by step (content lives in guide.js, in Spanish) ──
+function renderGuide() {
+  const el = document.getElementById('guide-body');
+  const G = window.GUIDE;
+  if (!el || !G) return;
+  const e = escHtml;
+  let html = '<div class="guide">' + G.intro.map(p => '<p class="guide-lead">' + e(p) + '</p>').join('');
+  html += '<div class="help-section"><h2>El ciclo completo, en siete pasos</h2><ol class="guide-cycle">' +
+    G.cycle.map(c => '<li><b>' + e(c[0]) + '.</b> ' + e(c[1]) + '</li>').join('') + '</ol></div>';
+  html += '<nav class="guide-toc" aria-label="Contenido">' + G.topics.map(t =>
+    '<a href="#" onclick="guideJump(' + jsq(t.id) + ');return false">' + e(t.title) + '</a>').join('') + '</nav>';
+  G.topics.forEach(t => {
+    html += '<div class="help-section" id="' + t.id + '"><h2>' + e(t.title) + '</h2>' + t.items.map((it, i) =>
+      '<details class="guide-item"' + (i === 0 && t === G.topics[0] ? ' open' : '') + '><summary>' + e(it.h) + '</summary>' +
+      '<div class="faq-body"><p><b>Qué es.</b> ' + e(it.what) + '</p>' +
+      '<p><b>Cómo se usa</b></p><ol>' + it.steps.map(s => '<li>' + e(s) + '</li>').join('') + '</ol>' +
+      '<p><b>Ejemplo.</b> ' + e(it.example) + '</p>' +
+      '<p><b>Qué esperar.</b> ' + e(it.expect) + '</p>' +
+      (it.go ? '<p><button type="button" class="btn btn-sm btn-secondary" onclick="goTab(' + jsq(it.go[0]) + ')">' + e(it.go[1]) + '</button></p>' : '') +
+      '</div></details>').join('') + '</div>';
+  });
+  html += '<div class="help-section"><h2>Lo que Sellbird no hace</h2><ul class="guide-list">' + G.limits.map(x => '<li>' + e(x) + '</li>').join('') + '</ul></div>';
+  html += '<div class="help-section"><h2>Problemas comunes</h2>' + G.faq.map(f =>
+    '<details class="guide-item"><summary>' + e(f[0]) + '</summary><div class="faq-body"><p>' + e(f[1]) + '</p></div></details>').join('') + '</div>';
+  html += '<div class="help-section"><h2>Glosario</h2><dl class="guide-gloss">' + G.glossary.map(g =>
+    '<dt>' + e(g[0]) + '</dt><dd>' + e(g[1]) + '</dd>').join('') + '</dl></div></div>';
+  el.innerHTML = html;
+}
+function guideJump(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}

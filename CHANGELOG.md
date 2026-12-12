@@ -9,6 +9,8 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Guía: cómo funciona.** Pantalla nueva (Configuración → Guía, y «How it works» en Hoy) con el ciclo completo en siete pasos y 22 temas para principiantes: qué es, cómo se usa paso a paso, ejemplo, qué esperar y un botón a la pantalla. Cubre lo original de Sellbird y lo agregado (Apify, Nimbleway, mercados, correo fácil, WhatsApp, HubSpot). Incluye lo que no hace, problemas comunes y glosario (SPEC 07).
+- **Español revisado pantalla por pantalla.** Cadenas del panel, del servidor, errores, avisos, vacíos, fechas y plazos, campos y listas.
 - **Full-screen step-by-step guide.** One step at a time with a 7-step progress bar; each step says what it is, why it matters and what happens next, with a single main button. Opens on first run and from Today ("Open the guide"). Spanish now covers nearly every screen, field placeholder and list option.
 - **Guided first run on Today.** The step you are on opens in place with a plain explanation
   and its own form: paste the Apify token (Nimbleway optional), then pick a country and city and
