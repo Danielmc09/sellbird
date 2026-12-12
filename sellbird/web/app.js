@@ -2104,7 +2104,27 @@ async function loadTools() {
     (t.id === 'nimble' && t.on ? ' Requests today: ' + t.calls_today + ', in total: ' + t.calls_total + '.' : '') +
     (t.id === 'brave' && t.on ? ' Searches today: ' + t.calls_today + ' of ' + t.daily_cap + '. Companies waiting for a name: ' + t.waiting +
       ', so at most ' + t.estimate + ' searches next.' : '') +
+    (t.id === 'brave' && t.on ? '<div style="margin-top:6px"><button type="button" class="btn btn-sm btn-secondary" onclick="testBrave(this)">Try Brave on one company</button>' +
+      '<div id="brave-test-result" aria-live="polite"></div></div>' : '') +
     '</div></div>').join('');
+}
+
+// One real search on one company, right now. Counts against the daily limit; saves nothing.
+async function testBrave(btn) {
+  const out = document.getElementById('brave-test-result');
+  btn.disabled = true;
+  out.innerHTML = '<p class="muted">Searching…</p>';
+  const d = await api('/api/brave/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+  btn.disabled = false;
+  if (!d || !d.success) { out.innerHTML = '<p class="muted">' + escHtml((d && d.message) || 'Could not reach Brave.') + '</p>'; return; }
+  const link = r => safeHref(r.url) ? '<a href="' + safeHref(r.url) + '" target="_blank" rel="noopener noreferrer">' + escHtml(r.title || r.url) + '</a>' : escHtml(r.title || '');
+  out.innerHTML = '<p><b>' + escHtml(d.company) + '</b>. Searches today: ' + d.searches_today + ' of ' + d.daily_cap + '.</p>' +
+    (d.people.length
+      ? '<p>People Brave points to (suggestions, check them):</p><ul>' + d.people.map(p => '<li>' + escHtml(p.full_name) + ', ' + escHtml(p.title) +
+          (safeHref(p.evidence_url) ? ' · <a href="' + safeHref(p.evidence_url) + '" target="_blank" rel="noopener noreferrer">source</a>' : '') + '</li>').join('') + '</ul>'
+      : '<p>No person named for this business in the results.</p>') +
+    (d.results.length ? '<p>What Brave returned:</p><ul>' + d.results.map(r => '<li>' + link(r) + '</li>').join('') + '</ul>' : '<p>Brave returned no results.</p>') +
+    '<p class="muted">Nothing was saved. The engine still looks this company up later.</p>';
 }
 
 function saveDataTools() {

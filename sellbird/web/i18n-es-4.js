@@ -1107,3 +1107,17 @@ Object.assign(window.I18N_ES, {
 });
 window.I18N_ES_PATTERNS.push([/^Searches today: (\d+) of (\d+)\. Companies waiting for a name: (\d+), so at most (\d+) searches next\.$/,
   (m) => 'Búsquedas hoy: ' + m[1] + ' de ' + m[2] + '. Empresas esperando un nombre: ' + m[3] + ', así que como máximo ' + m[4] + ' búsquedas más.']);
+Object.assign(window.I18N_ES, {
+  "Try Brave on one company": "Probar Brave con una empresa", "Searching…": "Buscando…",
+  "Could not reach Brave.": "No se pudo conectar con Brave.",
+  "People Brave points to (suggestions, check them):": "Personas que señala Brave (son sugerencias, revísalas):",
+  "No person named for this business in the results.": "Ningún resultado nombra a una persona de este negocio.",
+  "What Brave returned:": "Lo que devolvió Brave:", "Brave returned no results.": "Brave no devolvió resultados.",
+  "Nothing was saved. The engine still looks this company up later.": "No se guardó nada. El motor igual buscará esta empresa más adelante.",
+  "source": "fuente",
+  "Add the Brave Search API key first, under Set up, Sending and keys.": "Primero agrega la clave de API de Brave Search, en Configuración, Envío y claves.",
+  "Brave is turned off (brave.enabled: false).": "Brave está apagado (brave.enabled: false).",
+  "There is no company to try it on yet. Find businesses first.": "Aún no hay una empresa para probar. Primero busca negocios.",
+});
+window.I18N_ES_PATTERNS.push([/^(.+)\. Searches today: (\d+) of (\d+)\.$/, (m) => m[1] + '. Búsquedas hoy: ' + m[2] + ' de ' + m[3] + '.'],
+  [/^Today's limit of (\d+) searches is used up\.$/, (m) => 'Ya se usó el límite de hoy: ' + m[1] + ' búsquedas.']);
