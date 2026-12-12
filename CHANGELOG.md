@@ -9,6 +9,7 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Full-screen step-by-step guide.** One step at a time with a 7-step progress bar; each step says what it is, why it matters and what happens next, with a single main button. Opens on first run and from Today ("Open the guide"). Spanish now covers nearly every screen, field placeholder and list option.
 - **Guided first run on Today.** The step you are on opens in place with a plain explanation
   and its own form: paste the Apify token (Nimbleway optional), then pick a country and city and
   run a 20-place test search with its estimated cost. "Finish setting up" became a folded,

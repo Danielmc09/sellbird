@@ -2088,3 +2088,28 @@ th.num .sortbtn { flex-direction: row-reverse; }
 .step-form .form-label { margin: 6px 0 0; }
 .step-note { font-size: 12.5px; margin: 4px 0 0; }
 .more-setup > summary { padding: 12px 20px; color: var(--fg2); font: 500 13px/1 var(--sans); }
+
+/* Full-screen guide */
+.wizard { position: fixed; inset: 0; z-index: 200; background: var(--bg, #fbfbfa); overflow-y: auto; display: flex; flex-direction: column; }
+.wizard[hidden] { display: none; }
+body.wiz-open { overflow: hidden; }
+.wiz-top { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+.wiz-brand { font: 600 14px/1 var(--sans); color: var(--fg2); }
+.wiz-progress { display: flex; gap: 4px; justify-content: center; padding: 22px 16px 6px; flex-wrap: wrap; }
+.wp { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; color: var(--fg3); font: 500 12.5px/1 var(--sans); }
+.wp i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; font-style: normal; font-weight: 600; font-size: 11.5px;
+  background: var(--subtle); box-shadow: inset 0 0 0 1px var(--line); }
+.wp i svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+.wp.done { color: var(--good); } .wp.done i { background: var(--good-bg); box-shadow: inset 0 0 0 1px var(--good-line); color: var(--good); }
+.wp.current { color: var(--fg); background: var(--hover); } .wp.current i { background: var(--accent); color: var(--on); box-shadow: none; }
+.wiz-body { flex: 1; display: grid; place-items: start center; padding: 28px 20px 60px; }
+.wiz-card { width: min(640px, 100%); }
+.wiz-kicker { font: 600 12.5px/1 var(--sans); color: var(--accent); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 10px; }
+.wiz-card h1 { font-size: 30px; line-height: 1.15; margin: 0 0 10px; }
+.wiz-lead { font-size: 17px; color: var(--fg2); margin: 0 0 22px; }
+.wiz-facts { display: grid; gap: 12px; margin: 0 0 26px; padding: 16px 18px; border-radius: var(--r-md, 10px); background: var(--subtle); }
+.wiz-facts dt { font: 600 12.5px/1.2 var(--sans); color: var(--fg3); margin-bottom: 2px; }
+.wiz-facts dd { margin: 0; color: var(--fg2); }
+.wiz-main .step-form { max-width: none; }
+.wiz-acts, .wiz-main .step-acts { margin-top: 14px; }
+.wiz-main .btn.btn-primary { min-height: 44px; padding: 0 22px; font-size: 15px; }

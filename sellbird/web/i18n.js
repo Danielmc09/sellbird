@@ -30,7 +30,7 @@
   }
 
   function textNode(n) {
-    if (!n.parentElement || SKIP.has(n.parentElement.tagName)) return;
+    if (!n.parentElement || (SKIP.has(n.parentElement.tagName) && n.parentElement.tagName !== 'OPTION')) return;
     if (!originals.has(n)) originals.set(n, n.nodeValue);
     else if (lang === 'es' && translate(originals.get(n)) !== n.nodeValue &&
              norm(n.nodeValue) !== norm(translate(originals.get(n)))) {
@@ -55,8 +55,9 @@
 
   function walk(root) {
     if (root.nodeType === 3) { textNode(root); return; }
-    if (root.nodeType !== 1 || SKIP.has(root.tagName)) return;
-    attrs(root);
+    if (root.nodeType !== 1 || root.tagName === 'SCRIPT' || root.tagName === 'STYLE') return;
+    attrs(root);  // placeholders and titles on inputs too
+    if (SKIP.has(root.tagName) && root.tagName !== 'SELECT' && root.tagName !== 'OPTION') return;
     for (const c of root.childNodes) walk(c);
   }
 

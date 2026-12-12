@@ -50,14 +50,15 @@ def test_every_journey_text_has_a_spanish_line():
     import subprocess
     from pathlib import Path
 
-    from sellbird.journey import HELP
+    from sellbird.journey import AFTER, HELP, WHY
 
     root = Path(__file__).resolve().parent.parent
-    script = ("global.window={};require(process.argv[1]);"
+    script = ("global.window={I18N_ES_PATTERNS:[]};require(process.argv[1]);require(process.argv[2]);"
               "console.log(JSON.stringify(Object.keys(window.I18N_ES)))")
     keys = set(json.loads(subprocess.run(
-        ["node", "-e", script, str(root / "sellbird" / "web" / "i18n-es.js")],
+        ["node", "-e", script, str(root / "sellbird" / "web" / "i18n-es.js"),
+         str(root / "sellbird" / "web" / "i18n-es-2.js")],
         capture_output=True, text=True, check=True).stdout))
     texts = {s["label"] for s in journey({})} | {s["text"] for s in journey({})} | \
-            {s["action"] for s in journey({})} | set(HELP.values())
+            {s["action"] for s in journey({})} | set(HELP.values()) | set(WHY.values()) | set(AFTER.values())
     assert not (texts - keys), sorted(texts - keys)
