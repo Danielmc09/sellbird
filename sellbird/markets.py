@@ -33,6 +33,14 @@ class Vertical(BaseModel):
     variants: list[str] = []
 
 
+class SendWindow(BaseModel):
+    """When cold email may go out in this country; written to channels.email.send_window."""
+    start: str = "09:00"
+    end: str = "18:00"
+    saturday_end: str = ""
+    holidays: str = ""
+
+
 class Market(BaseModel):
     code: str
     name: str
@@ -43,6 +51,7 @@ class Market(BaseModel):
     business_hours: str = "09:00-18:00"
     rule: str
     notes: str = ""
+    send_window: SendWindow | None = None
     cities: list[str] = Field(min_length=1)
     verticals: dict[str, Vertical]
 
@@ -128,6 +137,11 @@ def apply_market(code: str, vertical: str = "", cities: list[str] | None = None)
         "usage": {"quiet_hours": {"timezone": market.timezone, "start": _hours(market)[1],
                                   "end": _hours(market)[0]}},
     }
+    if market.send_window is not None:
+        w = market.send_window
+        section.setdefault("channels", {}).setdefault("email", {})["send_window"] = {
+            "start": w.start, "end": w.end, "weekdays_only": True,
+            "saturday_end": w.saturday_end, "holidays": w.holidays}
     current = Path(_find_config_file())
     base = yaml.safe_load(current.read_text(encoding="utf-8-sig")) or {}
     merged = _merge(base, section)

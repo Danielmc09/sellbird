@@ -6,6 +6,12 @@ country_code: co     # país en el que busca Apify y con el que se leen los tel�
 timezone: America/Bogota
 formality: usted          # trato en los correos: usted, tu o vos
 business_hours: "09:00-18:00"
+# Correo en frío solo lunes a viernes 09:00-18:00 y sábado hasta la 1 p. m., sin festivos.
+send_window:
+  start: "09:00"
+  end: "18:00"
+  saturday_end: "13:00"
+  holidays: co
 rule: habeas_data
 notes: "Ley 1581 de 2012 (Habeas Data): decir de dónde salió el dato y ofrecer baja en cada correo."
 cities:

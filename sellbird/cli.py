@@ -303,6 +303,7 @@ def cmd_market(args):
             print("  Suggested wording (yours to set under compliance: in the config file, after a lawyer checks it):")
             print(f"    source_notice: \"{lines['source_notice']}\"")
             print(f"    opt_out_line: \"{lines['opt_out_line']}\"")
+            print(f"    data_policy_line: \"{lines['data_policy_line']}\"")
     except ConfigError:
         pass
     print("  Next: sellbird discover --provider apify_maps --estimate\n")

@@ -58,6 +58,8 @@ from functools import lru_cache
 
 import pytz
 
+from sellbird.holidays import is_holiday
+
 # Up to this much is added to a window's opening time when an email is moved
 # to the next window, so a batch doesn't all go out on the same minute.
 START_SPREAD = timedelta(minutes=30)
@@ -518,19 +520,31 @@ def _localize(tz, naive: datetime) -> datetime:
         return tz.normalize(tz.localize(naive, is_dst=False))
 
 
-def _bounds(tz, day, window) -> tuple[datetime, datetime]:
+def _bounds(tz, day, window) -> tuple[datetime, datetime] | None:
+    """When the window is open on ``day`` (local), or None when it is closed all day.
+
+    Closed on a public holiday of ``window.holidays``; with weekdays_only, closed
+    on Sunday and on Saturday unless ``saturday_end`` opens it until then."""
+    if getattr(window, "holidays", "") and is_holiday(window.holidays, day):
+        return None
+    end = window.end
+    if window.weekdays_only and day.weekday() >= 5:
+        if day.weekday() == 5 and getattr(window, "saturday_end", ""):
+            end = window.saturday_end
+        else:
+            return None
     return (_localize(tz, datetime.combine(day, _clock(window.start))),
-            _localize(tz, datetime.combine(day, _clock(window.end))))
+            _localize(tz, datetime.combine(day, _clock(end))))
 
 
 def in_window(at: datetime, zone: str, window) -> bool:
     """Whether ``at`` (naive UTC) falls inside the window in ``zone``."""
     tz = pytz.timezone(zone)
     local = pytz.utc.localize(at).astimezone(tz)
-    if window.weekdays_only and local.weekday() >= 5:
+    bounds = _bounds(tz, local.date(), window)
+    if bounds is None:
         return False
-    opens, closes = _bounds(tz, local.date(), window)
-    return opens <= local < closes
+    return bounds[0] <= local < bounds[1]
 
 
 def next_send_time(after: datetime, zone: str, window, rng=None) -> datetime:
@@ -540,11 +554,12 @@ def next_send_time(after: datetime, zone: str, window, rng=None) -> datetime:
     the same morning doesn't all go at once."""
     tz = pytz.timezone(zone)
     local = pytz.utc.localize(after).astimezone(tz)
-    for offset in range(8):
+    for offset in range(15):
         day = local.date() + timedelta(days=offset)
-        if window.weekdays_only and day.weekday() >= 5:
+        bounds = _bounds(tz, day, window)
+        if bounds is None:
             continue
-        opens, closes = _bounds(tz, day, window)
+        opens, closes = bounds
         if local >= closes:
             continue
         if local >= opens:

@@ -21,12 +21,17 @@ REQUIRES = {
     "casl": {"postal": True, "source": False, "consent": True},
 }
 
+# Rules whose notice asks for the data controller and the policy link under the email.
+DATA_POLICY_RULES = {"habeas_data"}
+
 # Suggested wording the operator can copy into compliance.* (never applied for them).
 SUGGESTED = {
     "es": {"source_notice": "Encontré tu correo en el sitio web de tu empresa.",
-           "opt_out_line": "¿No te interesa? Respóndeme y no te escribo más."},
+           "opt_out_line": "¿No te interesa? Respóndeme y no te escribo más.",
+           "data_policy_line": "Responsable: [tu empresa]. Política de tratamiento de datos: https://tu-sitio.com/datos"},
     "en": {"source_notice": "I found your address on your company's website.",
-           "opt_out_line": "Not interested? Just let me know and I won't email you again."},
+           "opt_out_line": "Not interested? Just let me know and I won't email you again.",
+           "data_policy_line": "Controller: [your company]. Data policy: https://your-site.com/data"},
 }
 
 
@@ -58,6 +63,9 @@ def market_notice(config) -> str:
     if need["source"] and not compliance.source_notice.strip():
         missing.append("una línea que diga de dónde salió el correo (compliance.source_notice)" if es
                        else "a line saying where the address came from (compliance.source_notice)")
+    if market.rule in DATA_POLICY_RULES and not compliance.data_policy_line.strip():
+        missing.append("quién es el responsable de los datos y el enlace a tu política de tratamiento (compliance.data_policy_line)" if es
+                       else "who is responsible for the data and a link to your data policy (compliance.data_policy_line)")
     parts = []
     if missing:
         parts.append(

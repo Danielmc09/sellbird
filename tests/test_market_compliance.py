@@ -50,7 +50,7 @@ def test_suggested_wording_is_valid_in_both_languages():
 def test_latam_market_asks_for_a_source_line_in_spanish():
     note = market_notice(_cfg("co", "es"))
     assert "habeas_data" in note and "compliance.source_notice" in note
-    assert market_notice(_cfg("co", "es", source_notice="De tu web.")) == ""
+    assert market_notice(_cfg("co", "es", source_notice="De tu web.", data_policy_line="Responsable: Ejemplo SAS. https://example.com/datos")) == ""
 
 
 def test_us_asks_for_postal_address_and_canada_for_consent():

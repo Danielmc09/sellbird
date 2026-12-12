@@ -177,6 +177,7 @@ def pre_send_check(
     postal_address: str = "",
     do_not_contact=(),
     source_notice: str = "",
+    data_policy_line: str = "",
 ) -> GateResult:
     """Run every deterministic check. Returns ok=False with reasons on any hit.
 
@@ -230,7 +231,9 @@ def pre_send_check(
         reasons.append(f"banned phrases: {hits[:3]}")
 
     # Link budget: cold email with links goes to spam
-    links = URL_RE.findall(body)
+    # The operator's data-policy footer line may hold a link of its own.
+    counted = body.replace(data_policy_line.strip(), "") if data_policy_line.strip() else body
+    links = URL_RE.findall(counted)
     if len(links) > MAX_LINKS:
         reasons.append(f"too many links ({len(links)} > {MAX_LINKS})")
 
