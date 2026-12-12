@@ -185,4 +185,9 @@ async def find_owner(state, env, config, company_id: str, domain: str, name: str
     country = getattr(icp, "country_code", "") or ""
     results = await search(env.brave_api_key.strip(), query_for(name, city), country)
     await state.log_action(ACTION_TYPE, "scout", {"company_id": company_id, "results": len(results)})
-    return people_from_results(results, domain, name)
+    people = people_from_results(results, domain, name)
+    from sellbird.enrichment import record_step
+    await record_step(state, company_id, "brave",
+                      f"{len(people)} person(s) found" if people else "Nobody credible found",
+                      ["person", "role"] if people else [])
+    return people

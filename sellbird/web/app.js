@@ -2098,6 +2098,10 @@ async function loadTools() {
   const tools = await api('/api/tools');
   if (!Array.isArray(tools)) return;
   const names = {sellbird: 'Sellbird', apify: 'Apify', nimble: 'Nimbleway', brave: 'Brave Search'};
+  api('/api/enrichment/settings').then(d => {
+    const f = document.getElementById('enrich-cap');
+    if (f && d && typeof d.daily_cap_usd === 'number' && document.activeElement !== f) f.value = d.daily_cap_usd;
+  });
   el.innerHTML = tools.map(t => '<div style="margin:6px 0"><b>' + names[t.id] + '</b> ' +
     '<span class="email-tag ' + (t.on ? 'verified' : 'guess') + '">' + (t.on ? 'on' : 'not set up') + '</span>' +
     '<div class="muted" style="font-size:13px">' + escHtml(t.role) +
@@ -2135,7 +2139,18 @@ function saveDataTools() {
   if (b) payload.BRAVE_API_KEY = b;
   if (a) payload.APIFY_TOKEN = a;
   if (n) payload.NIMBLE_API_KEY = n;
-  if (!Object.keys(payload).length) { showToast('Enter at least one key first.', 'error'); return; }
+  const cap = document.getElementById('enrich-cap').value;
+  if (cap !== '') {
+    api('/api/enrichment/settings', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({daily_cap_usd: Number(cap)})}).then(d => {
+        if (!d || !d.success) showToast((d && (d.message || d.error)) || 'Could not save the daily limit.', 'error');
+        else if (!Object.keys(payload).length) showToast('Daily limit saved.', 'success');
+      });
+  }
+  if (!Object.keys(payload).length) {
+    if (cap === '') showToast('Enter at least one key first.', 'error');
+    return;
+  }
   saveEnv(payload, 'Data tools saved.').then(loadSettings);
 }
 
@@ -3036,6 +3051,7 @@ function renderCompaniesPage(page) {
   html += '<div class="table-card"><table class="nowrap"><thead><tr><th>Company</th>' +
     '<th title="Company fit, 0-100: sector 20, decision maker 30, reachability 25, buying signal 25. Hover a score for why.">Fit (0-100)</th>' +
     '<th title="Hover a status for why the company was or wasn\'t contacted">Status</th>' +
+    '<th title="How much of the company\'s file is filled in. Hover for what is missing.">Completeness</th>' +
     '<th>Industry</th><th>Location</th>' +
     '<th title="How to reach them: WhatsApp number, landline, emails from their site, Instagram">Reach</th>' +
     '<th class="num">Contacts</th><th>Added</th></tr></thead><tbody>';
@@ -3053,6 +3069,8 @@ function renderCompaniesPage(page) {
       '<td title="' + escHtml((c.fit_reasons || []).join(' · ')) + '">' +
         (typeof c.fit === 'number' ? meterHtml(c.fit) : '') + '</td>' +
       '<td title="' + escHtml(c.register_why || '') + '">' + escHtml(c.register_status || '') + '</td>' +
+      '<td title="' + escHtml((c.completeness_missing && c.completeness_missing.length ? 'Missing: ' + c.completeness_missing.join(', ') : 'Nothing missing')) + '">' +
+        (typeof c.completeness === 'number' ? meterHtml(c.completeness) + (c.complete ? ' <span class="muted">Complete</span>' : '') : '') + '</td>' +
       '<td>' + (c.industry ? '<span class="tag">' + escHtml(c.industry) + '</span>' : '') + '</td>' +
       '<td>' + escHtml(c.location) + '</td>' +
       '<td>' + reachChips(c) + '</td>' +
@@ -3073,6 +3091,8 @@ function renderCompaniesPage(page) {
 
 // Basic facts about one company, above its contacts: where it came from,
 // why it fits, what's been done, and what Sellbird saw on its own site.
+const STEP_TOOLS = {apify: 'Apify', search: 'Search', site: 'Website', nimbleway: 'Nimbleway', brave: 'Brave Search',
+  email: 'Email check', whatsapp: 'WhatsApp', you: 'You'};
 function companyInfoCard(company, profile) {
   const c = (profile && profile.company) || company;
   const reg = (profile && profile.register) || {};
@@ -3106,6 +3126,13 @@ function companyInfoCard(company, profile) {
       .map(x => '<span class="why-part">' + escHtml(x) + '</span>').join('<br>')) +
     row('Status', '<b>' + escHtml(reg.status || company.register_status || '') + '</b>' +
       (reg.why_not_contacted || company.register_why ? '<br><span class="why-part">' + escHtml(reg.why_not_contacted || company.register_why) + '</span>' : '')) +
+    row('Completeness', typeof reg.completeness === 'number'
+      ? '<b>' + reg.completeness + '%</b>' + (reg.complete ? ' · Complete' : '') +
+        (reg.completeness_missing && reg.completeness_missing.length
+          ? '<br><span class="why-part">Missing: ' + escHtml(reg.completeness_missing.join(', ')) + '</span>' : '') : '') +
+    row('What was done', ((profile && profile.steps) || []).map(st =>
+      '<span class="why-part">' + escHtml((st.at || '').slice(0, 10)) + ' · ' + escHtml(STEP_TOOLS[st.tool] || st.tool) + ': ' +
+      escHtml(st.result) + (st.cost_usd ? ' ($' + st.cost_usd + ')' : '') + '</span>').join('<br>')) +
     row('Phone', escHtml(reg.phone || '') + (reg.phone_type ? ' <span class="muted">(' + escHtml(reg.phone_type.toLowerCase()) + ')</span>' : '')) +
     row('WhatsApp', escHtml(reg.whatsapp || '') +
       (reg.whatsapp_button === 'yes' ? ' <span class="muted">· WhatsApp button on their site</span>' : '')) +
