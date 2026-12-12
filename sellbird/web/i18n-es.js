@@ -218,7 +218,7 @@ window.I18N_ES = {
   'Phone (landline)': 'Teléfono fijo',
 };
 window.I18N_ES_PATTERNS = [
-  [/^What (.+) did$/, (m) => 'Lo que hizo ' + m[1]],
+  [/^What (.+) did$/, (m) => 'Lo que hizo ' + (m[1] === 'it' ? 'tu agente' : m[1])],
   [/^(\d+) signals? waiting for your confirmation$/, (m) => m[1] + (m[1] === '1' ? ' señal espera tu confirmación' : ' señales esperan tu confirmación')],
   [/^Nothing yet\. Everything (.+) does through Sellbird, and everything you decide, shows up here\.$/,
     (m) => 'Aún nada. Todo lo que ' + m[1] + ' hace con Sellbird, y todo lo que tú decides, aparece aquí.'],

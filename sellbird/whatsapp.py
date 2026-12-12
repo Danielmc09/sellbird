@@ -122,7 +122,7 @@ async def draft(state, config, *, prospect_id: str = "", phone: str = "", body: 
     await state.log_action("whatsapp_drafted", "user" if by == "you" else "agent",
                            {"prospect_id": prospect_id, "id": wa_id, "by": by})
     return {"success": True, "id": wa_id, "status": "pending_review",
-            "message": "Drafted. It waits for approval in Inbound, Texts."}
+            "message": "Drafted. It waits for approval in Replies, Texts."}
 
 
 async def send_approved(state, config, *, client=None, now: datetime | None = None, limit: int = 25) -> dict:

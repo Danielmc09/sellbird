@@ -9,6 +9,9 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Ayuda propia en cada pantalla.** «Ayuda de esta pantalla» ya no salta a la guía general: abre, ahí mismo, qué es esa pantalla, cómo se usa paso a paso, qué hace cada botón y enlaces a lo siguiente. Hay ayuda para las 33 pantallas (y una prueba que lo exige).
+- **Menú reorganizado por el camino de uso.** Hoy · Encontrar (buscar negocios, señales) · Enviar (esperan por ti, campañas, redes) · Respuestas (conversaciones, leads, textos, menciones) · Personas · Seguimiento (números, calendario, uso del modelo) · Configuración.
+- **Barrido de español en el código.** Botones, avisos, rangos de fechas, frases de estados poco comunes y la página de Ayuda; «Lo que hizo it» ahora es «Lo que hizo tu agente».
 - **Prueba automática del español.** `tests/test_spanish_coverage.py` abre cada pantalla del panel con datos de ejemplo, despliega todo y falla si algún texto no tiene su línea en español (salvo una lista corta de nombres propios y códigos); revisa también lo que envía el servidor (catálogos, proveedores, estados). Encontró y se corrigió: «seen on N companies so far», avisos de «sin definir», fuentes de menciones, jugadas de redes sociales, notas de mercado (CASL, CAN-SPAM), controles del motor y el registro de actividad nuevo.
 - **Fecha de construcción del panel** al final de Configuración, para saber qué versión se está viendo.
 - **Entrevistas de validación.** Avatar (A1 a A4) y «Referido por» en cada persona, registro de contactos hechos fuera de Sellbird (canal y resultado; «aceptó» agenda la reunión, «rechazó» detiene los seguimientos), alta manual de personas sin correo y avance por avatar frente a metas (`interviews:` en la configuración, repartidas por igual si no se fijan). Migración v26. Nada se envía.

@@ -2134,3 +2134,13 @@ body.wiz-open { overflow: hidden; }
 .iv-bar span { display: block; height: 100%; background: var(--accent, #2b5a7a); border-radius: 99px; }
 .iv-sub { font-size: var(--fs-ui); font-weight: 600; margin: 18px 0 8px; }
 .build-note { margin: 24px 0 8px; font-size: var(--fs-ui); color: var(--text-3, #777); }
+
+/* Help for one screen, right under its heading */
+.screen-help { margin: var(--sp-3) 0 var(--sp-4); padding: var(--sp-4) var(--sp-5); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-ui); color: var(--fg2); line-height: 1.6; }
+.screen-help[hidden] { display: none; }
+.screen-help h2 { font-size: var(--fs-h3); color: var(--fg); margin: 0 0 var(--sp-1); }
+.screen-help p { margin: 0 0 var(--sp-2); }
+.screen-help-where { color: var(--fg3); font-size: var(--fs-caption); }
+.screen-help ol, .screen-help ul { padding-left: 20px; margin: 0 0 var(--sp-3); }
+.screen-help li { margin-bottom: var(--sp-1); }
+.screen-help-go { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }

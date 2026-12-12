@@ -56,3 +56,19 @@ def test_the_screen_by_screen_guide_covers_every_screen_with_a_page():
     for must in ("today", "outbox", "discover", "signals", "settings", "company", "prospects"):
         assert must in covered
     assert 'id="guide-body"' in html
+
+
+def test_every_screen_has_its_own_help_inside_the_screen():
+    """«Ayuda de esta pantalla» opens help written for that screen, in that screen."""
+    g = _guide()
+    by_id = {s["s"]: s for s in g["screens"]}
+    for screen in _screens() - {"guide"}:
+        sc = by_id.get(screen)
+        assert sc, f"{screen} has no help of its own"
+        assert len(sc["steps"]) >= 2 and sc["go"] and sc["place"], screen
+        for target, label in sc["go"]:
+            assert target in _screens() and label.strip(), (screen, target)
+    js = (WEB / "app.js").read_text(encoding="utf-8")
+    assert "toggleScreenHelp(" in js and 'id="screen-help-btn"' in js
+    # the button no longer jumps to the global guide
+    assert "onclick=\"openGuideFor(' + jsq(id) + ')\">Help for this screen" not in js

@@ -8,7 +8,7 @@ def test_every_part_has_a_state_and_hosted_parts_have_no_button(client):  # noqa
     d = client.get("/api/suite").json()
     assert "error" not in d, d
     parts = [p for g in d["groups"] for p in g["parts"]]
-    assert {g["name"] for g in d["groups"]} == {"Sending", "Outbound", "Inbound", "Meetings and pipeline"}
+    assert {g["name"] for g in d["groups"]} == {"Sending", "Finding and sending", "Replies and leads", "Meetings and pipeline"}
     assert all(p["state"] in ("on", "set", "off", "hosted") and p["label"] for p in parts)
     hosted = [p for p in parts if p["state"] == "hosted"]
     assert {p["name"] for p in hosted} == {"Phone line", "Hosted forms"} and all(not p["screen"] for p in hosted)

@@ -48,7 +48,7 @@ the offer every first email ends with (offer_suggest, offer_preview, offer_propo
 confirm it in the dashboard. You cannot approve or send email, resume sending, confirm
 signals, run discovery, change settings or keys, or delete anything: those are the
 user's, in the dashboard (`sellbird dashboard`). When something needs them, say which tab
-to open (Today, Outbound, Inbound, People, Set up) and what to click. To open it for them,
+to open (Today, Find, Send, Replies, People, Follow-up, Set up) and what to click. To open it for them,
 call dashboard_open and open the link in your built-in browser or side panel: it signs that
 pane in once, without the token. To show where things stand in the chat, use show_today,
 show_needs_you and show_campaign_report. Never ask the user for their dashboard token, and
@@ -333,7 +333,7 @@ def build_server(client_factory: Callable[[], CoreClient] = default_client, *,
     @server.tool()
     async def text_draft(body: str, prospect_id: str = "", phone: str = "") -> dict:
         """Draft one text to a person who has said yes to texts. It waits for the user's
-        approval in the dashboard (Inbound, Texts); you cannot send it. Refused when there is
+        approval in the dashboard (Replies, Texts); you cannot send it. Refused when there is
         no stored yes for that number: never try to text someone who has not opted in."""
         return await guarded(lambda c: c.post("/api/texts",
                                               {"body": body, "prospect_id": prospect_id, "phone": phone}))
@@ -388,7 +388,7 @@ def build_server(client_factory: Callable[[], CoreClient] = default_client, *,
     async def mention_watch_propose(term: str, kind: str = "brand") -> dict:
         """Propose a term to watch: the user's name ("brand"), a "competitor", or a
         "topic" (a question buyers ask, such as "roofer recommendation Denver"). It
-        stays off until the user turns it on in the dashboard (Inbound, Mentions, What is watched)."""
+        stays off until the user turns it on in the dashboard (Replies, Mentions, What is watched)."""
         return await guarded(lambda c: c.post("/api/mentions/watches", {"term": term, "kind": kind}))
 
     @server.tool()
