@@ -637,7 +637,7 @@ async def get_settings():
         "IMAP_HOST", "IMAP_PORT", "IMAP_USERNAME", "IMAP_PASSWORD",
         "M365_CLIENT_ID", "M365_TENANT_ID",
         "REOON_API_KEY", "ZEROBOUNCE_API_KEY", "HUNTER_API_KEY",
-        "APIFY_TOKEN", "NIMBLE_API_KEY",
+        "APIFY_TOKEN", "NIMBLE_API_KEY", "BRAVE_API_KEY",
         "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN",
         "HUBSPOT_TOKEN", "HUBSPOT_APP_SECRET", "INTAKE_WEBHOOK_SECRET",
     ]
@@ -681,6 +681,7 @@ async def get_settings():
         "hunter_api_key_set": is_set("HUNTER_API_KEY"),
         "apify_token_set": is_set("APIFY_TOKEN"),
         "nimble_api_key_set": is_set("NIMBLE_API_KEY"),
+        "brave_api_key_set": is_set("BRAVE_API_KEY"),
         "whatsapp_token_set": is_set("WHATSAPP_TOKEN"),
         "whatsapp_phone_number_id": env_vars.get("WHATSAPP_PHONE_NUMBER_ID", ""),
         "whatsapp_app_secret_set": is_set("WHATSAPP_APP_SECRET"),
@@ -689,6 +690,28 @@ async def get_settings():
         "hubspot_app_secret_set": is_set("HUBSPOT_APP_SECRET"),
         "intake_webhook_secret_set": is_set("INTAKE_WEBHOOK_SECRET"),
     }
+
+
+async def _brave_tool(is_on: bool) -> dict:
+    """Brave Search: on or off, searches made today against the daily cap, and the
+    most it could spend now (one search for each company with nobody named yet)."""
+    from sellbird.collectors import brave
+    cap, enabled = 50, True
+    try:
+        from sellbird.config import load_config
+        cfg = load_config().brave
+        cap, enabled = cfg.max_daily_searches, cfg.enabled
+    except Exception as e:
+        logger.warning(f"Tools: brave config unavailable: {e}")
+    today = await _scalar("SELECT COUNT(*) FROM actions WHERE action_type = ? AND date(created_at) = date('now')",
+                          (brave.ACTION_TYPE,)) or 0
+    waiting = await _scalar(
+        "SELECT COUNT(*) FROM companies c WHERE COALESCE(c.domain, '') != '' AND c.profile_checked_at IS NOT NULL "
+        "AND NOT EXISTS (SELECT 1 FROM prospects p WHERE p.company_id = c.id)") or 0
+    return {"id": "brave", "on": bool(is_on and enabled),
+            "role": "Looks up who runs a business whose own website names nobody (legal representative, manager, owner), "
+                    "from public pages. One search per company, never repeated within 30 days.",
+            "calls_today": today, "daily_cap": cap, "waiting": waiting, "estimate": min(waiting, max(0, cap - today))}
 
 
 @app.get("/api/tools")
@@ -717,6 +740,7 @@ async def get_tools():
                   + (" Used on every company's homepage." if page_reader == "always"
                      else " Used only when a site blocks Sellbird.")),
          "calls_today": use["today"].get("calls", 0), "calls_total": use["total_calls"]},
+        await _brave_tool(on("BRAVE_API_KEY")),
     ]
 
 
@@ -738,7 +762,7 @@ async def save_env_settings(request: Request):
                      "IMAP_HOST", "IMAP_PORT", "IMAP_USERNAME", "IMAP_PASSWORD",
                      "M365_CLIENT_ID", "M365_TENANT_ID",
                      "REOON_API_KEY", "ZEROBOUNCE_API_KEY", "HUNTER_API_KEY",
-                     "APIFY_TOKEN", "NIMBLE_API_KEY",
+                     "APIFY_TOKEN", "NIMBLE_API_KEY", "BRAVE_API_KEY",
                      "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET",
                      "WHATSAPP_VERIFY_TOKEN", "HUBSPOT_TOKEN", "HUBSPOT_APP_SECRET",
                      "INTAKE_WEBHOOK_SECRET"]:

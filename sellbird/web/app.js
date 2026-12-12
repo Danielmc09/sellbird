@@ -2016,8 +2016,10 @@ async function loadSettings() {
   tag('hunter-status', data.hunter_api_key_set, 'set');
   tag('apify-status', data.apify_token_set, 'set');
   tag('nimble-status', data.nimble_api_key_set, 'set');
+  tag('brave-status', data.brave_api_key_set, 'set');
   savedPh('apify-token', data.apify_token_set, 'Apify API token');
   savedPh('nimble-key', data.nimble_api_key_set, 'Nimbleway API key');
+  savedPh('brave-key', data.brave_api_key_set, 'Brave Search API key');
   loadTools();
   loadMailPresets();
   tag('wa-token-status', data.whatsapp_token_set, 'set');
@@ -2095,11 +2097,13 @@ async function loadTools() {
   if (!el) return;
   const tools = await api('/api/tools');
   if (!Array.isArray(tools)) return;
-  const names = {sellbird: 'Sellbird', apify: 'Apify', nimble: 'Nimbleway'};
+  const names = {sellbird: 'Sellbird', apify: 'Apify', nimble: 'Nimbleway', brave: 'Brave Search'};
   el.innerHTML = tools.map(t => '<div style="margin:6px 0"><b>' + names[t.id] + '</b> ' +
     '<span class="email-tag ' + (t.on ? 'verified' : 'guess') + '">' + (t.on ? 'on' : 'not set up') + '</span>' +
     '<div class="muted" style="font-size:13px">' + escHtml(t.role) +
     (t.id === 'nimble' && t.on ? ' Requests today: ' + t.calls_today + ', in total: ' + t.calls_total + '.' : '') +
+    (t.id === 'brave' && t.on ? ' Searches today: ' + t.calls_today + ' of ' + t.daily_cap + '. Companies waiting for a name: ' + t.waiting +
+      ', so at most ' + t.estimate + ' searches next.' : '') +
     '</div></div>').join('');
 }
 
@@ -2107,6 +2111,8 @@ function saveDataTools() {
   const payload = {};
   const a = document.getElementById('apify-token').value;
   const n = document.getElementById('nimble-key').value;
+  const b = document.getElementById('brave-key').value;
+  if (b) payload.BRAVE_API_KEY = b;
   if (a) payload.APIFY_TOKEN = a;
   if (n) payload.NIMBLE_API_KEY = n;
   if (!Object.keys(payload).length) { showToast('Enter at least one key first.', 'error'); return; }
@@ -2576,6 +2582,7 @@ const CONTACT_SOURCES = {
   hunter_domain_search: 'Hunter domain search',
   job_board: 'job board',
   web_search: 'web search',
+  brave_search: 'Brave Search',
 };
 
 // What the draft is built on, so every claim can be checked against it.

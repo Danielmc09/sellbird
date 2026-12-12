@@ -954,6 +954,14 @@ class AvatarConfig(BaseModel):
         return v
 
 
+class BraveConfig(BaseModel):
+    """Brave Search as a last resort for finding who runs a business whose own
+    website names nobody (sellbird.collectors.brave). Works only with
+    BRAVE_API_KEY in .env; the cap counts searches per day."""
+    enabled: bool = True
+    max_daily_searches: int = Field(default=50, ge=0, le=5000)
+
+
 class InterviewsConfig(BaseModel):
     """Goals for the validation interviews (sellbird.interviews). The card and its
     goals show once you turn this on or put an avatar on someone. Sends nothing."""
@@ -1043,6 +1051,7 @@ class SellbirdConfig(BaseModel):
     whatsapp: WhatsAppConfig = WhatsAppConfig()
     hubspot: HubSpotConfig = HubSpotConfig()
     interviews: InterviewsConfig = InterviewsConfig()
+    brave: BraveConfig = BraveConfig()
     inbound: InboundConfig = InboundConfig()
     mentions: MentionsConfig = MentionsConfig()
     # The file it was loaded from, so a running Sellbird can re-read the
@@ -1062,6 +1071,7 @@ class EnvConfig(BaseModel):
     serper_api_key: str = ""
     scavio_api_key: str = ""
     tinyfish_api_key: str = ""
+    brave_api_key: str = ""
     apify_token: str = ""
     apify_country_code: str = ""   # ISO code Apify searches in; default co
     nimble_api_key: str = ""
@@ -1214,6 +1224,7 @@ def load_env() -> EnvConfig:
         apify_country_code=os.getenv("APIFY_COUNTRY_CODE", "").strip(),
         nimble_api_key=os.getenv("NIMBLE_API_KEY", "").strip(),
         tinyfish_api_key=os.getenv("TINYFISH_API_KEY", "").strip(),
+        brave_api_key=os.getenv("BRAVE_API_KEY", "").strip(),
         reoon_api_key=os.getenv("REOON_API_KEY", "").strip(),
         zerobounce_api_key=os.getenv("ZEROBOUNCE_API_KEY", "").strip(),
         gmail_client_id=os.getenv("GMAIL_CLIENT_ID", "").strip(),

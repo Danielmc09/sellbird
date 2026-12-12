@@ -301,3 +301,30 @@ async def test_inbox_sequence_with_company_only_is_kept():
     out = await sequence_writer(steps)._write_sequence([inbox(industry="Roofing")])
     # Sellbird signs it with the persona's first name.
     assert [s.body for s in out] == ["Hi there, who answers at {{company}}?\n\nS"]
+
+
+@pytest.mark.asyncio
+async def test_brave_names_an_owner_when_the_site_names_nobody(monkeypatch):
+    from sellbird.collectors import brave
+
+    async def find_owner(state, env, config, company_id, domain, name, city=""):
+        return [{"first_name": "Ana", "last_name": "Gomez", "title": "Propietaria", "owner": True,
+                 "rank": 5, "source": "brave_search", "evidence_url": "https://directory.example.com/a"}]
+    monkeypatch.setattr(brave, "find_owner", find_owner)
+    scout = fallback_scout(team=[])
+    scout.env = SimpleNamespace(brave_api_key="k")
+    scout.config = SimpleNamespace(brave=SimpleNamespace(enabled=True))
+    scout._icp_wants_owner = lambda: True
+
+    async def company(domain):
+        return SimpleNamespace(location="Bogotá, Colombia")
+    scout.state.get_company_by_domain = company
+    scout._observe_likely_owner = lambda *a, **k: _noop()
+    contacts = await scout._contacts_from_company("c1", "acme.com", "Acme", "Roofing")
+    named = [c for c in contacts if not c.is_company_inbox]
+    assert [(c.first_name, c.source, c.source_url) for c in named] == [
+        ("Ana", "brave_search", "https://directory.example.com/a")]
+
+
+async def _noop():
+    return None

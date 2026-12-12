@@ -1097,3 +1097,13 @@ Object.assign(window.I18N_ES, {
   );
 })();
 Object.assign(window.I18N_ES, {"client ID isn't real": "el ID de cliente no es real"});
+Object.assign(window.I18N_ES, {
+  "Apify, Nimbleway, Brave Search and Sellbird": "Apify, Nimbleway, Brave Search y Sellbird",
+  "Apify finds the businesses. Nimbleway reads websites that block Sellbird or hide their contacts. Brave Search looks up who runs a business whose website names nobody. Sellbird does the rest.": "Apify encuentra los negocios. Nimbleway lee los sitios que bloquean a Sellbird o esconden sus contactos. Brave Search busca quién dirige un negocio cuyo sitio no nombra a nadie. Sellbird hace el resto.",
+  "Brave Search API key": "Clave de API de Brave Search",
+  "Looks up who runs a business whose own website names nobody (legal representative, manager, owner), from public pages. One search per company, never repeated within 30 days.": "Busca quién dirige un negocio cuyo propio sitio no nombra a nadie (representante legal, gerente, propietario), en páginas públicas. Una búsqueda por empresa, sin repetirla en 30 días.",
+  "Brave Search": "Brave Search",
+  "Brave Search (suggested, with the page it came from)": "Brave Search (sugerido, con la página de donde salió)",
+});
+window.I18N_ES_PATTERNS.push([/^Searches today: (\d+) of (\d+)\. Companies waiting for a name: (\d+), so at most (\d+) searches next\.$/,
+  (m) => 'Búsquedas hoy: ' + m[1] + ' de ' + m[2] + '. Empresas esperando un nombre: ' + m[3] + ', así que como máximo ' + m[4] + ' búsquedas más.']);
