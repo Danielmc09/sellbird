@@ -103,7 +103,7 @@
 
   <div class="secs one today-secs" id="today-secs">
     <section class="sec" id="today-journey-sec" hidden>
-      <h2>Your path <span class="h-right"><button type="button" class="btn btn-ghost btn-sm" onclick="openWizard()">Open the guide</button> <span id="today-journey-count"></span></span></h2>
+      <h2>Your path <span class="h-right"><button type="button" class="btn btn-ghost btn-sm" onclick="goTab('guide')">How it works</button> <button type="button" class="btn btn-ghost btn-sm" onclick="openWizard()">Open the guide</button> <span id="today-journey-count"></span></span></h2>
       <div id="today-journey"></div>
     </section>
     <section class="sec" id="today-setup-sec" hidden>
@@ -738,6 +738,12 @@
   </div>
 </div>
 
+<!-- Guía -->
+<div id="guide" class="section">
+  <div class="section-head"><div><h1 tabindex="-1">Guide: how it works</h1><p>Step by step for beginners: what Sellbird does, what it can do today and how to use each part</p></div></div>
+  <div id="guide-body"></div>
+</div>
+
 <!-- Help -->
 <div id="help" class="section">
   <div class="section-head"><div><h1 tabindex="-1">Help</h1><p>What Sellbird is, how it works, and how to fix the usual problems.</p></div></div>
@@ -869,6 +875,9 @@
 </div>
 <script src="/static/i18n-es.js"></script>
 <script src="/static/i18n-es-2.js"></script>
+<script src="/static/i18n-es-3.js"></script>
+<script src="/static/i18n-es-4.js"></script>
+<script src="/static/guide.js"></script>
 <script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 </body>

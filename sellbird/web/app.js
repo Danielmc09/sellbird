@@ -581,12 +581,13 @@ const SCREENS = {
   limits:        {place: 'setup', parent: 'setup'},
   agent:         {place: 'setup', parent: 'setup'},
   help:          {place: 'setup', parent: 'setup'},
+  guide:         {place: 'setup', parent: 'setup'},
 };
 // The dock's own names, and the old tab names links may still carry.
 const SCREEN_ALIASES = {outbound: 'outbox', inbound: 'leads', inbox: 'conversations', people: 'prospects',
                         contacts: 'prospects', replies: 'conversations'};
 // Screens that are one decision or one form stay chat width.
-const CARD_SCREENS = ['company', 'settings', 'controls', 'help'];
+const CARD_SCREENS = ['company', 'settings', 'controls', 'help', 'guide'];
 const PARENT_NAMES = {setup: 'Set up', prospects: 'People', mentions: 'Mentions', today: 'Today'};
 let _personId = '';     // whose page the person screen shows
 let _statKey = 'found';  // which number the stat screen shows
@@ -633,6 +634,9 @@ function renderScreenNav(id) {
       (SCREENS[k].count ? '<span class="nav-count' + (_counts[SCREENS[k].count] > 0 ? ' on' : '') + '" id="' +
         SCREENS[k].count + '">' + (_counts[SCREENS[k].count] > 0 ? _counts[SCREENS[k].count] : '') + '</span>' : '') +
       '</button>').join('') + '</div>';
+  }
+  if (id !== 'guide' && window.GUIDE && (window.GUIDE.screens || []).some(x => x.s === id)) {
+    html += '<button type="button" class="back guide-help" onclick="openGuideFor(' + jsq(id) + ')">Help for this screen</button>';
   }
   el.innerHTML = html;
   // A way back goes above the page head; a place's views go under its answer.
@@ -735,6 +739,7 @@ function loadCurrentTab() {
     case 'leads': loadLeads(); break;
     case 'texts': loadTexts(); break;
     case 'suite': loadSuite(); break;
+    case 'guide': renderGuide(); break;
     case 'mentions': loadMentions(); break;
     case 'mentionsetup': loadMentionSetup(); break;
     case 'social': loadSocial(); break;
@@ -4644,6 +4649,7 @@ function setupHtml(st, engine, mode, setup) {
           engine ? (running ? 'Running' : 'Stopped') : '', running ? 'good' : '') +
       row('events', 'Events and webhooks', 'Send every reply, new lead, booking and stage change to the tools you already use', '', '') +
       row('activity', 'Activity', 'Every action Sellbird took, newest first', '', '') +
+      row('guide', 'Guide: how it works', 'Step by step for beginners: what Sellbird does, what it can do today and how to use each part', '', '') +
       row('help', 'Help', 'How it works, where files live, and fixes for the usual problems', '', '') +
       '<div class="row"><div class="grow"><p class="t">Appearance</p><p class="s">Match your computer, or pick light or dark</p></div>' +
       '<div class="theme-switch" role="group" aria-label="Appearance">' +
@@ -4666,7 +4672,7 @@ function setupHtml(st, engine, mode, setup) {
 }
 
 const SETUP_ICONS = {company: 'company', campaigns: 'campaigns', signals: 'signals', discover: 'discover', leads: 'inboxes', mentionsetup: 'message',
-                     inboxes: 'inboxes', settings: 'settings', controls: 'controls', activity: 'activity', help: 'help',
+                     inboxes: 'inboxes', settings: 'settings', controls: 'controls', activity: 'activity', help: 'help', guide: 'help',
                      events: 'arrow', suite: 'sparkle', texting: 'message', records: 'check', neveremail: 'flag',
                      limits: 'alert', agent: 'sparkle'};
 
@@ -6518,3 +6524,58 @@ async function dismissProposedOffer() {
   d.addEventListener('close', () => { if (_inboxPoll) { clearInterval(_inboxPoll); _inboxPoll = null; } });
   d.addEventListener('click', e => { if (e.target === d) closeInboxDialog(); });
 })();
+
+
+// ── Guide: how it works, step by step (content lives in guide.js, in Spanish) ──
+function renderGuide() {
+  const el = document.getElementById('guide-body');
+  const G = window.GUIDE;
+  if (!el || !G) return;
+  const e = escHtml;
+  let html = '<div class="guide">' + G.intro.map(p => '<p class="guide-lead">' + e(p) + '</p>').join('');
+  html += '<div class="help-section"><h2>El ciclo completo, en siete pasos</h2><ol class="guide-cycle">' +
+    G.cycle.map(c => '<li><b>' + e(c[0]) + '.</b> ' + e(c[1]) + '</li>').join('') + '</ol></div>';
+  html += '<nav class="guide-toc" aria-label="Contenido">' + G.topics.map(t =>
+    '<a href="#" onclick="guideJump(' + jsq(t.id) + ');return false">' + e(t.title) + '</a>').join('') +
+    '<a href="#" onclick="guideJump(\'g-screens\');return false">8. Pantalla por pantalla</a></nav>';
+  html += '<div class="help-section" id="g-screens"><h2>8. Pantalla por pantalla: cada botón</h2>' +
+    '<p>Aquí está cada pantalla del panel, para qué sirve y qué hace cada botón. El botón «Abrir» te lleva directo a esa pantalla; ' +
+    'y en cada pantalla hay un enlace «Ayuda de esta pantalla» que vuelve aquí.</p>' + (G.screens || []).map(sc =>
+    '<details class="guide-item" id="gs-' + sc.s + '"><summary>' + e(sc.t) + '</summary><div class="faq-body">' +
+    '<p><b>Para qué sirve.</b> ' + e(sc.what) + '</p>' +
+    (sc.b.length ? '<p><b>Qué hace cada botón</b></p><ul>' + sc.b.map(x => '<li><b>' + e(x[0]) + ':</b> ' + e(x[1]) + '</li>').join('') + '</ul>' : '') +
+    '<p><button type="button" class="btn btn-sm btn-secondary" onclick="goTab(' + jsq(sc.s) + ')">Abrir ' + e(sc.t) + '</button></p>' +
+    '</div></details>').join('') + '</div>';
+  G.topics.forEach(t => {
+    html += '<div class="help-section" id="' + t.id + '"><h2>' + e(t.title) + '</h2>' + t.items.map((it, i) =>
+      '<details class="guide-item"' + (i === 0 && t === G.topics[0] ? ' open' : '') + '><summary>' + e(it.h) + '</summary>' +
+      '<div class="faq-body"><p><b>Qué es.</b> ' + e(it.what) + '</p>' +
+      '<p><b>Cómo se usa</b></p><ol>' + it.steps.map(s => '<li>' + e(s) + '</li>').join('') + '</ol>' +
+      '<p><b>Ejemplo.</b> ' + e(it.example) + '</p>' +
+      '<p><b>Qué esperar.</b> ' + e(it.expect) + '</p>' +
+      (it.go ? '<p><button type="button" class="btn btn-sm btn-secondary" onclick="goTab(' + jsq(it.go[0]) + ')">' + e(it.go[1]) + '</button></p>' : '') +
+      '</div></details>').join('') + '</div>';
+  });
+  html += '<div class="help-section"><h2>Lo que Sellbird no hace</h2><ul class="guide-list">' + G.limits.map(x => '<li>' + e(x) + '</li>').join('') + '</ul></div>';
+  html += '<div class="help-section"><h2>Problemas comunes</h2>' + G.faq.map(f =>
+    '<details class="guide-item"><summary>' + e(f[0]) + '</summary><div class="faq-body"><p>' + e(f[1]) + '</p></div></details>').join('') + '</div>';
+  html += '<div class="help-section"><h2>Glosario</h2><dl class="guide-gloss">' + G.glossary.map(g =>
+    '<dt>' + e(g[0]) + '</dt><dd>' + e(g[1]) + '</dd>').join('') + '</dl></div></div>';
+  el.innerHTML = html;
+}
+function guideJump(id) {
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+
+// From any screen: open the guide at that screen's explanation.
+function openGuideFor(id) {
+  showTab('guide');
+  const started = performance.now();
+  const go = () => {
+    const el = document.getElementById('gs-' + id);
+    if (el) { el.open = true; el.scrollIntoView({block: 'start'}); return; }
+    if (performance.now() - started < 2000) requestAnimationFrame(go);
+  };
+  requestAnimationFrame(go);
+}

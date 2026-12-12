@@ -2113,3 +2113,18 @@ body.wiz-open { overflow: hidden; }
 .wiz-main .step-form { max-width: none; }
 .wiz-acts, .wiz-main .step-acts { margin-top: 14px; }
 .wiz-main .btn.btn-primary { min-height: 44px; padding: 0 22px; font-size: 15px; }
+
+/* Guide */
+.guide-lead { font-size: var(--fs-body); color: var(--text-2); line-height: 1.65; max-width: 76ch; margin-bottom: var(--sp-4); }
+.guide-cycle { padding-left: 20px; max-width: 76ch; color: var(--text-2); line-height: 1.65; }
+.guide-cycle li { margin-bottom: 6px; }
+.guide-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 var(--sp-6); }
+.guide-toc a { padding: 6px 12px; border-radius: 999px; background: var(--subtle); color: var(--text-2); font-size: var(--fs-ui); text-decoration: none; }
+.guide-item .faq-body ol { padding-left: 20px; margin: 0 0 8px; }
+.guide-item .faq-body li { margin-bottom: 4px; }
+.guide-list { padding-left: 20px; color: var(--text-2); line-height: 1.65; }
+.guide-gloss dt { font-weight: 600; margin-top: 8px; }
+.guide-gloss dd { margin: 0 0 4px; color: var(--text-2); }
+.guide-help { margin-left: auto; }
+.guide-item .faq-body ul { padding-left: 20px; margin: 0 0 8px; }
+.guide-item .faq-body ul li { margin-bottom: 4px; }
