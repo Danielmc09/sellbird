@@ -2789,6 +2789,36 @@ async def get_person(prospect_id: str):
     return record
 
 
+@app.get("/api/prospects/{prospect_id}/whatsapp")
+async def get_person_whatsapp(prospect_id: str):
+    """The first WhatsApp message for a person to send by hand: number, draft and wa.me link.
+    Sends nothing; Sellbird never sends a cold WhatsApp itself."""
+    from sellbird import wa_manual
+    from sellbird.config import load_config
+    state = _state()
+    await state.init_db()
+    prepared = await wa_manual.prepare(state, load_config(), prospect_id)
+    if prepared is None:
+        return _refuse("No such person.", 404)
+    return prepared
+
+
+@app.post("/api/prospects/{prospect_id}/whatsapp/sent")
+async def mark_person_whatsapp_sent(prospect_id: str):
+    """The user sent the WhatsApp by hand: keep a line in the activity log. Never for a blocked person."""
+    from sellbird import wa_manual
+    from sellbird.config import load_config
+    state = _state()
+    await state.init_db()
+    prepared = await wa_manual.prepare(state, load_config(), prospect_id)
+    if prepared is None:
+        return _refuse("No such person.", 404)
+    if prepared["blocked"] or not prepared["number"]:
+        return _refuse(prepared["blocked"] or "No WhatsApp number for this person.")
+    await wa_manual.record_sent(state, prospect_id, prepared["number"])
+    return {"success": True}
+
+
 @app.post("/api/prospects/{prospect_id}/deal")
 async def set_person_deal(prospect_id: str, request: Request):
     """Change the deal on a person. Any of {"value": 4000, "next_step": "...",

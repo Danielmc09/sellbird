@@ -5620,7 +5620,35 @@ async function loadPerson() {
   const typing = document.activeElement && el.contains(document.activeElement) &&
     ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
   _person = d;
-  if (!typing) el.innerHTML = personHtml(d);
+  if (!typing) { el.innerHTML = personHtml(d); loadWaManual(); }
+}
+
+// First contact by WhatsApp: Sellbird writes the message and the link; a person sends it.
+async function loadWaManual() {
+  const el = document.getElementById('wa-manual');
+  if (!el) return;
+  const d = await api('/api/prospects/' + encodeURIComponent(_personId) + '/whatsapp');
+  if (!d || d.success === false) { el.innerHTML = '<p class="muted">Couldn\'t prepare the WhatsApp message.</p>'; return; }
+  if (d.blocked) { el.innerHTML = '<p class="muted">' + escHtml(d.blocked) + '</p>'; return; }
+  if (!d.number) { el.innerHTML = '<p class="muted">No WhatsApp number found for this person. Add a mobile number or read their site.</p>'; return; }
+  const sent = (d.sent || []).map(x => '<p class="form-hint">You sent it ' + relTime(x.at) + '.</p>').join('');
+  el.innerHTML = '<p class="s">To ' + escHtml(d.number) + '. Sellbird never sends a first WhatsApp by itself: you read it, send it from your own phone, and tell Sellbird.</p>' +
+    '<div class="form-group"><label class="form-label" for="wa-text">Message</label>' +
+    '<textarea class="form-input" id="wa-text" rows="5" maxlength="700">' + escHtml(d.draft) + '</textarea></div>' +
+    '<div class="btn-group" style="margin-top:0"><button type="button" class="btn btn-primary btn-sm" onclick="waOpen(' + jsq(d.number) + ')">Write on WhatsApp</button>' +
+    '<button type="button" class="btn btn-secondary btn-sm" onclick="waSent()">I sent it</button></div>' + sent;
+}
+
+function waOpen(number) {
+  const text = (document.getElementById('wa-text') || {}).value || '';
+  window.open('https://wa.me/' + String(number).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+}
+
+async function waSent() {
+  const res = await api('/api/prospects/' + encodeURIComponent(_personId) + '/whatsapp/sent', {method: 'POST'});
+  if (res && res.success) showToast('Noted. Sellbird will show that you wrote to them.', 'success');
+  else showToast(failMsg(res, 'Could not record it.'), 'error');
+  loadWaManual();
 }
 
 function personHtml(d) {
@@ -5701,6 +5729,7 @@ function personHtml(d) {
       '<h2>Calls and texts</h2><div class="w">' + consentRow('sms', 'Texts') + consentRow('call', 'Calls') +
         (d.phone_blocked ? r('Do not contact', d.phone_blocked === 'opted_out' ? 'They replied STOP.' : 'Added by hand.', 'Blocked', 'bad') : '') +
         '<p class="w-f">A yes is recorded under Set up, Texting and consent.</p></div>' +
+      '<h2>WhatsApp</h2><div class="w pad" id="wa-manual"><p class="muted">Loading…</p></div>' +
       '<h2>Stage history</h2><div class="w">' + (meetings + history || none('Nothing yet', 'They were found and have not moved since.')) + '</div></section>' +
     '<section class="sec"><h2>Emails and replies</h2><div class="w pad"><div class="thread">' +
       (thread || '<p class="muted">Nothing has been written to them yet.</p>') + '</div></div>' +

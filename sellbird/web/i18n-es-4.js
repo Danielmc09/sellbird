@@ -721,3 +721,20 @@ Object.assign(window.I18N_ES, {
 })();
 
 Object.assign(window.I18N_ES, {"Help for this screen": "Ayuda de esta pantalla"});
+
+Object.assign(window.I18N_ES, {
+ "WhatsApp": "WhatsApp",
+ "Loading…": "Cargando…",
+ "Couldn't prepare the WhatsApp message.": "No se pudo preparar el mensaje de WhatsApp.",
+ "No WhatsApp number found for this person. Add a mobile number or read their site.": "No hay un número de WhatsApp para esta persona. Agrega un celular o lee su sitio web.",
+ "Message": "Mensaje",
+ "Write on WhatsApp": "Escribir por WhatsApp",
+ "I sent it": "Ya lo envié",
+ "Noted. Sellbird will show that you wrote to them.": "Anotado. Sellbird mostrará que le escribiste.",
+ "Could not record it.": "No se pudo anotar."
+});
+window.I18N_ES_PATTERNS.push(
+  [/^To (\+?[\d ]+)\. Sellbird never sends a first WhatsApp by itself: you read it, send it from your own phone, and tell Sellbird\.$/,
+   (m) => 'Para ' + m[1] + '. Sellbird nunca envía solo un primer WhatsApp: tú lo lees, lo envías desde tu propio teléfono y se lo cuentas a Sellbird.'],
+  [/^You sent it (.+)\.$/, (m) => 'Lo enviaste ' + (window.translateText ? window.translateText(m[1]) : m[1]) + '.'],
+);

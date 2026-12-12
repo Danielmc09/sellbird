@@ -9,6 +9,7 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Escribir por WhatsApp (primer contacto a mano).** En la ficha de una persona con número, Sellbird prepara un mensaje corto en español (usted, tú o vos según el mercado) con quién escribe y cómo dejar de recibir; «Escribir por WhatsApp» abre `wa.me` con el texto y la persona lo envía desde su teléfono; «Ya lo envié» lo anota (solo los últimos 4 dígitos). Nunca se ofrece a quien pidió no ser contactado. Sellbird no envía nada solo.
 - **Calendario de Colombia.** El mercado Colombia fija la ventana de envío (lunes a viernes 09:00-18:00, sábados hasta la 1 p. m., sin festivos). Los festivos se calculan por la Ley Emiliani, así que no caducan. Nueva línea `compliance.data_policy_line` (responsable y política de datos) bajo cada correo en frío.
 - **Guía pantalla por pantalla.** Cada pantalla del panel con para qué sirve, qué hace cada botón y un botón «Abrir»; en cada pantalla, un enlace «Ayuda de esta pantalla» que abre su explicación. Auditoría para Colombia en `docs/auditoria-colombia.md`.
 - **Guía: cómo funciona.** Pantalla nueva (Configuración → Guía, y «How it works» en Hoy) con el ciclo completo en siete pasos y más de 20 temas para principiantes: qué es, cómo se usa paso a paso, ejemplo, qué esperar y un botón a la pantalla. Cubre lo original de Sellbird y lo agregado (Apify, Nimbleway, mercados, correo fácil, WhatsApp, HubSpot). Incluye lo que no hace, problemas comunes y glosario (SPEC 07).
