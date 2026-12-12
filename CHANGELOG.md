@@ -9,6 +9,7 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Entrevistas de validación.** Avatar (A1 a A4) y «Referido por» en cada persona, registro de contactos hechos fuera de Sellbird (canal y resultado; «aceptó» agenda la reunión, «rechazó» detiene los seguimientos), alta manual de personas sin correo y avance por avatar frente a metas (`interviews:` en la configuración, repartidas por igual si no se fijan). Migración v26. Nada se envía.
 - **Escribir por WhatsApp (primer contacto a mano).** En la ficha de una persona con número, Sellbird prepara un mensaje corto en español (usted, tú o vos según el mercado) con quién escribe y cómo dejar de recibir; «Escribir por WhatsApp» abre `wa.me` con el texto y la persona lo envía desde su teléfono; «Ya lo envié» lo anota (solo los últimos 4 dígitos). Nunca se ofrece a quien pidió no ser contactado. Sellbird no envía nada solo.
 - **Calendario de Colombia.** El mercado Colombia fija la ventana de envío (lunes a viernes 09:00-18:00, sábados hasta la 1 p. m., sin festivos). Los festivos se calculan por la Ley Emiliani, así que no caducan. Nueva línea `compliance.data_policy_line` (responsable y política de datos) bajo cada correo en frío.
 - **Guía pantalla por pantalla.** Cada pantalla del panel con para qué sirve, qué hace cada botón y un botón «Abrir»; en cada pantalla, un enlace «Ayuda de esta pantalla» que abre su explicación. Auditoría para Colombia en `docs/auditoria-colombia.md`.

@@ -161,3 +161,23 @@ HubSpot es el tablero comercial de tus socios; Sellbird sigue siendo el motor qu
    401/403 sin escribir nada si falta. En HubSpot pon `HUBSPOT_APP_SECRET` y `HUBSPOT_WEBHOOK_URL` (la URL pública que diste).
 
 Comandos: `sellbird hubspot status` y `sellbird hubspot sync` (una pasada ahora).
+
+
+## Entrevistas de validación (avatares, referidos y contactos a mano)
+
+Para las ~30 entrevistas, Sellbird guarda contactos que no pasan por su envío (WhatsApp personal, llamada, LinkedIn, en persona, referidos). No envía nada.
+
+- **Agregar una persona a mano:** Personas → «Agregar una persona a mano»: nombre y un teléfono, correo o LinkedIn; avatar y «Referido por» son opcionales. Si ya existía (mismo correo o teléfono), solo se actualizan las etiquetas.
+- **Anotar un contacto:** en la ficha de la persona, «Entrevista» → canal y qué pasó (sin respuesta, respondió, aceptó una reunión, rechazó). «Aceptó» agenda la reunión y detiene los seguimientos; «Rechazó» pasa a «Perdida» y los detiene.
+- **Avance por avatar:** arriba de Personas. Cuenta solo contactos reales (correos enviados por Sellbird y contactos anotados). Aparece al activar `interviews.enabled` o al poner un avatar a alguien.
+- **Metas y avatares** (en `sellbird.local.yaml`; si no pones nada, A1 a A4 sin descripción y las metas se reparten por igual):
+
+```yaml
+interviews:
+  enabled: true
+  interviews_target: 30     # reuniones en total
+  contacts_target: 120      # personas a contactar en total (las notas hablan de 100 a 150)
+  avatars:
+    - {id: A1, name: "...", description: "...", interviews: 10, contacts: 40}
+    - {id: A2, name: "..."}
+```

@@ -2816,7 +2816,67 @@ async def mark_person_whatsapp_sent(prospect_id: str):
     if prepared["blocked"] or not prepared["number"]:
         return _refuse(prepared["blocked"] or "No WhatsApp number for this person.")
     await wa_manual.record_sent(state, prospect_id, prepared["number"])
+    from sellbird import interviews
+    await interviews.record_contact(state, prospect_id, "whatsapp_personal", "no_reply", "Primer mensaje")
     return {"success": True}
+
+
+@app.get("/api/interviews")
+async def get_interviews():
+    """Goals and progress per avatar for the validation interviews, and the options for the forms."""
+    from sellbird import interviews
+    from sellbird.config import load_config
+    state = _state()
+    await state.init_db()
+    data = await interviews.progress(state, load_config())
+    return {**data, "channels": list(interviews.CHANNELS), "outcomes": list(interviews.OUTCOMES)}
+
+
+@app.post("/api/interviews/contact")
+async def add_interview_contact(request: Request):
+    """Add a person by hand (a referral, someone met in person): name plus an email, phone or
+    LinkedIn address, optionally an avatar and who referred them. Sends nothing."""
+    from sellbird import interviews
+    from sellbird.config import load_config
+    body = await _json_body(request)
+    state = _state()
+    await state.init_db()
+    res = await interviews.add_contact(
+        state, load_config(), **{k: str(body.get(k) or "") for k in
+                                 ("name", "company", "phone", "email", "linkedin", "avatar", "referred_by", "note")})
+    return res if res["success"] else _refuse(res["message"], res.get("status", 400))
+
+
+@app.post("/api/prospects/{prospect_id}/tags")
+async def set_person_tags(prospect_id: str, request: Request):
+    """Put an avatar and/or a referrer on a person: {"avatar": "A2", "referred_by": "..."}."""
+    from sellbird import interviews
+    body = await _json_body(request)
+    state = _state()
+    await state.init_db()
+    if "avatar" not in body and "referred_by" not in body:
+        return _refuse('expected "avatar" and/or "referred_by"', 400)
+    if not await interviews.set_tags(
+            state, prospect_id, avatar=None if "avatar" not in body else str(body["avatar"] or ""),
+            referred_by=None if "referred_by" not in body else str(body["referred_by"] or "")):
+        return _refuse("No such person.", 404)
+    return {"success": True}
+
+
+@app.post("/api/prospects/{prospect_id}/contact-log")
+async def log_person_contact(prospect_id: str, request: Request):
+    """A contact made outside Sellbird: {"channel": "call", "outcome": "accepted", "note": "..."}.
+    "accepted" books the meeting, "declined" stops their follow-ups. Sends nothing."""
+    from sellbird import interviews
+    body = await _json_body(request)
+    state = _state()
+    await state.init_db()
+    res = await interviews.record_contact(state, prospect_id, str(body.get("channel") or ""),
+                                          str(body.get("outcome") or ""), str(body.get("note") or ""), by=_who(request))
+    if res["success"]:
+        _deliver_events_soon(state)
+        return res
+    return _refuse(res["message"], res.get("status", 400))
 
 
 @app.post("/api/prospects/{prospect_id}/deal")

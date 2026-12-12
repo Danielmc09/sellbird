@@ -2128,3 +2128,8 @@ body.wiz-open { overflow: hidden; }
 .guide-help { margin-left: auto; }
 .guide-item .faq-body ul { padding-left: 20px; margin: 0 0 8px; }
 .guide-item .faq-body ul li { margin-bottom: 4px; }
+
+/* Interviews */
+.iv-bar { height: 6px; border-radius: 99px; background: var(--subtle); margin: 4px 0 8px; overflow: hidden; max-width: 420px; }
+.iv-bar span { display: block; height: 100%; background: var(--accent, #2b5a7a); border-radius: 99px; }
+.iv-sub { font-size: var(--fs-ui); font-weight: 600; margin: 18px 0 8px; }

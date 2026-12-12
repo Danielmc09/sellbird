@@ -713,6 +713,18 @@ MIGRATIONS: list[str] = [
       status TEXT DEFAULT 'open', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
     CREATE INDEX IF NOT EXISTS idx_reply_intents_status ON reply_intents(status, created_at);
     """,
+    # ── v26: interview avatars, referrals and hand-kept contacts (sellbird.interviews) ──
+    # avatar is a label (A1..A4) a person puts on someone; referred_by says who pointed
+    # you to them. contact_log is every contact made outside Sellbird's sending: a
+    # personal WhatsApp, a call, LinkedIn, in person. It is a record, never edited.
+    """
+    ALTER TABLE prospects ADD COLUMN avatar TEXT DEFAULT '';
+    ALTER TABLE prospects ADD COLUMN referred_by TEXT DEFAULT '';
+    CREATE TABLE IF NOT EXISTS contact_log (id TEXT PRIMARY KEY, prospect_id TEXT NOT NULL,
+      channel TEXT NOT NULL, outcome TEXT NOT NULL, note TEXT DEFAULT '', recorded_by TEXT DEFAULT 'you',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+    CREATE INDEX IF NOT EXISTS idx_contact_log_person ON contact_log(prospect_id, created_at);
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -1858,6 +1870,9 @@ class StateManager:
             meetings = await rows(
                 "SELECT * FROM meetings WHERE prospect_id = ? ORDER BY created_at", (prospect_id,))
             blocked = await rows("SELECT reason FROM phone_blocks WHERE phone = ? AND phone != ''", (phone,))
+            contact_log = await rows(
+                "SELECT channel, outcome, note, recorded_by, created_at FROM contact_log"
+                " WHERE prospect_id = ? ORDER BY created_at DESC, rowid DESC", (prospect_id,))
         for c in conversations:
             try:
                 thread = json.loads(c.pop("thread_json") or "[]")
@@ -1866,6 +1881,7 @@ class StateManager:
             c["thread"] = thread if isinstance(thread, list) else []
         return {"person": person, "emails": emails, "conversations": conversations, "texts": texts,
                 "consents": consents, "stage_events": stages, "meetings": meetings,
+                "contact_log": contact_log,
                 "phone_blocked": blocked[0]["reason"] if blocked else "",
                 "suppressed": await self.is_suppressed(person.get("email") or "") or ""}
 

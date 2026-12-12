@@ -936,6 +936,33 @@ class WhatsAppConfig(BaseModel):
     reply_to_inbound: bool = True
 
 
+class AvatarConfig(BaseModel):
+    """One kind of person you want to interview (A1..A4). ``interviews`` and
+    ``contacts`` are this avatar's goals; left out, the totals are split evenly."""
+    id: str
+    name: str = ""
+    description: str = ""
+    interviews: int | None = None
+    contacts: int | None = None
+
+    @field_validator("id")
+    @classmethod
+    def _short_label(cls, v):
+        v = str(v or "").strip().upper()
+        if not v or len(v) > 8:
+            raise ValueError("an avatar id is a short label such as A1")
+        return v
+
+
+class InterviewsConfig(BaseModel):
+    """Goals for the validation interviews (sellbird.interviews). The card and its
+    goals show once you turn this on or put an avatar on someone. Sends nothing."""
+    enabled: bool = False
+    interviews_target: int = 30      # interviews to get in all
+    contacts_target: int = 120       # people to contact in all (the notes say 100 to 150)
+    avatars: list[AvatarConfig] = []
+
+
 class HubSpotConfig(BaseModel):
     """HubSpot as the commercial board (sellbird.hubspot_sync). Off until you turn it on.
     The token is read from HUBSPOT_TOKEN in the environment, never from this file.
@@ -1015,6 +1042,7 @@ class SellbirdConfig(BaseModel):
     texting: TextingConfig = TextingConfig()
     whatsapp: WhatsAppConfig = WhatsAppConfig()
     hubspot: HubSpotConfig = HubSpotConfig()
+    interviews: InterviewsConfig = InterviewsConfig()
     inbound: InboundConfig = InboundConfig()
     mentions: MentionsConfig = MentionsConfig()
     # The file it was loaded from, so a running Sellbird can re-read the
