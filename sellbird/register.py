@@ -13,6 +13,7 @@ import io
 
 from sellbird.config import ComplianceConfig, live_do_not_contact
 from sellbird.contacts import phones_for
+from sellbird.enrichment import completeness
 from sellbird.fit import company_fit, current_roles
 from sellbird.gate import do_not_contact_match
 
@@ -20,7 +21,7 @@ COLUMNS = [
     "company", "website", "sector", "area", "fit", "why_selected",
     "status", "why_not_contacted", "contacts", "phone", "phone_type", "whatsapp",
     "site_emails", "instagram", "whatsapp_button", "contact_form", "hiring",
-    "found_via", "first_found",
+    "completeness", "found_via", "first_found",
 ]
 LIVE = {"new", "queued"}
 DONE = {"contacted", "replied", "meeting", "closed"}
@@ -140,6 +141,14 @@ async def build_register(query_db, config, company_id: str | None = None) -> lis
         phone, ptype, whatsapp = phones_for(c, obs)
         if whatsapp and status in ("Not contacted", "Not processed yet"):
             why += " WhatsApp number on file: you can write to them from their page."
+        comp = completeness(c, ps, {
+            "phone": phone, "whatsapp": whatsapp,
+            "instagram": next((o["value_text"] for o in obs if o.get("signal_code") == "INSTAGRAM_URL"
+                               and o.get("value_text")), ""),
+            "hiring": any(True for _ in current_roles(obs)),
+            "whatsapp_button": next(
+                (("yes" if o.get("value_num") else "no") for o in obs
+                 if o.get("signal_code") == "WHATSAPP_WIDGET"), "")})
         found = f"Found via {c['source']}" if c.get("source") else ""
         rows.append({
             # id and fit_reasons are for the dashboard; the CSV leaves them out.
@@ -171,6 +180,9 @@ async def build_register(query_db, config, company_id: str | None = None) -> lis
             "hiring": "; ".join(dict.fromkeys(
                 (o.get("value_text") or "")[:60] for o in current_roles(obs)
                 if o.get("value_text")))[:300],
+            "completeness": comp["percent"],
+            "completeness_missing": comp["missing"],
+            "complete": comp["complete"],
             "found_via": c.get("source_url") or "",
             "first_found": (c.get("created_at") or "")[:10],
         })

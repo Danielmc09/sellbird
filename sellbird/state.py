@@ -725,6 +725,14 @@ MIGRATIONS: list[str] = [
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
     CREATE INDEX IF NOT EXISTS idx_contact_log_person ON contact_log(prospect_id, created_at);
     """,
+    # ── v27: the enrichment ledger (sellbird.enrichment) ──
+    # One line per tool that ran on a company: what it found and what it cost.
+    """
+    CREATE TABLE IF NOT EXISTS enrichment_steps (id TEXT PRIMARY KEY, company_id TEXT NOT NULL,
+      tool TEXT NOT NULL, result TEXT DEFAULT '', fields TEXT DEFAULT '',
+      cost_usd REAL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+    CREATE INDEX IF NOT EXISTS idx_enrichment_company ON enrichment_steps(company_id, created_at);
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -3640,6 +3648,14 @@ class StateManager:
                 "INSERT INTO actions (id, action_type, agent, details_json) VALUES (?, ?, ?, ?)",
                 (_new_id(), action_type, agent, json.dumps(details or {})),
             )
+            await db.commit()
+
+    async def add_enrichment_step(self, company_id: str, tool: str, result: str,
+                                  fields: str = "", cost_usd: float = 0.0):
+        async with self._connect() as db:
+            await db.execute(
+                "INSERT INTO enrichment_steps (id, company_id, tool, result, fields, cost_usd) "
+                "VALUES (?, ?, ?, ?, ?, ?)", (_new_id(), company_id, tool, result, fields, cost_usd))
             await db.commit()
 
     # ── Analytics ──

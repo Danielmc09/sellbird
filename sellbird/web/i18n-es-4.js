@@ -1121,3 +1121,41 @@ Object.assign(window.I18N_ES, {
 });
 window.I18N_ES_PATTERNS.push([/^(.+)\. Searches today: (\d+) of (\d+)\.$/, (m) => m[1] + '. Búsquedas hoy: ' + m[2] + ' de ' + m[3] + '.'],
   [/^Today's limit of (\d+) searches is used up\.$/, (m) => 'Ya se usó el límite de hoy: ' + m[1] + ' búsquedas.']);
+
+// ── Enrichment cycle (SPEC 08, phase 1): completeness, ledger, daily limit ──
+Object.assign(window.I18N_ES, {
+  'Completeness': 'Completitud',
+  'How much of the company\'s file is filled in. Hover for what is missing.': 'Cuánto de la ficha de la empresa está llena. Pasa el mouse para ver qué falta.',
+  'Nothing missing': 'No falta nada',
+  'Complete': 'Completa',
+  'What was done': 'Qué se hizo',
+  'Website read': 'Sitio web leído',
+  'Phone or WhatsApp': 'Teléfono o WhatsApp',
+  'Instagram': 'Instagram',
+  'Person named': 'Persona con nombre',
+  'Job title': 'Cargo',
+  'Verified email': 'Correo verificado',
+  'Sector': 'Sector',
+  'Buying signal': 'Señal de compra',
+  'Found by search': 'Encontrada en una búsqueda',
+  'Looked for people and emails on the site': 'Se buscaron personas y correos en el sitio',
+  'Nobody credible found': 'No se encontró a nadie creíble',
+  'Search': 'Búsqueda',
+  'Website': 'Sitio web',
+  'Email check': 'Revisión de correo',
+  'You': 'Tú',
+  'Daily spending limit for paid tools (USD)': 'Límite diario de gasto en herramientas de pago (USD)',
+  'Daily limit saved.': 'Límite diario guardado.',
+  'Could not save the daily limit.': 'No se pudo guardar el límite diario.',
+  'Enter the daily limit as a number of dollars.': 'Escribe el límite diario como un número de dólares.',
+  'The daily limit must be between 0 and 1000 dollars.': 'El límite diario debe estar entre 0 y 1000 dólares.',
+});
+(function () {
+  const T = (x) => (window.translateText ? window.translateText(x) : x);
+  window.I18N_ES_PATTERNS.push(
+    [/^Missing: (.+)$/, (m) => 'Falta: ' + m[1].split(', ').map(T).join(', ')],
+    [/^(\d+) person\(s\) found$/, (m) => m[1] + ' persona(s) encontrada(s)'],
+    [/^(\d{4}-\d{2}-\d{2}) · (.+?): (.+?)( \(\$[\d.]+\))?$/,
+      (m) => m[1] + ' · ' + T(m[2]) + ': ' + T(m[3]) + (m[4] || '')],
+  );
+})();

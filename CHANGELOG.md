@@ -9,6 +9,7 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Ciclo de enriquecimiento, fase 1 (SPEC 08).** Cada empresa muestra su *Completitud* (0-100, qué falta), una ficha de "Qué se hizo" con cada herramienta que pasó por ella, y un límite diario de gasto en herramientas de pago (por defecto 2 USD, editable en Configuración). No cambia lo que Sellbird hace todavía. Ver `docs/enrichment.md`.
 - **Brave Search para encontrar al dueño.** Si el sitio de una empresa no nombra a nadie, Sellbird hace una búsqueda en Brave (representante legal, gerente, propietario) y guarda la persona como sugerencia, con la página de donde salió. Tope diario (`brave.max_daily_searches`, 50), una búsqueda por empresa cada 30 días, la clave solo en `.env` o en Configuración. El correo sigue el mismo camino de verificación. Ver `docs/brave.md`.
 - **Ayuda propia en cada pantalla.** «Ayuda de esta pantalla» ya no salta a la guía general: abre, ahí mismo, qué es esa pantalla, cómo se usa paso a paso, qué hace cada botón y enlaces a lo siguiente. Hay ayuda para las 33 pantallas (y una prueba que lo exige).
 - **Menú reorganizado por el camino de uso.** Hoy · Encontrar (buscar negocios, señales) · Enviar (esperan por ti, campañas, redes) · Respuestas (conversaciones, leads, textos, menciones) · Personas · Seguimiento (números, calendario, uso del modelo) · Configuración.

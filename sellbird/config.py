@@ -962,6 +962,15 @@ class BraveConfig(BaseModel):
     max_daily_searches: int = Field(default=50, ge=0, le=5000)
 
 
+class EnrichmentConfig(BaseModel):
+    """The enrichment cycle (sellbird.enrichment, SPEC 08). The daily cap is the
+    most the paid tools may cost in total per day; the cycle stops when it is
+    reached. Editable in the panel (Set up, Apify, Nimbleway, Brave Search)."""
+    max_daily_spend_usd: float = Field(default=2.0, ge=0, le=1000)
+    # What to collect about each company besides contact data, for the avatar.
+    avatar_fields: list[str] = ["company_size", "agent_count", "portals", "city"]
+
+
 class InterviewsConfig(BaseModel):
     """Goals for the validation interviews (sellbird.interviews). The card and its
     goals show once you turn this on or put an avatar on someone. Sends nothing."""
@@ -1052,6 +1061,7 @@ class SellbirdConfig(BaseModel):
     hubspot: HubSpotConfig = HubSpotConfig()
     interviews: InterviewsConfig = InterviewsConfig()
     brave: BraveConfig = BraveConfig()
+    enrichment: EnrichmentConfig = EnrichmentConfig()
     inbound: InboundConfig = InboundConfig()
     mentions: MentionsConfig = MentionsConfig()
     # The file it was loaded from, so a running Sellbird can re-read the

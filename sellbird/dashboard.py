@@ -754,6 +754,37 @@ async def test_brave(request: Request):
             "searches_today": used + 1, "daily_cap": config.brave.max_daily_searches}
 
 
+@app.get("/api/enrichment/settings")
+async def get_enrichment_settings():
+    """The daily spending cap of the enrichment cycle and the avatar fields it collects."""
+    from sellbird import enrichment
+    from sellbird.config import load_config
+    config = load_config()
+    state = _state()
+    await state.init_db()
+    return {"daily_cap_usd": await enrichment.daily_cap_usd(state, config),
+            "default_cap_usd": config.enrichment.max_daily_spend_usd,
+            "avatar_fields": config.enrichment.avatar_fields}
+
+
+@app.post("/api/enrichment/settings")
+async def set_enrichment_settings(request: Request):
+    """Change the daily cap (USD, 0 to 1000). 0 stops every paid tool."""
+    from sellbird import enrichment
+    try:
+        body = await request.json()
+        cap = float(body["daily_cap_usd"])
+    except (ValueError, KeyError, TypeError):
+        return _refuse("Enter the daily limit as a number of dollars.", 400)
+    if not 0 <= cap <= 1000:
+        return _refuse("The daily limit must be between 0 and 1000 dollars.", 400)
+    state = _state()
+    await state.init_db()
+    await state.set_setting(enrichment.SETTING_CAP, str(round(cap, 2)))
+    await state.log_action("enrichment_cap", "dashboard", {"daily_cap_usd": round(cap, 2)})
+    return {"success": True, "daily_cap_usd": round(cap, 2)}
+
+
 @app.get("/api/tools")
 async def get_tools():
     """The tools Sellbird works with, what each does here, and whether it is on."""
@@ -1188,6 +1219,8 @@ async def get_companies():
                 c["reg_phone"], c["phone_type"], c["whatsapp"] = r["phone"], r["phone_type"], r["whatsapp"]
                 c["site_emails"], c["instagram"] = r["site_emails"], r["instagram"]
                 c["whatsapp_button"] = r["whatsapp_button"]
+                c["completeness"], c["complete"] = r["completeness"], r["complete"]
+                c["completeness_missing"] = r["completeness_missing"]
         rows.sort(key=lambda c: c.get("fit", 0), reverse=True)
     except Exception as e:
         # A config that won't load must not take the Companies tab down with it.
@@ -1233,7 +1266,9 @@ async def get_company_profile(company_id: str):
         register = next(iter(await build_register(query_db, load_config(), company_id)), {})
     except Exception as e:
         logger.warning(f"Company profile register unavailable: {e}")
-    return {"company": rows[0], "register": register, "observations": observations}
+    from sellbird.enrichment import steps_for
+    return {"company": rows[0], "register": register, "observations": observations,
+            "steps": await steps_for(query_db, company_id)}
 
 
 @app.get("/api/companies/{company_id}/contacts")
