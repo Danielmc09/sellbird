@@ -738,3 +738,61 @@ window.I18N_ES_PATTERNS.push(
    (m) => 'Para ' + m[1] + '. Sellbird nunca envía solo un primer WhatsApp: tú lo lees, lo envías desde tu propio teléfono y se lo cuentas a Sellbird.'],
   [/^You sent it (.+)\.$/, (m) => 'Lo enviaste ' + (window.translateText ? window.translateText(m[1]) : m[1]) + '.'],
 );
+
+Object.assign(window.I18N_ES, {
+ "Interview": "Entrevista",
+ "Interview progress": "Avance de las entrevistas",
+ "Couldn't load the interview options.": "No se pudieron cargar las opciones de la entrevista.",
+ "Personal WhatsApp": "WhatsApp personal",
+ "Call": "Llamada",
+ "LinkedIn": "LinkedIn",
+ "In person": "En persona",
+ "Email by hand": "Correo a mano",
+ "Referral": "Referido",
+ "No reply": "Sin respuesta",
+ "Replied": "Respondió",
+ "Accepted a meeting": "Aceptó una reunión",
+ "Declined": "Rechazó",
+ "No avatar": "Sin avatar",
+ "Referred by": "Referido por",
+ "Avatar": "Avatar",
+ "Company": "Empresa",
+ "Name": "Nombre",
+ "Phone or WhatsApp": "Teléfono o WhatsApp",
+ "Add a person by hand": "Agregar una persona a mano",
+ "Add person": "Agregar persona",
+ "Who pointed you to them": "Quién te los recomendó",
+ "Add a name and a phone, an email or a LinkedIn address. Nothing is sent to them.": "Agrega un nombre y un teléfono, un correo o una dirección de LinkedIn. No se les envía nada.",
+ "Could not add them.": "No se pudo agregar.",
+ "I contacted them": "Les escribí",
+ "Channel": "Canal",
+ "What happened": "Qué pasó",
+ "Note": "Nota",
+ "Thursday 4 pm": "Jueves 4 p. m.",
+ "Note this contact": "Anotar este contacto",
+ "Accepting a meeting books it and stops their follow-ups. Declining stops them too. Nothing is sent.": "Si aceptó una reunión, queda agendada y se detienen sus seguimientos. Si rechazó, también se detienen. No se envía nada.",
+ "Counts only people you actually reached: emails Sellbird sent and contacts you noted. Goals and avatar names are set under interviews: in your configuration file.": "Cuenta solo a quienes realmente contactaste: correos que Sellbird envió y contactos que anotaste. Las metas y los nombres de los avatares se fijan en «interviews:» de tu archivo de configuración."
+});
+window.I18N_ES_PATTERNS.push(
+  [/^(\d+) of (\d+) meetings$/, (m) => m[1] + ' de ' + m[2] + ' reuniones'],
+  [/^Contacted (\d+) of (\d+)$/, (m) => 'Contactados ' + m[1] + ' de ' + m[2]],
+  [/^Meetings (\d+) of (\d+)$/, (m) => 'Reuniones ' + m[1] + ' de ' + m[2]],
+  [/^(\d+) replied$/, (m) => m[1] === '1' ? '1 respondió' : m[1] + ' respondieron'],
+);
+
+Object.assign(window.I18N_ES, {
+ "{n} people at {n} companies.": "{n} personas en {n} empresas.",
+ "{n} person at {n} company.": "{n} persona en {n} empresa.",
+ "{n} people at {n} company.": "{n} personas en {n} empresa.",
+ "{n} person at {n} companies.": "{n} persona en {n} empresas.",
+ "By you": "Por ti",
+ "By Sellbird": "Por Sellbird",
+ "By your agent": "Por tu agente"
+});
+(function () {
+  const T = (x) => (window.translateText ? window.translateText(x) : x);
+  const who = {'you': 'ti', 'Sellbird': 'Sellbird', 'your agent': 'tu agente'};
+  window.I18N_ES_PATTERNS.push(
+    [/^From (.+), by (you|Sellbird|your agent)$/, (m) => 'De ' + T(m[1]) + ', por ' + who[m[2]]],
+  );
+})();

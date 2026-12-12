@@ -1,6 +1,6 @@
 # SPEC 06 (borrador): Fuentes de contactos, metas y registro para las 30 entrevistas
 
-Estado: **propuesta para validar con Angel**; no se implementó nada. Nace de las notas de su socio
+Estado: **fases 1 y 2 implementadas** (avatar, «referido por», registro manual de contactos, avance por avatar con metas repartidas por igual); pendientes las fases 3 (metas semanales) y 4 (guiones). Los avatares A1 a A4 no tienen descripción hasta que Angel la dicte: se editan en `interviews:` de la configuración. Nace de las notas de su socio
 (`validacion/Entrevistas/Fuentes de contactos`, que este repo no puede leer: pendiente confirmar el texto de los avatares A1 a A4).
 
 ## Lo que pide el socio y lo que Sellbird ya cubre

@@ -3121,6 +3121,7 @@ async function loadProspects() {
       'People');
   }
   lookingFor();
+  loadInterviews();
   if (!data.length) {
     el.innerHTML = emptyState(icon('contacts'), 'No one here yet',
       'Sellbird hasn\'t found any prospects. Once it\'s running, the Scout agent searches the web for people matching your ideal customer profile in <b>sellbird.yaml</b>.');
@@ -5620,7 +5621,7 @@ async function loadPerson() {
   const typing = document.activeElement && el.contains(document.activeElement) &&
     ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
   _person = d;
-  if (!typing) { el.innerHTML = personHtml(d); loadWaManual(); }
+  if (!typing) { el.innerHTML = personHtml(d); loadWaManual(); loadIvPerson(d); }
 }
 
 // First contact by WhatsApp: Sellbird writes the message and the link; a person sends it.
@@ -5729,6 +5730,7 @@ function personHtml(d) {
       '<h2>Calls and texts</h2><div class="w">' + consentRow('sms', 'Texts') + consentRow('call', 'Calls') +
         (d.phone_blocked ? r('Do not contact', d.phone_blocked === 'opted_out' ? 'They replied STOP.' : 'Added by hand.', 'Blocked', 'bad') : '') +
         '<p class="w-f">A yes is recorded under Set up, Texting and consent.</p></div>' +
+      '<h2>Interview</h2><div class="w pad" id="iv-person"><p class="muted">Loading…</p></div>' +
       '<h2>WhatsApp</h2><div class="w pad" id="wa-manual"><p class="muted">Loading…</p></div>' +
       '<h2>Stage history</h2><div class="w">' + (meetings + history || none('Nothing yet', 'They were found and have not moved since.')) + '</div></section>' +
     '<section class="sec"><h2>Emails and replies</h2><div class="w pad"><div class="thread">' +
@@ -6607,4 +6609,99 @@ function openGuideFor(id) {
     if (performance.now() - started < 2000) requestAnimationFrame(go);
   };
   requestAnimationFrame(go);
+}
+
+
+// ── Interviews: avatars, goals, contacts kept by hand ──
+const IV_CHANNELS = {whatsapp_personal: 'Personal WhatsApp', call: 'Call', linkedin: 'LinkedIn', in_person: 'In person',
+                     email_manual: 'Email by hand', referral: 'Referral', other: 'Other'};
+const IV_OUTCOMES = {no_reply: 'No reply', replied: 'Replied', accepted: 'Accepted a meeting', declined: 'Declined'};
+let _iv = null;
+
+function ivOptions(map, chosen) {
+  return Object.keys(map).map(k => '<option value="' + k + '"' + (k === chosen ? ' selected' : '') + '>' + escHtml(map[k]) + '</option>').join('');
+}
+function ivAvatarOptions(d, chosen) {
+  return '<option value="">No avatar</option>' + (d.avatars || []).map(a =>
+    '<option value="' + escHtml(a.id) + '"' + (a.id === chosen ? ' selected' : '') + '>' + escHtml(a.id + (a.name ? ' · ' + a.name : '')) + '</option>').join('');
+}
+function ivPost(path, body) {
+  return api(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+}
+function ivBar(n, goal) {
+  const pct = goal ? Math.min(100, Math.round(n * 100 / goal)) : 0;
+  return '<div class="iv-bar" role="img" aria-label="' + n + ' / ' + goal + '"><span style="width:' + pct + '%"></span></div>';
+}
+
+async function loadInterviews() {
+  const el = document.getElementById('interviews-card');
+  if (!el) return;
+  const d = await api('/api/interviews');
+  if (!d || d.error) { el.innerHTML = ''; return; }
+  _iv = d;
+  const rows = d.avatars.map(a =>
+    '<div class="row"><div class="grow"><p class="t">' + escHtml(a.id + (a.name ? ' · ' + a.name : '')) + '</p>' +
+      (a.description ? '<p class="s">' + escHtml(a.description) + '</p>' : '') +
+      '<p class="s">Contacted ' + a.contacted + ' of ' + a.contacts_goal + '</p>' + ivBar(a.contacted, a.contacts_goal) +
+      '<p class="s">Meetings ' + a.booked + ' of ' + a.interviews_goal + '</p>' + ivBar(a.booked, a.interviews_goal) + '</div>' +
+      '<span class="tag">' + a.replied + ' replied</span></div>').join('');
+  el.innerHTML = '<section class="sec">' +
+    (d.show ? '<h2>Interview progress <span class="h-right">' + d.totals.booked + ' of ' + d.interviews_target + ' meetings</span></h2>' +
+      '<div class="w">' + rows + '<p class="w-f">Counts only people you actually reached: emails Sellbird sent and contacts you noted. ' +
+      'Goals and avatar names are set under interviews: in your configuration file.</p></div>' : '') +
+    '<details class="more-fields"><summary>Add a person by hand</summary><div class="w pad">' +
+      '<div class="form-row"><div class="form-group"><label class="form-label" for="iv-name">Name</label><input class="form-input" id="iv-name" maxlength="120"></div>' +
+      '<div class="form-group"><label class="form-label" for="iv-company">Company</label><input class="form-input" id="iv-company" maxlength="200"></div></div>' +
+      '<div class="form-row"><div class="form-group"><label class="form-label" for="iv-phone">Phone or WhatsApp</label><input class="form-input" id="iv-phone" inputmode="tel" placeholder="300 123 4567"></div>' +
+      '<div class="form-group"><label class="form-label" for="iv-email">Email</label><input class="form-input" id="iv-email" type="email"></div></div>' +
+      '<div class="form-row"><div class="form-group"><label class="form-label" for="iv-linkedin">LinkedIn</label><input class="form-input" id="iv-linkedin"></div>' +
+      '<div class="form-group"><label class="form-label" for="iv-avatar">Avatar</label><select class="form-input" id="iv-avatar">' + ivAvatarOptions(d, '') + '</select></div></div>' +
+      '<div class="form-group"><label class="form-label" for="iv-ref">Referred by</label><input class="form-input" id="iv-ref" maxlength="120" placeholder="Who pointed you to them"></div>' +
+      '<div class="btn-group" style="margin-top:0"><button type="button" class="btn btn-primary btn-sm" onclick="ivAdd()">Add person</button></div>' +
+      '<p class="form-hint">Add a name and a phone, an email or a LinkedIn address. Nothing is sent to them.</p></div></details></section>';
+}
+
+async function ivAdd() {
+  const v = id => (document.getElementById(id) || {}).value || '';
+  const res = await ivPost('/api/interviews/contact', {name: v('iv-name'), company: v('iv-company'), phone: v('iv-phone'),
+    email: v('iv-email'), linkedin: v('iv-linkedin'), avatar: v('iv-avatar'), referred_by: v('iv-ref')});
+  if (res && res.success) { showToast(res.message, 'success'); loadProspects(); }
+  else showToast(failMsg(res, 'Could not add them.'), 'error');
+}
+
+async function loadIvPerson(d) {
+  const el = document.getElementById('iv-person');
+  if (!el) return;
+  const iv = await api('/api/interviews');
+  if (!iv || iv.error) { el.innerHTML = '<p class="muted">Couldn\'t load the interview options.</p>'; return; }
+  _iv = iv;
+  const p = d.person;
+  const log = (d.contact_log || []).map(c =>
+    '<p class="form-hint">' + relTime(c.created_at) + ' · ' + escHtml(own(IV_CHANNELS, c.channel) || c.channel) + ' · ' +
+    escHtml(own(IV_OUTCOMES, c.outcome) || c.outcome) + (c.note ? ' · ' + escHtml(c.note) : '') + '</p>').join('');
+  el.innerHTML =
+    '<div class="form-row"><div class="form-group"><label class="form-label" for="ivp-avatar">Avatar</label><select class="form-input" id="ivp-avatar">' + ivAvatarOptions(iv, p.avatar || '') + '</select></div>' +
+    '<div class="form-group"><label class="form-label" for="ivp-ref">Referred by</label><input class="form-input" id="ivp-ref" maxlength="120" value="' + escHtml(p.referred_by || '') + '"></div></div>' +
+    '<div class="btn-group" style="margin-top:0"><button type="button" class="btn btn-secondary btn-sm" onclick="ivSaveTags()">Save</button></div>' +
+    '<h3 class="iv-sub">I contacted them</h3>' +
+    '<div class="form-row"><div class="form-group"><label class="form-label" for="ivp-channel">Channel</label><select class="form-input" id="ivp-channel">' + ivOptions(IV_CHANNELS, 'whatsapp_personal') + '</select></div>' +
+    '<div class="form-group"><label class="form-label" for="ivp-outcome">What happened</label><select class="form-input" id="ivp-outcome">' + ivOptions(IV_OUTCOMES, 'no_reply') + '</select></div></div>' +
+    '<div class="form-group"><label class="form-label" for="ivp-note">Note</label><input class="form-input" id="ivp-note" maxlength="500" placeholder="Thursday 4 pm"></div>' +
+    '<div class="btn-group" style="margin-top:0"><button type="button" class="btn btn-primary btn-sm" onclick="ivLog()">Note this contact</button></div>' +
+    '<p class="form-hint">Accepting a meeting books it and stops their follow-ups. Declining stops them too. Nothing is sent.</p>' + log;
+}
+
+async function ivSaveTags() {
+  const res = await ivPost('/api/prospects/' + encodeURIComponent(_personId) + '/tags',
+    {avatar: document.getElementById('ivp-avatar').value, referred_by: document.getElementById('ivp-ref').value});
+  if (res && res.success) showToast('Saved.', 'success'); else showToast(failMsg(res, 'Could not save that.'), 'error');
+  loadPerson();
+}
+
+async function ivLog() {
+  const res = await ivPost('/api/prospects/' + encodeURIComponent(_personId) + '/contact-log',
+    {channel: document.getElementById('ivp-channel').value, outcome: document.getElementById('ivp-outcome').value,
+     note: document.getElementById('ivp-note').value});
+  if (res && res.success) showToast('Noted.', 'success'); else showToast(failMsg(res, 'Could not record it.'), 'error');
+  loadPerson();
 }
