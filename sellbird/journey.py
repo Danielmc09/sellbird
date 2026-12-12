@@ -45,6 +45,25 @@ HELP = {
     "replies": "When someone answers, it shows up here with a suggested reply for you to approve.",
 }
 
+WHY = {
+    "connect": "Without this key Sellbird cannot look for businesses for you. It is the only thing you need to start.",
+    "find": "This is the raw material: a list of real businesses with phone, website and city.",
+    "review": "This is how you check the data is good before spending time or money writing to anyone.",
+    "qualify": "So you do not write to everyone: the fit score tells you who is worth contacting first.",
+    "approve": "You decide what is said in your name. Nothing goes out until you read it.",
+    "send": "This is when approved emails start to go out, a few at a time and within limits.",
+    "replies": "This is where conversations and meetings show up.",
+}
+AFTER = {
+    "connect": "You move to step 2: pick a country and city and search for businesses.",
+    "find": "Sellbird searches and reads each website. It takes a few minutes and you move on to step 3 by itself.",
+    "review": "You move to qualifying: choosing which signals make a good prospect.",
+    "qualify": "Sellbird writes one draft per person and leaves them ready for you to approve.",
+    "approve": "Approved emails are scheduled; you still need to connect the inbox so they can go out.",
+    "send": "Emails go out within your daily limit and stop if someone replies.",
+    "replies": "You answer, book the meeting and close the conversation.",
+}
+
 
 def journey(stats: dict) -> list[dict]:
     """Steps with ``state`` done / current / todo and a count to show."""
@@ -71,7 +90,7 @@ def journey(stats: dict) -> list[dict]:
             state, current_set = "current", True
         out.append({"id": step_id, "label": label, "text": text, "tab": tab,
                     "action": action, "state": state, "count": counts.get(step_id),
-                    "help": HELP[step_id]})
+                    "help": HELP[step_id], "why": WHY[step_id], "after": AFTER[step_id]})
     # Sending needs an inbox: say so on the send step when none is connected.
     for s in out:
         if s["id"] == "send" and s["state"] != "done" and not stats.get("email_connected"):

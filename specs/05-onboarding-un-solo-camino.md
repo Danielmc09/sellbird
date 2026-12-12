@@ -22,8 +22,9 @@ y sin entender Sellbird antes: un camino, un paso a la vez, cada paso con su por
    - **Conectar herramientas:** campos de token de Apify y clave de Nimbleway (opcional), "Guardar y continuar", enlace a dónde sacar el token.
    - **Buscar empresas:** país (Colombia por defecto), ciudad, costo estimado, "Buscar 20 negocios (prueba)"; aplica el mercado, lanza `apify_maps` con tope de 1 USD y avisa mientras corre.
    - Los demás pasos: explicación + botón a su pantalla.
+3b. **Guía a pantalla completa** (ronda 2): se abre sola la primera vez y desde "Abrir la guía" en Hoy. Un paso a la vez con barra de progreso de 7 pasos, y por paso: qué es, por qué importa, qué pasa después y **un solo botón principal**. Los formularios de los pasos 1 y 2 viven ahí; en la tarjeta de Hoy solo queda "Continuar paso a paso". "Más tarde" la cierra y no vuelve a abrirse sola.
 4. "Termina la configuración" pasa a "Más configuración (opcional)", plegada.
-5. Español: pasos, ayudas, formularios, tarjetas de Hoy y fechas (`uiLocale`) traducidos.
+5. Español: rastreo de las 33 pantallas con un script (textos en inglés pasaron de 963 a 234, casi todo nombres técnicos, código y descripciones de proveedores); `i18n-es-2.js` con menús, títulos, formularios, estados vacíos, permisos, límites, ayuda y señales. Los `placeholder` de campos y los `option` de listas ahora también se traducen.
 
 ## Evals
 1. Una base nueva sirve 12 `init_db` simultáneos sin error.

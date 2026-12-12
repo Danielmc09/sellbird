@@ -103,7 +103,7 @@
 
   <div class="secs one today-secs" id="today-secs">
     <section class="sec" id="today-journey-sec" hidden>
-      <h2>Your path <span class="h-right" id="today-journey-count"></span></h2>
+      <h2>Your path <span class="h-right"><button type="button" class="btn btn-ghost btn-sm" onclick="openWizard()">Open the guide</button> <span id="today-journey-count"></span></span></h2>
       <div id="today-journey"></div>
     </section>
     <section class="sec" id="today-setup-sec" hidden>
@@ -859,7 +859,16 @@
 </div>
 </div>
 
+<div id="wizard" class="wizard" role="dialog" aria-modal="true" aria-labelledby="wiz-title" hidden>
+  <div class="wiz-top">
+    <span class="wiz-brand">Step-by-step guide</span>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="closeWizard(true)">Later</button>
+  </div>
+  <div class="wiz-progress" id="wiz-progress" aria-hidden="true"></div>
+  <div class="wiz-body" id="wiz-body"></div>
+</div>
 <script src="/static/i18n-es.js"></script>
+<script src="/static/i18n-es-2.js"></script>
 <script src="/static/i18n.js"></script>
 <script src="/static/app.js"></script>
 </body>

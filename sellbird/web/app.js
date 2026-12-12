@@ -1082,8 +1082,8 @@ function journeyPanel(s) {
       '<input type="password" class="form-input" id="jn-apify" autocomplete="off" placeholder="apify_api_...">' +
       '<label class="form-label" for="jn-nimble">Nimbleway key (optional)</label>' +
       '<input type="password" class="form-input" id="jn-nimble" autocomplete="off" placeholder="Leave empty for now">' +
-      '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" id="jn-save" onclick="journeySaveKeys()">Save and continue</button>' +
-      '<a class="btn btn-sm btn-ghost" href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">Where do I get the token?</a></div>' +
+      '<div class="step-acts"><button type="button" class="btn btn-primary" id="jn-save" onclick="journeySaveKeys()">Save and continue</button>' +
+      '<a class="btn btn-ghost" href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">Where do I get the token?</a></div>' +
       '<p class="muted step-note">Your keys stay on your computer. They are never shown again.</p></div>';
   }
   if (s.id === 'find') {
@@ -1093,8 +1093,8 @@ function journeyPanel(s) {
       '<label class="form-label" for="jn-city">City</label>' +
       '<select class="form-input" id="jn-city" onchange="journeyMarketChanged()"></select>' +
       '<p class="muted step-note" id="jn-estimate">Loading countries...</p>' +
-      '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" id="jn-run" onclick="journeyRunTest()">Find 20 businesses (test)</button>' +
-      '<button type="button" class="btn btn-sm btn-ghost" onclick="goTab(\'discover\')">More options</button></div></div>';
+      '<div class="step-acts"><button type="button" class="btn btn-primary" id="jn-run" onclick="journeyRunTest()">Find 20 businesses (test)</button>' +
+      '</div></div>';
   }
   return '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" onclick="goTab(\'' + s.tab + '\')">' +
     escHtml(s.action) + '</button></div>';
@@ -1202,9 +1202,7 @@ async function loadJourney() {
   const cur = steps.findIndex(s => s.state === 'current');
   const count = document.getElementById('today-journey-count');
   if (count) count.textContent = cur < 0 ? 'All done' : 'Step ' + (cur + 1) + ' of ' + steps.length;
-  // Keep what is being typed when a refresh redraws the card.
-  const typed = {};
-  el.querySelectorAll('input').forEach(i => { if (i.id) typed[i.id] = i.value; });
+  _journeySteps = steps;
   el.innerHTML = '<ol class="rail">' + steps.map((s, i) => {
     const state = s.state === 'current' ? 'next' : s.state;
     return '<li class="rstep ' + state + '"><span class="rdot" aria-hidden="true">' +
@@ -1213,14 +1211,72 @@ async function loadJourney() {
         (s.count ? ' <span class="muted">· ' + s.count + '</span>' : '') +
         '<span class="sr-only">' + (s.state === 'done' ? ', done' : s.state === 'current' ? ', you are here' : '') + '</span></p>' +
         (s.state === 'current' ? '<p class="s">' + escHtml(s.text) + '</p>' +
-          (s.help ? '<p class="s help">' + escHtml(s.help) + '</p>' : '') + journeyPanel(s) : '') +
+          '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" onclick="openWizard()">Continue step by step</button></div>' : '') +
       '</div></li>';
   }).join('') + '</ol>';
+  const wizOpen = !document.getElementById('wizard').hidden;
+  if (wizOpen) renderWizard();
+  else if (!_wizardSeen && cur >= 0 && cur <= 1) { _wizardSeen = true; openWizard(); }
+}
+
+// ── Full-screen guide: one step at a time ──
+let _journeySteps = [];
+let _wizardSeen = false;
+const WIZ_KEY = 'sellbird-guide-later';
+try { _wizardSeen = localStorage.getItem(WIZ_KEY) === '1'; } catch { /* private mode */ }
+
+function openWizard() {
+  const w = document.getElementById('wizard');
+  if (!w) return;
+  w.hidden = false;
+  document.body.classList.add('wiz-open');
+  if (!_journeySteps.length) { loadJourney(); return; }
+  renderWizard();
+}
+
+function closeWizard(later) {
+  const w = document.getElementById('wizard');
+  if (w) w.hidden = true;
+  document.body.classList.remove('wiz-open');
+  if (_journeyPoll) { clearInterval(_journeyPoll); _journeyPoll = null; }
+  if (later) { _wizardSeen = true; try { localStorage.setItem(WIZ_KEY, '1'); } catch { /* private mode */ } }
+}
+
+function wizGo(tab) { closeWizard(false); goTab(tab); }
+
+function renderWizard() {
+  const steps = _journeySteps;
+  const body = document.getElementById('wiz-body');
+  const prog = document.getElementById('wiz-progress');
+  if (!body || !prog || !steps.length) return;
+  // Keep what is being typed when a refresh redraws the step.
+  const typed = {};
+  body.querySelectorAll('input').forEach(i => { if (i.id) typed[i.id] = i.value; });
+  const cur = steps.findIndex(s => s.state === 'current');
+  prog.innerHTML = steps.map((s, i) => '<span class="wp ' + s.state + '"><i>' +
+    (s.state === 'done' ? CHECK_SVG : String(i + 1)) + '</i><b>' + escHtml(s.label) + '</b></span>').join('');
+  if (cur < 0) {
+    body.innerHTML = '<div class="wiz-card"><p class="wiz-kicker">All done</p><h1 id="wiz-title">You finished every step</h1>' +
+      '<p class="wiz-lead">Sellbird is working your market. Come back to Today to see what needs you.</p>' +
+      '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="closeWizard(false)">Go to Today</button></div></div>';
+    return;
+  }
+  const s = steps[cur];
+  let main;
+  if (s.id === 'connect' || s.id === 'find') main = journeyPanel(s);
+  else main = '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizGo(\'' + s.tab + '\')">' + escHtml(s.action) + '</button></div>';
+  body.innerHTML = '<div class="wiz-card">' +
+    '<p class="wiz-kicker">Step ' + (cur + 1) + ' of ' + steps.length + '</p>' +
+    '<h1 id="wiz-title">' + escHtml(s.label) + '</h1>' +
+    '<p class="wiz-lead">' + escHtml(s.text) + '</p>' +
+    '<dl class="wiz-facts"><div><dt>What it is</dt><dd>' + escHtml(s.help || '') + '</dd></div>' +
+    '<div><dt>Why it matters</dt><dd>' + escHtml(s.why || '') + '</dd></div>' +
+    '<div><dt>What happens next</dt><dd>' + escHtml(s.after || '') + '</dd></div></dl>' +
+    '<div class="wiz-main">' + main + '</div></div>';
   Object.keys(typed).forEach(id => { const i = document.getElementById(id); if (i) i.value = typed[id]; });
-  if (cur >= 0 && steps[cur].id === 'find') {
+  if (s.id === 'find') {
     journeyFillMarkets();
-    const d = await api('/api/discover/providers');
-    if (d && d.running) journeyWatch();
+    api('/api/discover/providers').then(d => { if (d && d.running) journeyWatch(); });
   }
 }
 
