@@ -714,6 +714,46 @@ async def _brave_tool(is_on: bool) -> dict:
             "calls_today": today, "daily_cap": cap, "waiting": waiting, "estimate": min(waiting, max(0, cap - today))}
 
 
+@app.post("/api/brave/test")
+async def test_brave(request: Request):
+    """Try Brave on one company right now, without waiting for the engine. It counts
+    against the daily cap, shows what came back, and saves nothing: the company is
+    not marked as searched, so the engine can still look it up later."""
+    from sellbird.collectors import brave
+    from sellbird.config import load_config
+    from sellbird.state import StateManager
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    key = (_read_env_file().get("BRAVE_API_KEY") or os.getenv("BRAVE_API_KEY", "")).strip()
+    if not key:
+        return {"success": False, "message": "Add the Brave Search API key first, under Set up, Sending and keys."}
+    config = load_config()
+    if not config.brave.enabled:
+        return {"success": False, "message": "Brave is turned off (brave.enabled: false)."}
+    state = StateManager(str(DB_PATH))
+    used = await brave.searches_today(state)
+    if used >= config.brave.max_daily_searches:
+        return {"success": False, "message": f"Today's limit of {config.brave.max_daily_searches} searches is used up."}
+    wanted = str((body or {}).get("company_id") or "")
+    rows = await query_db(
+        "SELECT id, name, domain, location FROM companies WHERE id = ?" if wanted else
+        "SELECT c.id, c.name, c.domain, c.location FROM companies c WHERE COALESCE(c.domain, '') != '' "
+        "AND NOT EXISTS (SELECT 1 FROM prospects p WHERE p.company_id = c.id) ORDER BY c.created_at LIMIT 1",
+        (wanted,) if wanted else ())
+    if not rows:
+        return {"success": False, "message": "There is no company to try it on yet. Find businesses first."}
+    c = rows[0]
+    query = brave.query_for(c.get("name") or c.get("domain") or "", (c.get("location") or "").split(",")[0].strip())
+    results = await brave.search(key, query, getattr(config.icp, "country_code", "") or "")
+    await state.log_action(brave.ACTION_TYPE, "dashboard", {"company_id": "", "test": True, "results": len(results)})
+    people = brave.people_from_results(results, c.get("domain") or "", c.get("name") or "")
+    return {"success": True, "company": c.get("name") or c.get("domain"), "domain": c.get("domain"), "query": query,
+            "results": results[:5], "people": [{k: p[k] for k in ("full_name", "title", "evidence_url")} for p in people[:5]],
+            "searches_today": used + 1, "daily_cap": config.brave.max_daily_searches}
+
+
 @app.get("/api/tools")
 async def get_tools():
     """The tools Sellbird works with, what each does here, and whether it is on."""
