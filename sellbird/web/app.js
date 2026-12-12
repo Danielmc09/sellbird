@@ -995,7 +995,7 @@ async function todayAnswer(data, needs) {
   const then = waiting
     ? ' ' + plural(waiting, 'email is', 'emails are') + ' waiting for your OK.'
     : needs ? ' ' + plural(needs, 'thing needs', 'things need') + ' you.' : ' Nothing needs you.';
-  const date = new Date().toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'});
+  const date = new Date().toLocaleDateString(uiLocale(), {weekday: 'long', month: 'long', day: 'numeric'});
   setAnswer('today', needs ? toneBadge('warn', needs + ' need you') : toneBadge('good', 'All clear'), first + then, date);
 }
 
@@ -1071,6 +1071,127 @@ async function dismissRenameNotice() {
 }
 
 // The seven steps of working a market, drawn with the same rail as setup.
+// The step you are on opens in place: what it is, and the form to do it, so
+// nothing needs a trip through Settings.
+let _journeyPoll = null;
+
+function journeyPanel(s) {
+  if (s.id === 'connect') {
+    return '<div class="step-form">' +
+      '<label class="form-label" for="jn-apify">Apify token</label>' +
+      '<input type="password" class="form-input" id="jn-apify" autocomplete="off" placeholder="apify_api_...">' +
+      '<label class="form-label" for="jn-nimble">Nimbleway key (optional)</label>' +
+      '<input type="password" class="form-input" id="jn-nimble" autocomplete="off" placeholder="Leave empty for now">' +
+      '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" id="jn-save" onclick="journeySaveKeys()">Save and continue</button>' +
+      '<a class="btn btn-sm btn-ghost" href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">Where do I get the token?</a></div>' +
+      '<p class="muted step-note">Your keys stay on your computer. They are never shown again.</p></div>';
+  }
+  if (s.id === 'find') {
+    return '<div class="step-form">' +
+      '<label class="form-label" for="jn-market">Country</label>' +
+      '<select class="form-input" id="jn-market" onchange="journeyMarketChanged()"></select>' +
+      '<label class="form-label" for="jn-city">City</label>' +
+      '<select class="form-input" id="jn-city" onchange="journeyMarketChanged()"></select>' +
+      '<p class="muted step-note" id="jn-estimate">Loading countries...</p>' +
+      '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" id="jn-run" onclick="journeyRunTest()">Find 20 businesses (test)</button>' +
+      '<button type="button" class="btn btn-sm btn-ghost" onclick="goTab(\'discover\')">More options</button></div></div>';
+  }
+  return '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" onclick="goTab(\'' + s.tab + '\')">' +
+    escHtml(s.action) + '</button></div>';
+}
+
+let _journeyMarkets = null;
+async function journeyFillMarkets() {
+  const sel = document.getElementById('jn-market');
+  if (!sel) return;
+  if (!_journeyMarkets) _journeyMarkets = await api('/api/markets');
+  const d = _journeyMarkets;
+  if (!d || !Array.isArray(d.markets) || !d.markets.length) {
+    document.getElementById('jn-estimate').textContent = 'Could not load the countries.';
+    return;
+  }
+  sel.innerHTML = d.markets.map(m => '<option value="' + escHtml(m.code) + '"' +
+    (m.code === (d.current || 'co') ? ' selected' : '') + '>' + escHtml(m.name) + '</option>').join('');
+  journeyFillCities();
+}
+
+function journeyFillCities() {
+  const code = document.getElementById('jn-market').value;
+  const m = ((_journeyMarkets || {}).markets || []).find(x => x.code === code);
+  const city = document.getElementById('jn-city');
+  city.innerHTML = ((m && m.cities) || []).map(c => '<option>' + escHtml(c) + '</option>').join('');
+  journeyMarketChanged();
+}
+
+function journeyMarketChanged() {
+  const code = document.getElementById('jn-market').value;
+  const m = ((_journeyMarkets || {}).markets || []).find(x => x.code === code);
+  const est = document.getElementById('jn-estimate');
+  if (!m || !est) return;
+  // One city: the country's estimate covers all its cities, so divide by them.
+  est.textContent = 'The test reads about 20 places per search. Estimated cost: up to $' +
+    (Number(m.cost || 0) / Math.max(1, Number(m.places || 1))).toFixed(2) + ' with Apify. Nothing is sent to anyone.';
+}
+
+async function journeySaveKeys() {
+  const a = document.getElementById('jn-apify').value.trim();
+  const n = document.getElementById('jn-nimble').value.trim();
+  if (!a) { showToast('Paste your Apify token first.', 'error'); return; }
+  const payload = {APIFY_TOKEN: a};
+  if (n) payload.NIMBLE_API_KEY = n;
+  const btn = document.getElementById('jn-save');
+  if (btn) btn.disabled = true;
+  await saveEnv(payload, 'Keys saved.');
+  if (btn) btn.disabled = false;
+  loadJourney(); loadSetupStatus();
+}
+
+async function journeyRunTest() {
+  const code = document.getElementById('jn-market').value;
+  const city = document.getElementById('jn-city').value;
+  const btn = document.getElementById('jn-run');
+  if (btn) { btn.disabled = true; btn.textContent = 'Starting...'; }
+  const applied = await api('/api/markets/apply', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({code, cities: [city]}),
+  });
+  if (!applied || !applied.success) {
+    showToast((applied && applied.message) || 'Could not apply the country.', 'error');
+    if (btn) { btn.disabled = false; btn.textContent = 'Find 20 businesses (test)'; }
+    return;
+  }
+  const run = await api('/api/discover/run', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({provider: 'apify_maps', cities: [city], limit: 20, depth: 30, max_spend: 1}),
+  });
+  if (!run || !run.success) {
+    showToast((run && run.message) || 'Could not start the search.', 'error');
+    if (btn) { btn.disabled = false; btn.textContent = 'Find 20 businesses (test)'; }
+    return;
+  }
+  showToast('Search started. This takes a few minutes.', 'success');
+  journeyWatch();
+}
+
+// While a search runs, say so and look again every few seconds.
+function journeyWatch() {
+  if (_journeyPoll) return;
+  const tick = async () => {
+    const d = await api('/api/discover/providers');
+    const note = document.getElementById('jn-estimate');
+    if (d && d.running) {
+      if (note) note.textContent = 'Searching and reading websites... you can leave this page open.';
+      const btn = document.getElementById('jn-run');
+      if (btn) { btn.disabled = true; btn.textContent = 'Searching...'; }
+      return;
+    }
+    clearInterval(_journeyPoll); _journeyPoll = null;
+    loadJourney(); loadSetupStatus();
+  };
+  _journeyPoll = setInterval(tick, 5000);
+  tick();
+}
+
 async function loadJourney() {
   const el = document.getElementById('today-journey');
   if (!el) return;
@@ -1081,6 +1202,9 @@ async function loadJourney() {
   const cur = steps.findIndex(s => s.state === 'current');
   const count = document.getElementById('today-journey-count');
   if (count) count.textContent = cur < 0 ? 'All done' : 'Step ' + (cur + 1) + ' of ' + steps.length;
+  // Keep what is being typed when a refresh redraws the card.
+  const typed = {};
+  el.querySelectorAll('input').forEach(i => { if (i.id) typed[i.id] = i.value; });
   el.innerHTML = '<ol class="rail">' + steps.map((s, i) => {
     const state = s.state === 'current' ? 'next' : s.state;
     return '<li class="rstep ' + state + '"><span class="rdot" aria-hidden="true">' +
@@ -1089,10 +1213,15 @@ async function loadJourney() {
         (s.count ? ' <span class="muted">· ' + s.count + '</span>' : '') +
         '<span class="sr-only">' + (s.state === 'done' ? ', done' : s.state === 'current' ? ', you are here' : '') + '</span></p>' +
         (s.state === 'current' ? '<p class="s">' + escHtml(s.text) + '</p>' +
-          '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" onclick="goTab(\'' + s.tab + '\')">' +
-          escHtml(s.action) + '</button></div>' : '') +
+          (s.help ? '<p class="s help">' + escHtml(s.help) + '</p>' : '') + journeyPanel(s) : '') +
       '</div></li>';
   }).join('') + '</ol>';
+  Object.keys(typed).forEach(id => { const i = document.getElementById(id); if (i) i.value = typed[id]; });
+  if (cur >= 0 && steps[cur].id === 'find') {
+    journeyFillMarkets();
+    const d = await api('/api/discover/providers');
+    if (d && d.running) journeyWatch();
+  }
 }
 
 async function loadSetupStatus() {
@@ -3500,7 +3629,7 @@ function inboxMeter(ib) {
 function inboxDate(iso) {
   if (!iso) return '';
   const d = new Date(iso.length === 10 ? iso + 'T00:00:00' : iso);
-  return isNaN(d) ? iso : d.toLocaleDateString(undefined, {month: 'short', day: 'numeric', year: 'numeric'});
+  return isNaN(d) ? iso : d.toLocaleDateString(uiLocale(), {month: 'short', day: 'numeric', year: 'numeric'});
 }
 
 async function loadInboxes() {
@@ -4028,10 +4157,10 @@ function calendarHtml(data) {
   const r = calRange();
   const a = _calAnchor || calToday();
   const end = new Date(r.start); end.setDate(end.getDate() + 6);
-  const md = d => d.toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+  const md = d => d.toLocaleDateString(uiLocale(), {month: 'short', day: 'numeric'});
   const title = _calView === 'week'
     ? md(r.start) + ' to ' + (r.start.getMonth() === end.getMonth() ? String(end.getDate()) : md(end)) + ', ' + end.getFullYear()
-    : a.toLocaleDateString(undefined, {month: 'long', year: 'numeric'});
+    : a.toLocaleDateString(uiLocale(), {month: 'long', year: 'numeric'});
   const onToday = _calView === 'week' ? isoDay(r.start) === isoDay(calMonday(calToday()))
     : a.getFullYear() === calToday().getFullYear() && a.getMonth() === calToday().getMonth();
   const bar = '<div class="calbar"><h2 class="cal-title">' + escHtml(title) + '</h2>' +
@@ -4061,7 +4190,7 @@ function calWeekHtml(data) {
   const days = data.days || [];
   const head = '<div class="wk-head"><span></span>' + days.map(d => {
     const dt = new Date(d.date + 'T00:00:00');
-    return '<span class="wk-d' + (d.date === today ? ' today' : '') + '"><small>' + dt.toLocaleDateString(undefined, {weekday: 'short'}) +
+    return '<span class="wk-d' + (d.date === today ? ' today' : '') + '"><small>' + dt.toLocaleDateString(uiLocale(), {weekday: 'short'}) +
       '</small><b>' + dt.getDate() + '</b></span>';
   }).join('') + '</div>';
   // Above the hours: meetings with no time, and replies.
@@ -4098,13 +4227,13 @@ function calMonthHtml(data) {
   const today = isoDay(calToday());
   const names = [];
   const mon = calMonday(calToday());
-  for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(d.getDate() + i); names.push(d.toLocaleDateString(undefined, {weekday: 'short'})); }
+  for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(d.getDate() + i); names.push(d.toLocaleDateString(uiLocale(), {weekday: 'short'})); }
   const cells = (data.days || []).map(d => {
     const list = calEntries(data, d.date);
     const show = list.slice(0, 2), more = list.length - show.length;
     const dt = new Date(d.date + 'T00:00:00');
     const out = !calInMonth(d.date);
-    const label = dt.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'}) +
+    const label = dt.toLocaleDateString(uiLocale(), {weekday: 'long', month: 'long', day: 'numeric'}) +
       (list.length ? ', ' + list.map(e => e.label + ' ' + e.sub.toLowerCase()).join(', ') : ', nothing');
     return '<button type="button" class="mcell' + (out ? ' out' : '') + (d.date === today ? ' today' : '') + (d.date === _calDay ? ' sel' : '') +
       '" data-day="' + d.date + '" aria-label="' + escHtml(label) + '" onclick="calOpenDay(\'' + d.date + '\')"><span class="mnum">' + dt.getDate() + '</span>' +
@@ -4119,7 +4248,7 @@ function calDayHtml(data, iso) {
   if (!iso) return '<p class="cal-hint">Pick a day to see what is on it.</p>';
   const list = calEntries(data, iso);
   const dt = new Date(iso + 'T00:00:00');
-  return '<div class="cal-dayhead">' + escHtml(dt.toLocaleDateString(undefined, {weekday: 'long', month: 'long', day: 'numeric'})) + '</div>' +
+  return '<div class="cal-dayhead">' + escHtml(dt.toLocaleDateString(uiLocale(), {weekday: 'long', month: 'long', day: 'numeric'})) + '</div>' +
     '<div class="w">' + (list.map(calRow).join('') || '<div class="row"><div class="grow"><p class="s">Nothing ' +
       (iso < isoDay(calToday()) ? 'went out' : 'is scheduled') + ' this day.</p></div></div>') + '</div>';
 }
@@ -4140,7 +4269,7 @@ function calAgendaHtml(data) {
     if (!list.length && d.date !== today) return '';
     const dt = new Date(d.date + 'T00:00:00');
     return '<div class="ag-day' + (d.date === today ? ' today' : '') + '"><div class="cal-dayhead">' +
-      escHtml(dt.toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric'})) + (d.date === today ? ' <span class="tag info">Today</span>' : '') +
+      escHtml(dt.toLocaleDateString(uiLocale(), {weekday: 'short', month: 'short', day: 'numeric'})) + (d.date === today ? ' <span class="tag info">Today</span>' : '') +
       '</div><div class="w">' + (list.map(calRow).join('') || '<div class="row"><div class="grow"><p class="s">Nothing today.</p></div></div>') + '</div></div>';
   }).join('');
   return '<div class="agenda">' + (blocks || '<p class="cal-hint">Nothing ' + (_calView === 'week' ? 'this week' : 'this month') + '.</p>') + '</div>';
@@ -5680,7 +5809,7 @@ function rangeTabs(fn) {
 function rangeWords(days) { return days ? 'the last ' + days + ' days' : 'all time'; }
 function tzParam() { return '&tz=' + -new Date().getTimezoneOffset(); }
 function shortDay(iso) {
-  return new Date(iso + 'T00:00:00').toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+  return new Date(iso + 'T00:00:00').toLocaleDateString(uiLocale(), {month: 'short', day: 'numeric'});
 }
 function num(n) { return Number(n || 0).toLocaleString(); }
 

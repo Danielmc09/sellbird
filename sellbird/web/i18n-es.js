@@ -2,6 +2,61 @@
 // (whitespace collapsed); anything not listed stays in English. Add a line to
 // translate more. PATTERNS handle text with numbers in it.
 window.I18N_ES = {
+  'this week': 'esta semana', 'last 14 days ·': 'últimos 14 días ·', 'scheduled': 'programados',
+  'new in 14 days': 'nuevas en 14 días', 'Leave empty for now': 'Déjalo vacío por ahora',
+  'Only you': 'Solo tú', "Sellbird won't collect anything you haven't approved. Confirm which signals define a good prospect for you.":
+    'Sellbird no recolecta nada que no hayas aprobado. Confirma qué señales definen a un buen prospecto para ti.',
+  'Nothing sends until you approve it, unless you turned on autopilot.': 'Nada se envía hasta que lo apruebes, salvo que actives el piloto automático.',
+  ', you are here': ', estás aquí', ', done': ', listo',
+
+  // Guided path (Today): every step, what it is and how to do it
+  'Connect your tools': 'Conectar herramientas',
+  'Add your Apify and Nimbleway keys so Sellbird can find and read businesses.':
+    'Agrega tus claves de Apify y Nimbleway para que Sellbird encuentre y lea negocios.',
+  'Open Sending and keys': 'Abrir Envío y claves',
+  'Find companies': 'Buscar empresas',
+  'Pick the market and run a search. It shows the cost first.': 'Elige el mercado y lanza una búsqueda. Primero te muestra el costo.',
+  'Review the data': 'Revisar datos',
+  'Sellbird reads each website for phones, WhatsApp, emails and Instagram.': 'Sellbird lee cada sitio web para sacar teléfonos, WhatsApp, correos e Instagram.',
+  'Open Companies': 'Abrir Empresas',
+  'Qualify': 'Calificar',
+  'Confirm the signals that make a good prospect, so each company gets a fit score.': 'Confirma las señales de un buen prospecto y cada empresa recibe una nota de encaje.',
+  'Review signals': 'Revisar señales',
+  'Approve drafts': 'Aprobar borradores',
+  'Read each email Sellbird wrote, then approve or reject it.': 'Lee cada correo que escribió Sellbird y apruébalo o recházalo.',
+  'Open the Outbox': 'Abrir la bandeja de salida',
+  'Send': 'Enviar',
+  'Connect an inbox and let approved emails go out, inside your daily limit.': 'Conecta un buzón y deja salir los correos aprobados, dentro de tu límite diario.',
+  'Connect an inbox first, then approved emails can go out.': 'Primero conecta un buzón; después podrán salir los correos aprobados.',
+  'Open Inboxes': 'Abrir Buzones',
+  'Handle replies': 'Atender respuestas',
+  'Read the answers and book meetings.': 'Lee las respuestas y agenda reuniones.',
+  'Open Replies': 'Abrir Respuestas',
+  'Apify is the service that finds businesses on Google Maps. Create a free account, open Settings, Integrations, copy your API token and paste it here. Nimbleway is optional.':
+    'Apify es el servicio que encuentra negocios en Google Maps. Crea una cuenta gratis, entra a Settings, Integrations, copia tu API token y pégalo aquí. Nimbleway es opcional.',
+  'Pick a country and Sellbird searches its cities. The first run is a small test of 20 places so you can see the data before spending more.':
+    'Elige un país y Sellbird busca en sus ciudades. La primera vez es una prueba pequeña de 20 lugares para que veas los datos antes de gastar más.',
+  'Look at the list: name, phone, WhatsApp, email and Instagram. If it looks right, go on.':
+    'Mira la lista: nombre, teléfono, WhatsApp, correo e Instagram. Si se ve bien, sigue.',
+  'Signals are facts about each business (has WhatsApp, has a website). Turn on the free ones and every company gets a fit score from 0 to 100.':
+    'Las señales son datos de cada negocio (tiene WhatsApp, tiene sitio web). Activa las gratuitas y cada empresa recibe una nota de encaje de 0 a 100.',
+  'Sellbird writes one email per person. Nothing goes out until you approve it.': 'Sellbird escribe un correo por persona. Nada sale hasta que tú lo apruebes.',
+  'Connect the mailbox the emails go out from. Sellbird respects daily limits and opt-outs.': 'Conecta el buzón desde el que salen los correos. Sellbird respeta los límites diarios y las bajas.',
+  'When someone answers, it shows up here with a suggested reply for you to approve.': 'Cuando alguien responde, aparece aquí con una respuesta sugerida para que la apruebes.',
+  'Apify token': 'Token de Apify', 'Nimbleway key (optional)': 'Clave de Nimbleway (opcional)',
+  'Save and continue': 'Guardar y continuar', 'Where do I get the token?': '¿Dónde saco el token?',
+  'Your keys stay on your computer. They are never shown again.': 'Tus claves se quedan en tu computador y no se vuelven a mostrar.',
+  'Country': 'País', 'City': 'Ciudad', 'Loading countries...': 'Cargando países...',
+  'Find 20 businesses (test)': 'Buscar 20 negocios (prueba)', 'More options': 'Más opciones',
+  'Starting...': 'Iniciando...', 'Searching...': 'Buscando...',
+  'Searching and reading websites... you can leave this page open.': 'Buscando y leyendo sitios web... puedes dejar esta página abierta.',
+  'Could not load the countries.': 'No se pudieron cargar los países.',
+  'Paste your Apify token first.': 'Pega primero tu token de Apify.', 'Keys saved.': 'Claves guardadas.',
+  'Search started. This takes a few minutes.': 'Búsqueda iniciada. Tarda unos minutos.',
+  'Could not start the search.': 'No se pudo iniciar la búsqueda.', 'Could not apply the country.': 'No se pudo aplicar el país.',
+  'More setup (optional)': 'Más configuración (opcional)', 'Show the list': 'Ver la lista', 'All done': 'Todo listo',
+  'Emails sent': 'Correos enviados', 'Conversations': 'Conversaciones', 'Agent not connected': 'Agente sin conectar',
+  'Detenido': 'Detenido', 'Add your keys': 'Agrega tus claves',
   // Dock and screens
   'Today': 'Hoy', 'Outbound': 'Salientes', 'Inbound': 'Entrantes', 'People': 'Personas',
   'Calendar': 'Calendario', 'Numbers': 'Números', 'Set up': 'Configuración',
@@ -163,6 +218,15 @@ window.I18N_ES = {
   'Phone (landline)': 'Teléfono fijo',
 };
 window.I18N_ES_PATTERNS = [
+  [/^What (.+) did$/, (m) => 'Lo que hizo ' + m[1]],
+  [/^(\d+) signals? waiting for your confirmation$/, (m) => m[1] + (m[1] === '1' ? ' señal espera tu confirmación' : ' señales esperan tu confirmación')],
+  [/^Nothing yet\. Everything (.+) does through Sellbird, and everything you decide, shows up here\.$/,
+    (m) => 'Aún nada. Todo lo que ' + m[1] + ' hace con Sellbird, y todo lo que tú decides, aparece aquí.'],
+  [/^\+(\d+) this week$/, (m) => '+' + m[1] + ' esta semana'],
+  [/^last (\d+) days · (\d+) scheduled$/, (m) => 'últimos ' + m[1] + ' días · ' + m[2] + ' programados'],
+  [/^(\d+) new in (\d+) days$/, (m) => m[1] + ' nuevas en ' + m[2] + ' días'],
+  [/^The test reads about 20 places per search\. Estimated cost: up to \$([\d.]+) with Apify\. Nothing is sent to anyone\.$/,
+    (m) => 'La prueba lee unos 20 lugares por búsqueda. Costo estimado: hasta $' + m[1] + ' con Apify. No se envía nada a nadie.'],
   [/^(\d+) compan(?:y|ies)$/, (m) => m[1] + (m[1] === '1' ? ' empresa' : ' empresas')],
   [/^(\d+)–(\d+) of (\d+) compan(?:y|ies)/, (m) => m[1] + '–' + m[2] + ' de ' + m[3] + ' empresas'],
   [/^Page (\d+) of (\d+)$/, (m) => 'Página ' + m[1] + ' de ' + m[2]],

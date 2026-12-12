@@ -160,6 +160,8 @@ def test_markets_endpoint_lists_countries_with_cost(client, monkeypatch):
     co = next(m for m in data["markets"] if m["code"] == "co")
     assert co["cost"] > 0 and co["queries"] > 0 and co["rule"] == "habeas_data"
     assert client.post("/api/markets/apply", json={"code": "zz"}).status_code == 400
+    # The guided first search picks one city of the country.
+    assert client.post("/api/markets/apply", json={"code": "co", "cities": ["Atlantis"]}).status_code == 400
 
 
 def test_smtp_test_endpoint_uses_saved_password_and_never_echoes_it(client, monkeypatch):

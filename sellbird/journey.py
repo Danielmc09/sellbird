@@ -7,6 +7,7 @@ current step is the first one not done, so there is never more than one.
 from __future__ import annotations
 
 # (id, label, what it is, where it opens, what the button says)
+# HELP holds, per step, the plain answer to "what is this and what do I do?".
 STEPS = [
     ("connect", "Connect your tools",
      "Add your Apify and Nimbleway keys so Sellbird can find and read businesses.",
@@ -30,6 +31,19 @@ STEPS = [
      "Read the answers and book meetings.",
      "conversations", "Open Replies"),
 ]
+
+HELP = {
+    "connect": "Apify is the service that finds businesses on Google Maps. Create a free account, open "
+               "Settings, Integrations, copy your API token and paste it here. Nimbleway is optional.",
+    "find": "Pick a country and Sellbird searches its cities. The first run is a small test of 20 places "
+            "so you can see the data before spending more.",
+    "review": "Look at the list: name, phone, WhatsApp, email and Instagram. If it looks right, go on.",
+    "qualify": "Signals are facts about each business (has WhatsApp, has a website). Turn on the free ones "
+               "and every company gets a fit score from 0 to 100.",
+    "approve": "Sellbird writes one email per person. Nothing goes out until you approve it.",
+    "send": "Connect the mailbox the emails go out from. Sellbird respects daily limits and opt-outs.",
+    "replies": "When someone answers, it shows up here with a suggested reply for you to approve.",
+}
 
 
 def journey(stats: dict) -> list[dict]:
@@ -56,7 +70,8 @@ def journey(stats: dict) -> list[dict]:
         if state == "todo" and not current_set:
             state, current_set = "current", True
         out.append({"id": step_id, "label": label, "text": text, "tab": tab,
-                    "action": action, "state": state, "count": counts.get(step_id)})
+                    "action": action, "state": state, "count": counts.get(step_id),
+                    "help": HELP[step_id]})
     # Sending needs an inbox: say so on the send step when none is connected.
     for s in out:
         if s["id"] == "send" and s["state"] != "done" and not stats.get("email_connected"):
