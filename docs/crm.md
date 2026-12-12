@@ -85,7 +85,7 @@ docker compose -f docker-compose.crm.yml exec crm sellbird market apply co --cit
 
 También en el dashboard: Salientes → Buscar negocios → tarjeta **Mercado**. Aplicar un mercado
 reemplaza las ciudades y los términos de búsqueda, fija el país de Apify y de los teléfonos, y el
-idioma; **no** toca el envío ni la lista de no contactar. Para un país nuevo, copia `markets/co.yaml`
+idioma; no toca la lista de no contactar. Colombia además fija la **ventana de envío**: correo en frío de lunes a viernes 09:00-18:00, sábados hasta la 1 p. m. y sin festivos (los calcula Sellbird según la Ley Emiliani, sin listas por año); los demás mercados no cambian el envío. Para un país nuevo, copia `markets/co.yaml`
 a `markets/<codigo>.yaml`, cambia los datos y reconstruye la imagen. Las normas (`notes`) son un
 recordatorio, no asesoría legal: revísalas con tu abogado.
 
@@ -111,7 +111,7 @@ compliance:
   opt_out_line: "¿No te interesa? Respóndeme y no te escribo más."
 ```
 
-Esas líneas las pones tú (Sellbird solo las sugiere) y salen debajo de cada correo en frío; la puerta de
+Además, en Colombia pide `data_policy_line`: quién es el responsable de los datos y el enlace a tu política de tratamiento (el enlace no cuenta contra el límite de un enlace por correo). Esas líneas las pones tú (Sellbird solo las sugiere) y salen debajo de cada correo en frío; la puerta de
 envío bloquea un correo si falta la línea de origen. No es asesoría legal: revísalo con tu abogado.
 
 

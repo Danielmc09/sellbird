@@ -208,6 +208,8 @@ def footer_rule(config, rules: str) -> str:
         lines.append("- No postal address: Sellbird adds it under the email when it sends.")
     if compliance.source_notice.strip():
         lines.append("- No line about where you found their address: Sellbird adds it when it sends.")
+    if compliance.data_policy_line.strip():
+        lines.append("- No line about who holds their data or a data policy: Sellbird adds it when it sends.")
     opt_out = compliance.opt_out_line.strip()
     if opt_out:
         lines.append(

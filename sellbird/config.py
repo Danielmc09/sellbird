@@ -185,12 +185,28 @@ class SendWindowConfig(BaseModel):
     end: str = "17:00"
     weekdays_only: bool = True     # Monday to Friday, in every country
     recipient_timezone: bool = True
+    # With weekdays_only, Saturday is open from ``start`` until this time ("13:00").
+    # "" keeps Saturday closed.
+    saturday_end: str = ""
+    # A country whose public holidays are skipped ("co"). "" skips none.
+    holidays: str = ""
 
-    @field_validator("start", "end", mode="before")
+    @field_validator("holidays", mode="before")
+    @classmethod
+    def _known_holidays(cls, v):
+        from sellbird.holidays import known
+        v = "" if v is None else str(v).strip().lower()
+        if v and not known(v):
+            raise ValueError(f"send_window.holidays '{v}' has no holiday calendar yet (known: co).")
+        return v
+
+    @field_validator("start", "end", "saturday_end", mode="before")
     @classmethod
     def _valid_clock(cls, v, info):
         if v is None:
             return cls.model_fields[info.field_name].default
+        if info.field_name == "saturday_end" and str(v).strip() == "":
+            return ""
         # YAML 1.1 reads an unquoted 17:00 as the number 1020 (base 60).
         if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 24 * 60:
             v = f"{v // 60:02d}:{v % 60:02d}"
@@ -210,6 +226,8 @@ class SendWindowConfig(BaseModel):
                 "send_window.start must be earlier than send_window.end "
                 "(a send window can't run past midnight)."
             )
+        if self.saturday_end and _time.fromisoformat(self.start) >= _time.fromisoformat(self.saturday_end):
+            raise ValueError("send_window.saturday_end must be later than send_window.start.")
         return self
 
 
@@ -569,6 +587,10 @@ class ComplianceConfig(BaseModel):
     # opt-out line. Data-protection laws (Habeas Data, LFPDPPP, GDPR...) ask
     # for it; "" adds nothing. Only you set it: a market never does.
     source_notice: str = ""
+    # Who is responsible for the data and where the data policy is ("Responsable: ...
+    # Política de tratamiento de datos: https://..."). Added under cold email after the
+    # source line; the link it holds doesn't count against the one-link limit.
+    data_policy_line: str = ""
     # Companies this operator will never email: competitors, existing
     # customers, anyone under a legal hold, a partner you agreed not to
     # approach. An entry is an address ("jane@acme.example") or a domain
@@ -577,7 +599,7 @@ class ComplianceConfig(BaseModel):
     # replies as well as cold mail — "never contact" means never.
     do_not_contact: list[str] = []
 
-    @field_validator("postal_address", "opt_out_line", mode="before")
+    @field_validator("postal_address", "opt_out_line", "data_policy_line", mode="before")
     @classmethod
     def _blank_is_empty(cls, v):
         return "" if v is None else v
@@ -648,8 +670,8 @@ def compliance_footer_lines(config) -> list[str]:
     language = str(getattr(getattr(config, "writer", None), "language", "") or "").lower()
     if opt_out == DEFAULT_OPT_OUT_LINE and language.startswith("es"):
         opt_out = DEFAULT_OPT_OUT_LINE_ES
-    return [line for line in (compliance.postal_address.strip(),
-                              compliance.source_notice.strip(), opt_out) if line]
+    return [line for line in (compliance.postal_address.strip(), compliance.source_notice.strip(),
+                              compliance.data_policy_line.strip(), opt_out) if line]
 
 
 def compliance_notice(config) -> str:

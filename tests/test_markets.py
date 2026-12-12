@@ -35,6 +35,7 @@ def test_apply_sets_search_country_and_language_but_not_sending(home):
     assert cfg.icp.country_code == "mx" and cfg.writer.language == "es"
     assert all(c.endswith("México") for c in cfg.icp.geography)
     base = yaml.safe_load((home / "sellbird.yaml").read_text(encoding="utf-8"))
+    # Mexico has no send_window of its own: sending stays as it was.
     assert out["channels"] == base["channels"] and out["compliance"] == base["compliance"]
 
 

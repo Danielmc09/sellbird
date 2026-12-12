@@ -760,7 +760,7 @@ class Handler:
         return OurText([
             *await self.state.get_texts_for_prospect(prospect.id),
             *await self.state.get_footer_history(),
-            compliance.postal_address, compliance.source_notice, compliance.opt_out_line,
+            compliance.postal_address, compliance.source_notice, compliance.data_policy_line, compliance.opt_out_line,
             DEFAULT_OPT_OUT_LINE, DEFAULT_OPT_OUT_LINE_ES, PREVIOUS_DEFAULT_OPT_OUT_LINE,
         ])
 

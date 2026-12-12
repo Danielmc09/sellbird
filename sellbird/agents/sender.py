@@ -852,6 +852,7 @@ class Sender:
             prospect=prospect, allow_risky=allow_risky, kind=item["kind"],
             postal_address=compliance_of(self.config).postal_address,
             source_notice=compliance_of(self.config).source_notice,
+            data_policy_line=compliance_of(self.config).data_policy_line,
             do_not_contact=live_do_not_contact(self.config),
         )
         if not gate:
