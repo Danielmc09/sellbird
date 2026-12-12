@@ -608,7 +608,8 @@ window.GUIDE.screens = [
       'Descarga la lista con «Exportar entregables» si la vas a usar en otra herramienta.'],
      go: [['companies', 'Ver Empresas'], ['numbers', 'Ver los números']]},
     companies: {place: 'Personas', steps: [
-      'Mira la lista: cada empresa tiene una nota de encaje.',
+      'Mira la lista: cada empresa tiene una nota de Encaje de 0 a 100: sector hasta 20, decisor hasta 30, qué tan fácil es contactarla hasta 25 y señal de compra hasta 25. Pasa el cursor sobre la nota para ver de dónde sale.',
+      '«Sin procesar aún» quiere decir que Sellbird todavía no ha buscado al dueño: primero lee el sitio (Encontrar → Buscar negocios → «Leer sus sitios», gratis) y luego, con el motor encendido (Configuración → Motor), busca la persona y un correo verificado. Con eso la nota sube.',
       'Abre una empresa para ver sus contactos y por qué se contactó o no.',
       'Descarga el registro si lo necesitas.'],
      go: [['prospects', 'Ver Personas'], ['discover', 'Buscar más negocios']]},

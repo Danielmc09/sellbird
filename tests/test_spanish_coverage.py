@@ -33,7 +33,7 @@ ALLOWED_PATTERNS = [
     r"@", r"https?://", r"example\.", r"\.(yaml|env|db|log|md|json)\b", r"^(skills|prompts|data)/",
     r"^\W+$",
     r"^(DataForSEO|Hunter|Serper|TinyFish|YouTube|Reddit|Instantly|Apify|Nimbleway|Twilio|HubSpot|Zapier|Slack|Gmail|Entra|LinkedIn|WhatsApp)\b",
-    r"^sellbird ", r"^docker ", r"^Inmobiliaria Ejemplo", r"^Example ", r"^Ana Pérez", r"^To Ana", r"^Pat Example",
+    r"^sellbird ", r"^docker ", r"^Inmobiliaria Ejemplo", r"^· Inmobiliaria Ejemplo", r"^Example ", r"^Ana Pérez", r"^To Ana", r"^Pat Example",
     r"Springfield", r"yourcompany\.com", r"^[a-z0-9.\-]+\.(ai|com|io|dev)$", r"apps\.googleusercontent\.com",
     r"command not found",
 ]
@@ -42,6 +42,8 @@ FIXTURE_TEXT = {
     "Gerente", "Test campaign", "Hola", "Hola Ana", "Bogotá, Colombia", "inmobiliaria", "user",
     "Do you work in Bogotá?", "Someone asked about Example Realty.", "Sounds interesting, tell me more",
     "Hola Ana, I saw your site has no online booking. Pat", "Interested: 1", "Jueves 4 pm",
+    "Casa Ejemplo", "Agencia inmobiliaria", "Agencia inmobiliaria · Bogotá", "Bogotá", "inmobiliaria · Bogotá, Colombia",
+    "Google Analytics", "Not interested? Just let me know and I won't email you again.",
 }
 
 
@@ -76,6 +78,18 @@ def _seed(db: Path) -> None:
                   "VALUES (?,?,?,?,?,?,?,?,?,?)", (f"p{i}", f"c{i}", "Ana", "Pérez", "Gerente", f"ana@ej{i}.example.com",
                   ["verified", "risky", "guess", "verified", "invalid"][i - 1],
                   ["new", "contacted", "replied", "new", "new"][i - 1], "+573001112233", iso(i)))
+    # A company found by search whose site was read but nobody looked for contacts yet.
+    c.execute("INSERT INTO companies (id,name,domain,website,industry,location,source,source_url,created_at,profile_checked_at) "
+              "VALUES ('c6','Casa Ejemplo','casa.example.com','https://casa.example.com','Agencia inmobiliaria','Bogotá',"
+              "'discover:apify_maps','https://maps.example.com',?,?)", (iso(2), iso(1)))
+    for n, (code, text, num) in enumerate([("CONTACT_FORM_URL", "https://casa.example.com", None),
+                                           ("WHATSAPP_NUMBER", "+573001112244", None),
+                                           ("RUNNING_GOOGLE_ADS", "", 0), ("RUNNING_META_ADS", "", 1),
+                                           ("NO_SCHEMA_MARKUP", "", 0), ("NO_ONLINE_BOOKING", "", 1),
+                                           ("YC_BACKED", "", 0), ("ACCELERATOR", "", 0), ("FUNDING_ROUND", "", 0),
+                                           ("BLOCKS_AI_CRAWLERS", "", 0), ("TECH_STACK", "Google Analytics", None)]):
+        c.execute("INSERT OR IGNORE INTO observations (id,company_id,signal_code,collector,value_num,value_text,observed_at) "
+                  "VALUES (?,?,?,?,?,?,?)", (f"ob{n}", "c6", code, "test", num, text, iso(1)))
     c.execute("INSERT INTO campaigns (id,name,channel,sequence_json,prospect_ids_json,status,created_at) "
               "VALUES ('k1','Test campaign','email',?,?,'active',?)",
               (json.dumps([{"step": 1, "subject": "Hola", "body": "Hola Ana"}]), json.dumps(["p1", "p2"]), iso(2)))
@@ -120,7 +134,6 @@ def panel():
             if server.started:
                 break
             time.sleep(0.1)
-        url = dash.dashboard_url("127.0.0.1", port)
         with sync.sync_playwright() as p:
             try:
                 try:
@@ -133,7 +146,8 @@ def panel():
                 server.should_exit = True
                 mp.undo()
                 pytest.skip("Playwright has no Chromium here")
-            yield browser, url
+            # The token store is re-pointed for every test, so the unlock link is made when used.
+            yield browser, (lambda: dash.dashboard_url("127.0.0.1", port))
             browser.close()
         server.should_exit = True
         thread.join(timeout=5)
@@ -159,14 +173,17 @@ COLLECT = """() => {
 
 
 def test_no_screen_shows_untranslated_english(panel):
-    browser, url = panel
+    browser, make_url = panel
+    url = make_url()
     page = browser.new_page(viewport={"width": 1300, "height": 900})
     page.add_init_script("localStorage.setItem('sellbird-lang','en'); localStorage.setItem('sellbird-guide-later','1')")
     page.goto(url)
     page.wait_for_function("window.hasSpanish && document.querySelector('.section')", timeout=15000)
     ids = page.evaluate("[...document.querySelectorAll('.section')].map(s => s.id)")
     steps = [f"showTab('{i}')" for i in ids if i != "guide"] + [
-        "openPerson('p3')", "openPerson('p1')", "showCompanyContacts('c1')",
+        "openPerson('p3')", "openPerson('p1')", "showTab('companies')",
+        "showCompanyContacts(_companies.findIndex(c => c.id === 'c6'))",
+        "showTab('companies')", "showCompanyContacts(_companies.findIndex(c => c.id === 'c1'))",
         "openStat('people')", "openStat('sent')", "openStat('conversations')", "openStat('queue')"]
     found: dict[str, list[str]] = {}
     for code in steps:
@@ -199,7 +216,8 @@ REPORTED = [
 
 
 def test_every_line_a_person_reported_has_a_spanish_line(panel):
-    browser, url = panel
+    browser, make_url = panel
+    url = make_url()
     page = browser.new_page()
     page.add_init_script("localStorage.setItem('sellbird-lang','en')")
     page.goto(url)
@@ -237,7 +255,8 @@ SERVER_SPOKEN = """async (eps) => {
 
 
 def test_what_the_server_sends_has_spanish_lines_too(panel):
-    browser, url = panel
+    browser, make_url = panel
+    url = make_url()
     page = browser.new_page()
     page.add_init_script("localStorage.setItem('sellbird-lang','en')")
     page.goto(url)
