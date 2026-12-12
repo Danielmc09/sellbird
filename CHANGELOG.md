@@ -9,6 +9,16 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Guided first run on Today.** The step you are on opens in place with a plain explanation
+  and its own form: paste the Apify token (Nimbleway optional), then pick a country and city and
+  run a 20-place test search with its estimated cost. "Finish setting up" became a folded,
+  optional list. Spanish now covers the path, forms, Today cards and dates (SPEC 05).
+
+### Fixed
+
+- A brand-new database no longer fails on first load with "duplicate column name": `init_db`
+  runs one migration at a time per file and tolerates another process migrating first.
+
 - **HubSpot as the commercial board and reply intake** (`hubspot.enabled`, off by default).
   Each new lead and stage change is written to one contact property (`hs_lead_status` by
   default, changeable), updating the contact found by email and creating it only if missing,

@@ -37,3 +37,27 @@ def test_send_step_says_connect_an_inbox_first():
                      "outbox_approved": 2})
     send = next(s for s in steps if s["id"] == "send")
     assert send["state"] == "current" and "Connect an inbox first" in send["text"]
+
+
+def test_every_step_explains_itself_in_plain_words():
+    steps = journey({})
+    assert all(s["help"] and len(s["help"]) > 30 for s in steps)
+
+
+def test_every_journey_text_has_a_spanish_line():
+    """The path is the first thing Angel sees: no step may stay in English."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    from sellbird.journey import HELP
+
+    root = Path(__file__).resolve().parent.parent
+    script = ("global.window={};require(process.argv[1]);"
+              "console.log(JSON.stringify(Object.keys(window.I18N_ES)))")
+    keys = set(json.loads(subprocess.run(
+        ["node", "-e", script, str(root / "sellbird" / "web" / "i18n-es.js")],
+        capture_output=True, text=True, check=True).stdout))
+    texts = {s["label"] for s in journey({})} | {s["text"] for s in journey({})} | \
+            {s["action"] for s in journey({})} | set(HELP.values())
+    assert not (texts - keys), sorted(texts - keys)

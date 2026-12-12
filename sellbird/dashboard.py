@@ -1043,7 +1043,8 @@ async def apply_market_route(request: Request):
         return JSONResponse({"success": False, "message": "Invalid request body."}, status_code=400)
     code = str((body or {}).get("code") or "")
     try:
-        markets.apply_market(code, str((body or {}).get("vertical") or ""))
+        cities = [str(c) for c in ((body or {}).get("cities") or []) if isinstance(c, str)]
+        markets.apply_market(code, str((body or {}).get("vertical") or ""), cities or None)
     except ConfigError as e:
         return JSONResponse({"success": False, "message": str(e)}, status_code=400)
     return {"success": True, "message": f"Market {code.upper()} applied."}

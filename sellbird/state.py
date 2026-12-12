@@ -9,7 +9,9 @@ list tracked with SQLite's ``PRAGMA user_version`` so existing user DBs
 upgrade cleanly in place.
 """
 
+import asyncio
 import json
+import sqlite3
 import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -31,6 +33,9 @@ DB_PATH = PROJECT_ROOT / "data" / "sellbird.db"
 # How long (seconds) a connection waits on a locked database before failing.
 from sellbird import deals  # noqa: E402
 from sellbird import storage  # noqa: E402
+
+# One migration at a time per database file and event loop (see init_db).
+_INIT_LOCKS: dict[tuple[str, int], asyncio.Lock] = {}
 from sellbird.storage import BUSY_TIMEOUT_SECONDS  # noqa: E402,F401 (re-exported)
 
 # Email statuses the Writer drafts for. Shared with the heartbeat so it only
@@ -771,18 +776,33 @@ class StateManager:
             await storage.check_schema(self.db_path)
             return
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-        async with self._connect() as db:
-            # WAL is persistent in the DB file: readers (dashboard) never
-            # block the writer (agent) and vice versa.
-            await db.execute("PRAGMA journal_mode=WAL")
-            await db.execute("PRAGMA synchronous=NORMAL")
+        # A first page load fires many requests at once, each calling init_db
+        # on a brand-new file: one migrates at a time, or the second one hits
+        # "duplicate column name". A lock covers this process; the re-read of
+        # user_version below covers another process doing the same.
+        key = (str(self.db_path), id(asyncio.get_running_loop()))
+        async with _INIT_LOCKS.setdefault(key, asyncio.Lock()):
+            async with self._connect() as db:
+                # WAL is persistent in the DB file: readers (dashboard) never
+                # block the writer (agent) and vice versa.
+                await db.execute("PRAGMA journal_mode=WAL")
+                await db.execute("PRAGMA synchronous=NORMAL")
 
-            async with db.execute("PRAGMA user_version") as cursor:
-                (version,) = await cursor.fetchone()
+                async def _version() -> int:
+                    async with db.execute("PRAGMA user_version") as cursor:
+                        (v,) = await cursor.fetchone()
+                    return v
 
-            for target, script in enumerate(MIGRATIONS, start=1):
-                if version < target:
-                    await db.executescript(script)
+                for target, script in enumerate(MIGRATIONS, start=1):
+                    if await _version() >= target:
+                        continue
+                    try:
+                        await db.executescript(script)
+                    except sqlite3.OperationalError:
+                        # Another process finished this step first.
+                        if await _version() >= target:
+                            continue
+                        raise
                     await db.execute(f"PRAGMA user_version = {target}")
                     await db.commit()
 

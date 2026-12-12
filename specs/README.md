@@ -9,3 +9,5 @@ Evals, Reparación (qué hacer cuando un eval falla) y Evidencia (qué prueba qu
 
 Orden: 00 -> 01 -> 02 -> 03; la 04 (plataforma multimercado y pasos guiados) va en paralelo, por fases. No se empieza una spec hasta que la anterior tenga su evidencia.
 Las specs originales (motor paralelo) están en `archive/` solo como historial.
+
+La 05 (onboarding de un solo camino) está hecha; la 06 (fuentes y registro de contactos para las entrevistas) es un borrador por validar.
