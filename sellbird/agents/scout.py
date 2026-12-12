@@ -37,6 +37,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from sellbird.brain import Brain
+from sellbird.collectors import brave as brave_mod
 from sellbird.collectors import people as people_mod
 from sellbird.collectors.discover import site_name_from_html
 from sellbird.collectors.profile import _reads_like_title, fold_accents, looks_like_challenge
@@ -1663,6 +1664,17 @@ Respond ONLY with the JSON array."""
             logger.debug(f"Team scrape failed for {domain}: {e}")
             return []
 
+        # Nobody named on the site: ask Brave Search once, within its daily cap.
+        if not team_members and brave_mod.configured(getattr(self, "env", None)):
+            try:
+                company = await self.state.get_company_by_domain(domain)
+                team_members = await brave_mod.find_owner(
+                    self.state, self.env, self.config, company_id, domain, company_name,
+                    (getattr(company, "location", "") or "").split(",")[0].strip())
+            except Exception as e:
+                logger.debug(f"Brave owner search failed for {domain}: {e}")
+                team_members = []
+
         contacts: list[Prospect] = []
         named_on_site = False
         considered = 0
@@ -1697,7 +1709,7 @@ Respond ONLY with the JSON array."""
                 title=title or ("Owner" if owner else ""),
                 seniority="c_suite" if owner else self._infer_seniority(title),
                 industry=industry,
-                source=source,
+                source="brave_search" if member.get("source") == "brave_search" else source,
                 source_url=member.get("evidence_url") or f"https://{domain}",
                 personalization_notes=signal_note,
             )

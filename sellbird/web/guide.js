@@ -660,7 +660,7 @@ window.GUIDE.screens = [
     settings: {place: 'Configuración', steps: [
       'Conecta tu correo en la tarjeta de tu proveedor (Gmail, Microsoft 365, SMTP o Instantly).',
       'Pulsa «Probar conexión» antes de guardar.',
-      'Agrega las claves de las herramientas de datos (Apify, Nimbleway).',
+      'Agrega las claves de las herramientas de datos (Apify, Nimbleway y Brave Search). La de Brave se pega en el campo «Clave de API de Brave Search» de esa tarjeta y se pulsa «Guardar herramientas de datos»; después reinicia el motor.',
       'Deja el modo en aprobación; el piloto automático solo cuando tú lo decidas.'],
      go: [['inboxes', 'Ver Buzones'], ['limits', 'Ir a Límites y reglas']]},
     controls: {place: 'Configuración', steps: [

@@ -9,6 +9,7 @@ minor versions can still change behaviour.
 
 ### Added
 
+- **Brave Search para encontrar al dueño.** Si el sitio de una empresa no nombra a nadie, Sellbird hace una búsqueda en Brave (representante legal, gerente, propietario) y guarda la persona como sugerencia, con la página de donde salió. Tope diario (`brave.max_daily_searches`, 50), una búsqueda por empresa cada 30 días, la clave solo en `.env` o en Configuración. El correo sigue el mismo camino de verificación. Ver `docs/brave.md`.
 - **Ayuda propia en cada pantalla.** «Ayuda de esta pantalla» ya no salta a la guía general: abre, ahí mismo, qué es esa pantalla, cómo se usa paso a paso, qué hace cada botón y enlaces a lo siguiente. Hay ayuda para las 33 pantallas (y una prueba que lo exige).
 - **Menú reorganizado por el camino de uso.** Hoy · Encontrar (buscar negocios, señales) · Enviar (esperan por ti, campañas, redes) · Respuestas (conversaciones, leads, textos, menciones) · Personas · Seguimiento (números, calendario, uso del modelo) · Configuración.
 - **Barrido de español en el código.** Botones, avisos, rangos de fechas, frases de estados poco comunes y la página de Ayuda; «Lo que hizo it» ahora es «Lo que hizo tu agente».
