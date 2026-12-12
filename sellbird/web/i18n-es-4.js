@@ -1016,3 +1016,84 @@ Object.assign(window.I18N_ES, {
   "Open Set up, then Engine, and click Start.": "Abre Configuración, luego Motor, y pulsa Iniciar.",
 });
 Object.assign(window.I18N_ES, {"Hide help": "Ocultar la ayuda"});
+
+// ── Texts the server builds for a company: why it fits, where it came from, why not contacted ──
+Object.assign(window.I18N_ES, {
+  "contact form only": "solo formulario de contacto", "contact form": "formulario de contacto",
+  "WhatsApp-capable mobile number": "celular con WhatsApp", "landline only": "solo línea fija", "landline": "línea fija",
+  "no way to reach yet": "aún sin forma de contactarlo", "general inbox only": "solo correo general",
+  "named contact (not a target title)": "contacto con nombre (cargo que no es el que buscas)",
+  "careers page, no matching role": "página de empleo, sin cargo que coincida",
+  "on the do-not-contact list": "está en la lista de no contactar",
+  "verified email": "correo verificado", "risky email": "correo dudoso", "guessed email": "correo adivinado",
+  "(mobile)": "(celular)", "(landline)": "(fijo)", "(invalid)": "(inválido)",
+  "discover:apify_maps": "búsqueda en Google Maps (Apify)", "discover:osm": "OpenStreetMap",
+  "discover:dataforseo_listings": "listados de DataForSEO", "discover:dataforseo_serp": "búsqueda de DataForSEO",
+  "discover:dataforseo_maps": "Google Maps (DataForSEO)", "discover:serper": "búsqueda web (Serper)",
+  "discover:tinyfish": "búsqueda web (TinyFish)", "discover:scavio_maps": "Google Maps (Scavio)",
+  "discover:scavio_search": "búsqueda web (Scavio)",
+  "Website read; Sellbird hasn't looked for contacts here yet. Turn the engine on (Set up, Engine, Start) and it will.": "Sitio web leído; Sellbird aún no ha buscado contactos aquí. Enciende el motor (Configuración, Motor, Iniciar) y lo hará.",
+  "Found by search; website not read yet": "Encontrada por búsqueda; aún no se lee su sitio web",
+  "Website read, but no named person or usable email on it.": "Sitio web leído, pero no hay una persona con nombre ni un correo utilizable.",
+  "Deliverable email found; Sellbird will write to it on a coming cycle": "Se encontró un correo entregable; Sellbird le escribirá en un próximo ciclo",
+  "Email written, waiting for your review in the Outbox": "Correo redactado, esperando tu revisión en la bandeja de salida",
+  "Staged for a campaign": "Preparada para una campaña", "On your do-not-contact list": "Está en tu lista de no contactar",
+  "Every contact here is on your do-not-contact list": "Todos los contactos de aquí están en tu lista de no contactar",
+  "A contact here asked not to be emailed": "Un contacto de aquí pidió que no le escribieran",
+  "Approved by you": "Aprobado por ti", "Drafts were rejected or blocked before sending": "Los borradores se rechazaron o se bloquearon antes de enviarse",
+  "Contacts found were not relevant (e.g. not a factory, wrong person)": "Los contactos encontrados no eran relevantes (por ejemplo, no era la persona indicada)",
+  "Only a risky (catch-all) email, which your rules don't send to. Try phone, LinkedIn or the cold-email domain later.": "Solo hay un correo dudoso (que acepta todo), al que tus reglas no envían. Prueba por teléfono, LinkedIn o más adelante.",
+  "Sellbird couldn't write a draft after several tries; see the log, and fix the cause to retry": "Sellbird no pudo redactar un borrador tras varios intentos; mira el registro y corrige la causa para reintentar",
+  "Try phone, LinkedIn or a contact database.": "Prueba por teléfono, LinkedIn o una base de contactos.",
+  "Queued": "En cola", "Ready": "Lista", "Not contacted": "Sin contactar", "Approved": "Aprobada",
+});
+window.I18N_ES_PATTERNS.push(
+  [/^sector: (.+)$/, (m) => 'sector: ' + m[1]],
+  [/^decision maker: (.+)$/, (m) => 'decisor: ' + m[1]],
+  [/^hiring: (.+)$/, (m) => 'contratando: ' + m[1]],
+  [/^Found via (.+)$/, (m) => { const s = window.translateText(m[1]); return 'Encontrada vía ' + s; }],
+  [/^Found (.+), but no valid email \(address guessed or rejected by the verifier\)\.$/, (m) => 'Se encontró ' + m[1] + ', pero sin correo válido (dirección adivinada o rechazada por el verificador).'],
+  [/^Approved by you; first send due (.+)$/, (m) => 'Aprobado por ti; primer envío previsto el ' + m[1]],
+);
+Object.assign(window.I18N_ES, {
+  "Fit (0-100)": "Encaje (0-100)",
+  "Company fit, 0-100: sector 20, decision maker 30, reachability 25, buying signal 25. Hover a score for why.": "Encaje de la empresa, de 0 a 100: sector 20, decisor 30, facilidad de contacto 25, señal de compra 25. Pasa el cursor sobre la nota para ver por qué.",
+  "Then Sellbird looks for the owner and a verified email, which makes the fit score go up.": "Después Sellbird busca al dueño y un correo verificado, y así sube la nota de encaje.",
+  "Turn the engine on": "Encender el motor", "1 company is not processed yet.": "1 empresa aún sin procesar.",
+  "{n} companies are not processed yet.": "{n} empresas aún sin procesar.",
+});
+window.I18N_ES_PATTERNS.push([/^(\d+) still need their website read \(free\)\.$/, (m) => m[1] + ' aún necesitan que se lea su sitio web (gratis).']);
+
+Object.assign(window.I18N_ES, {
+  "Turn the engine on (Set up, Engine, Start) and it will.": "Enciende el motor (Configuración, Motor, Iniciar) y lo hará.",
+  "disqualifiers": "descalificadores", "min": "mín.", "max": "máx.",
+  "for example organic rank 11 to 30; leave a side blank for no limit": "por ejemplo posición orgánica 11 a 30; deja un lado en blanco para no poner límite",
+  "Choose who to look for": "Elige a quién buscar",
+});
+(function () {
+  const ST = {new: 'nuevo', talking: 'conversando', 'meeting booked': 'reunión agendada', proposal: 'propuesta', won: 'ganada', lost: 'perdida'};
+  const stage = (s) => ST[s] || null;
+  const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+  const up = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  window.I18N_ES_PATTERNS.push(
+    [/^\. (\d+) steps? (?:are|is) left before it can send\.$/, (m) => '. ' + (m[1] === '1' ? 'Falta 1 paso' : 'Faltan ' + m[1] + ' pasos') + ' antes de poder enviar.'],
+    [/^Looking for: (\d+) signals?$/, (m) => 'Buscando: ' + m[1] + (m[1] === '1' ? ' señal' : ' señales')],
+    [/^([A-Z_]+) (min|max)$/, (m) => m[1] + (m[2] === 'min' ? ' mínimo' : ' máximo')],
+    [/^(Moved|Your agent moved|You moved) (.+) to (new|talking|meeting booked|proposal|won|lost)(?: \u00b7 (.+))?$/,
+      (m) => (m[1] === 'Moved' ? 'Movió a ' : m[1] === 'You moved' ? 'Moviste a ' : 'Tu agente movió a ') + m[2] + ' a ' + stage(m[3]) +
+        (m[4] ? ' \u00b7 ' + (window.translateText(m[4])) : '')],
+    [/^\u00b7 (.+)$/, (m) => { const t = window.translateText(m[1]); return t === m[1] && !window.hasSpanish(m[1]) ? null : '\u00b7 ' + t; }],
+    [/^([A-Z][^.,]*(?:, [a-z][^.,]*){1,3})$/, (m) => {
+      const parts = m[1].split(', ');
+      const out = [];
+      for (let i = 0; i < parts.length; i++) {
+        const k = i ? up(parts[i]) : parts[i];
+        if (!window.hasSpanish(k)) return null;
+        const t = window.translateText(k);
+        out.push(i ? low(t) : t);
+      }
+      return out.join(', ');
+    }],
+  );
+})();
+Object.assign(window.I18N_ES, {"client ID isn't real": "el ID de cliente no es real"});

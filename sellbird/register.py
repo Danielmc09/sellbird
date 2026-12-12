@@ -96,7 +96,8 @@ def company_status(company: dict, prospects: list[dict], outbox: list[dict],
     if company.get("prospects_checked_at"):
         return "Not contacted", "Website read, but no named person or usable email on it." + form
     if company.get("profile_checked_at"):
-        return "Not processed yet", "Website read; Sellbird hasn't looked for contacts here yet." + form
+        return "Not processed yet", ("Website read; Sellbird hasn't looked for contacts here yet. "
+                                    "Turn the engine on (Set up, Engine, Start) and it will.") + form
     return "Not processed yet", "Found by search; website not read yet"
 
 

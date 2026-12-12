@@ -2997,8 +2997,17 @@ function renderCompaniesPage(page) {
   const pages = Math.max(1, Math.ceil(data.length / COMPANIES_PER_PAGE));
   _companiesPage = Math.min(Math.max(0, page), pages - 1);
   const start = _companiesPage * COMPANIES_PER_PAGE;
-  let html = '<div class="table-card"><table class="nowrap"><thead><tr><th>Company</th>' +
-    '<th title="Company fit, 0-100: sector, decision maker, reachability, buying signal. Hover a score for why.">Fit</th>' +
+  const waiting = data.filter(c => c.register_status === 'Not processed yet');
+  const unread = waiting.filter(c => /^Found by search/.test(c.register_why || '')).length;
+  let html = !waiting.length ? '' : '<div class="notice wait" id="companies-next"><b>' + waiting.length +
+    (waiting.length === 1 ? ' company is not processed yet' : ' companies are not processed yet') + '.</b> ' +
+    (unread ? unread + ' still need their website read (free). ' : '') +
+    'Then Sellbird looks for the owner and a verified email, which makes the fit score go up.' +
+    '<div class="screen-help-go">' +
+    (unread ? '<button type="button" class="btn btn-sm btn-primary" onclick="goTab(\'discover\')">Read their sites</button>' : '') +
+    '<button type="button" class="btn btn-sm btn-secondary" onclick="goTab(\'controls\')">Turn the engine on</button></div></div>';
+  html += '<div class="table-card"><table class="nowrap"><thead><tr><th>Company</th>' +
+    '<th title="Company fit, 0-100: sector 20, decision maker 30, reachability 25, buying signal 25. Hover a score for why.">Fit (0-100)</th>' +
     '<th title="Hover a status for why the company was or wasn\'t contacted">Status</th>' +
     '<th>Industry</th><th>Location</th>' +
     '<th title="How to reach them: WhatsApp number, landline, emails from their site, Instagram">Reach</th>' +
@@ -3066,9 +3075,10 @@ function companyInfoCard(company, profile) {
     row('Website', link(website, c.domain || website)) +
     row('Sector', escHtml(c.industry)) +
     row('Area', escHtml(c.location)) +
-    row('Why selected', escHtml(reg.why_selected || (company.fit_reasons || []).join(' · '))) +
+    row('Why selected', (reg.why_selected || (company.fit_reasons || []).join(' · ')).split('; ').filter(Boolean)
+      .map(x => '<span class="why-part">' + escHtml(x) + '</span>').join('<br>')) +
     row('Status', '<b>' + escHtml(reg.status || company.register_status || '') + '</b>' +
-      (reg.why_not_contacted || company.register_why ? ': ' + escHtml(reg.why_not_contacted || company.register_why) : '')) +
+      (reg.why_not_contacted || company.register_why ? '<br><span class="why-part">' + escHtml(reg.why_not_contacted || company.register_why) + '</span>' : '')) +
     row('Phone', escHtml(reg.phone || '') + (reg.phone_type ? ' <span class="muted">(' + escHtml(reg.phone_type.toLowerCase()) + ')</span>' : '')) +
     row('WhatsApp', escHtml(reg.whatsapp || '') +
       (reg.whatsapp_button === 'yes' ? ' <span class="muted">· WhatsApp button on their site</span>' : '')) +
