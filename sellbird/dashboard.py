@@ -262,6 +262,14 @@ _SETUP_FIX = {
 }
 
 
+@app.get("/api/build")
+async def get_build():
+    """When the panel's files were last written: tells you which build you are looking at."""
+    newest = max((p.stat().st_mtime for p in WEB_DIR.glob("*") if p.is_file()), default=0)
+    from datetime import timezone
+    return {"built": datetime.fromtimestamp(newest, timezone.utc).isoformat() if newest else ""}
+
+
 @app.get("/api/setup-status")
 async def get_setup_status():
     """Check what's configured and what still needs setup."""

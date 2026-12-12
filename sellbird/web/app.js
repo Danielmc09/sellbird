@@ -405,6 +405,9 @@ function actionText(a) {
     case 'text_blocked': return 'Held a text: the consent check said no';
     case 'text_opt_out': return 'A number replied STOP' + (d.cancelled ? ' · ' + n(d.cancelled, 'queued text', 'queued texts') + ' cancelled' : '');
     case 'consent_recorded': return 'You recorded consent · ' + escHtml(d.channel === 'call' ? 'calls' : d.channel === 'whatsapp' ? 'WhatsApp' : 'texts') + ' · ' + escHtml(d.status === 'granted' ? 'yes' : 'taken back');
+    case 'contact_logged': return 'You noted a contact · ' + escHtml(String(d.channel || '').replace(/_/g, ' ')) + ' · ' + escHtml(String(d.outcome || '').replace(/_/g, ' '));
+    case 'contact_added': return d.new_person ? 'You added a person by hand' : 'You updated a person you added by hand';
+    case 'whatsapp_manual': return 'You sent a first WhatsApp by hand';
     case 'meeting_booked': return 'Meeting booked' + (d.cancelled ? ' · ' + n(d.cancelled, 'queued email', 'queued emails') + ' cancelled' : '');
     case 'agent_connect': {
       const name = own({'claude': 'Claude Code', 'claude-desktop': 'Claude desktop', 'codex': 'Codex'}, d.agent) || 'an agent';
@@ -2460,12 +2463,19 @@ async function loadOutbox() {
   // Only once there is mail to warn about: a fresh install sends nothing.
   const anyMail = pending.length || (data.approved || []).length || (data.sent || []).length;
   if (data.compliance_notice && anyMail) {
+    const note = data.compliance_notice;
+    const needPostal = /postal_address/.test(note.split(/Mercado |Market /)[0]);
+    const missing = [needPostal ? 'a postal address' : '',
+      /opt_out_line/.test(note.split(/Mercado |Market /)[0]) ? 'a way to opt out' : ''].filter(Boolean);
+    const market = (note.match(/(?:Mercado|Market) [\s\S]*$/) || [''])[0];
     banner.innerHTML +=
-      '<div class="banner wait">' + icon('alert') + '<div><b>Add your postal address</b>' +
-        '<p>' + escHtml('Cold emails are going out without ' + [/postal_address/.test(data.compliance_notice) ? 'a postal address' : '',
-          /opt_out_line/.test(data.compliance_notice) ? 'a way to opt out' : ''].filter(Boolean).join(' or ') +
-          '. US law (CAN-SPAM) asks for both in every cold email.') + '</p>' +
-        '<div class="banner-acts">' + fixBtn('Add your address', 'company', 'co-c-address', 'btn-primary') + '</div></div></div>';
+      '<div class="banner wait">' + icon('alert') + '<div><b>' +
+        (needPostal ? 'Add your postal address' : missing.length ? 'Add a way to opt out' : 'Complete your email footer') + '</b>' +
+        (missing.length ? '<p>' + escHtml('Cold emails are going out without ' + missing.join(' or ') + '.' +
+          (/CAN-SPAM/.test(note) ? ' US law (CAN-SPAM) asks for both in every cold email.' : '')) + '</p>' : '') +
+        (market ? '<p>' + escHtml(market) + '</p>' : '') +
+        (needPostal ? '<div class="banner-acts">' + fixBtn('Add your address', 'company', 'co-c-address', 'btn-primary') + '</div>' : '') +
+        '</div></div>';
   }
 
   outboxLog();
@@ -4562,7 +4572,8 @@ async function loadSetup() {
   _suite = suite;
   if (!today && !engine) { el.innerHTML = offlineState(); return; }
   if (today && !today.error) { applyCounts(today); _todayStats = today.stats || {}; }
-  el.innerHTML = setupHtml(_todayStats, engine, mode, setup);
+  el.innerHTML = setupHtml(_todayStats, engine, mode, setup) + '<p class="build-note" id="build-note"></p>';
+  loadBuildNote();
   applyTheme(currentTheme());
   watchSetupIndex();
   if (!_report) await loadAgentReport();
@@ -6704,4 +6715,13 @@ async function ivLog() {
      note: document.getElementById('ivp-note').value});
   if (res && res.success) showToast('Noted.', 'success'); else showToast(failMsg(res, 'Could not record it.'), 'error');
   loadPerson();
+}
+
+// Which build of the panel is this? Useful when a fix does not seem to show up.
+async function loadBuildNote() {
+  const el = document.getElementById('build-note');
+  const d = await api('/api/build');
+  if (!el || !d || !d.built) return;
+  el.innerHTML = '<span>Panel built on</span> <time>' + formatDate(d.built) + '</time> · ' +
+    '<span>If you do not see a recent change, rebuild the image and reload the page with Ctrl+Shift+R.</span>';
 }
