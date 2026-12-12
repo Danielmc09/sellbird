@@ -138,7 +138,7 @@ async def build_register(query_db, config, company_id: str | None = None) -> lis
         sector, area = c.get("industry") or "", c.get("location") or ""
         phone, ptype, whatsapp = phones_for(c, obs)
         if whatsapp and status in ("Not contacted", "Not processed yet"):
-            why += " WhatsApp number on file (Sellbird doesn't message WhatsApp yet)."
+            why += " WhatsApp number on file: you can write to them from their page."
         found = f"Found via {c['source']}" if c.get("source") else ""
         rows.append({
             # id and fit_reasons are for the dashboard; the CSV leaves them out.

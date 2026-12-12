@@ -262,6 +262,14 @@ _SETUP_FIX = {
 }
 
 
+@app.get("/api/build")
+async def get_build():
+    """When the panel's files were last written: tells you which build you are looking at."""
+    newest = max((p.stat().st_mtime for p in WEB_DIR.glob("*") if p.is_file()), default=0)
+    from datetime import timezone
+    return {"built": datetime.fromtimestamp(newest, timezone.utc).isoformat() if newest else ""}
+
+
 @app.get("/api/setup-status")
 async def get_setup_status():
     """Check what's configured and what still needs setup."""
@@ -506,7 +514,7 @@ async def get_suite():
                 part("Warmup", "Keeps your mailbox out of spam, and tells you when it is ready.",
                      "on" if warmup else "set", "today"),
             ]},
-            {"name": "Outbound", "parts": [
+            {"name": "Finding and sending", "parts": [
                 part("Find customers", "Searches for businesses that fit, free from OpenStreetMap or from a paid source.",
                      "on" if companies else "set", "discover", f"{companies} found" if companies else ""),
                 part("Signals", "What makes a business worth writing to now. Nothing is collected until you confirm it.",
@@ -517,7 +525,7 @@ async def get_suite():
                 part("Social posts", "Your agent drafts posts from your playbooks, for you to approve and post.",
                      "on" if social_on else "off", "social", f"{social_on} playbooks on" if social_on else ""),
             ]},
-            {"name": "Inbound", "parts": [
+            {"name": "Replies and leads", "parts": [
                 part("Leads from your forms", "Your form's emails become leads, each with a first answer drafted.",
                      "on" if form_senders or leads else "set", "leads",
                      f"{leads} so far" if leads else "List your form's sender address"),

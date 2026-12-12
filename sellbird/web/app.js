@@ -405,6 +405,9 @@ function actionText(a) {
     case 'text_blocked': return 'Held a text: the consent check said no';
     case 'text_opt_out': return 'A number replied STOP' + (d.cancelled ? ' · ' + n(d.cancelled, 'queued text', 'queued texts') + ' cancelled' : '');
     case 'consent_recorded': return 'You recorded consent · ' + escHtml(d.channel === 'call' ? 'calls' : d.channel === 'whatsapp' ? 'WhatsApp' : 'texts') + ' · ' + escHtml(d.status === 'granted' ? 'yes' : 'taken back');
+    case 'contact_logged': return 'You noted a contact · ' + escHtml(String(d.channel || '').replace(/_/g, ' ')) + ' · ' + escHtml(String(d.outcome || '').replace(/_/g, ' '));
+    case 'contact_added': return d.new_person ? 'You added a person by hand' : 'You updated a person you added by hand';
+    case 'whatsapp_manual': return 'You sent a first WhatsApp by hand';
     case 'meeting_booked': return 'Meeting booked' + (d.cancelled ? ' · ' + n(d.cancelled, 'queued email', 'queued emails') + ' cancelled' : '');
     case 'agent_connect': {
       const name = own({'claude': 'Claude Code', 'claude-desktop': 'Claude desktop', 'codex': 'Codex'}, d.agent) || 'an agent';
@@ -544,19 +547,20 @@ function toggleVisibility(inputId) {
 
 // ── Tabs ──
 
-// Seven places in the dock. Each screen belongs to one place: a place with
+// Seven places in the dock, in the order work really goes: Today, Find, Send,
+// Replies, People, Follow-up, Set up. Each screen belongs to one place: a place with
 // several views shows them as quiet tabs (Outbound, Inbound, People,
 // Numbers), and Set up is a list that opens each of its screens with a way back.
 const SCREENS = {
   today:         {place: 'today'},
   stat:          {place: 'today', parent: 'today'},
   log:           {place: 'today', parent: 'today'},
+  discover:      {place: 'find', pill: 'Find businesses'},
+  signals:       {place: 'find', pill: 'Signals', count: 'nav-signals'},
   outbox:        {place: 'outbound', pill: 'Waiting for you', count: 'nav-outbox'},
-  conversations: {place: 'outbound', pill: 'Replies', count: 'nav-conversations'},
   campaigns:     {place: 'outbound', pill: 'Campaigns'},
-  discover:      {place: 'outbound', pill: 'Find businesses'},
-  signals:       {place: 'outbound', pill: 'Signals', count: 'nav-signals'},
   social:        {place: 'outbound', pill: 'Social', count: 'nav-social'},
+  conversations: {place: 'inbound', pill: 'Conversations', count: 'nav-conversations'},
   leads:         {place: 'inbound', pill: 'Leads', count: 'nav-leads'},
   texts:         {place: 'inbound', pill: 'Texts', count: 'nav-texts'},
   mentions:      {place: 'inbound', pill: 'Mentions', count: 'nav-mentions'},
@@ -564,8 +568,8 @@ const SCREENS = {
   prospects:     {place: 'people', pill: 'People'},
   companies:     {place: 'people', pill: 'Companies'},
   person:        {place: 'people', parent: 'prospects'},
-  calendar:      {place: 'calendar'},
   numbers:       {place: 'numbers', pill: 'Overview'},
+  calendar:      {place: 'numbers', pill: 'Calendar'},
   usage:         {place: 'numbers', pill: 'Model usage'},
   setup:         {place: 'setup'},
   suite:         {place: 'setup', parent: 'setup'},
@@ -584,7 +588,7 @@ const SCREENS = {
   guide:         {place: 'setup', parent: 'setup'},
 };
 // The dock's own names, and the old tab names links may still carry.
-const SCREEN_ALIASES = {outbound: 'outbox', inbound: 'leads', inbox: 'conversations', people: 'prospects',
+const SCREEN_ALIASES = {find: 'discover', outbound: 'outbox', inbound: 'conversations', inbox: 'conversations', people: 'prospects',
                         contacts: 'prospects', replies: 'conversations'};
 // Screens that are one decision or one form stay chat width.
 const CARD_SCREENS = ['company', 'settings', 'controls', 'help', 'guide'];
@@ -635,14 +639,55 @@ function renderScreenNav(id) {
         SCREENS[k].count + '">' + (_counts[SCREENS[k].count] > 0 ? _counts[SCREENS[k].count] : '') + '</span>' : '') +
       '</button>').join('') + '</div>';
   }
-  if (id !== 'guide' && window.GUIDE && (window.GUIDE.screens || []).some(x => x.s === id)) {
-    html += '<button type="button" class="back guide-help" onclick="openGuideFor(' + jsq(id) + ')">Help for this screen</button>';
+  const hasHelp = id !== 'guide' && window.GUIDE && (window.GUIDE.screens || []).some(x => x.s === id);
+  if (hasHelp) {
+    html += '<button type="button" class="back guide-help" id="screen-help-btn" aria-expanded="false" aria-controls="screen-help" ' +
+      'onclick="toggleScreenHelp(' + jsq(id) + ')">Help for this screen</button>';
   }
   el.innerHTML = html;
   // A way back goes above the page head; a place's views go under its answer.
   const head = document.querySelector('#' + id + ' .section-head, #' + id + ' .person-head');
   if (head && !s.parent && s.pill) head.after(el);
   else if (head) head.before(el);
+  // The help for this screen sits right under its heading, closed until asked for.
+  let help = document.getElementById('screen-help');
+  if (!help) {
+    help = document.createElement('section');
+    help.id = 'screen-help';
+    help.className = 'screen-help';
+    help.setAttribute('aria-label', 'Help for this screen');
+  }
+  help.hidden = true;
+  help.innerHTML = '';
+  if (hasHelp) (head && !(s.parent || !s.pill) ? el : head || el).after(help);
+  else help.remove();
+}
+
+// The help written for this one screen: what it is for, the steps, every button,
+// and links straight to the next thing to do. Content lives in guide.js.
+function toggleScreenHelp(id) {
+  const help = document.getElementById('screen-help');
+  const btn = document.getElementById('screen-help-btn');
+  const sc = ((window.GUIDE || {}).screens || []).find(x => x.s === id);
+  if (!help || !sc) return;
+  const open = help.hidden;
+  if (open) {
+    const e = escHtml;
+    help.innerHTML = '<h2>' + e(sc.t) + '</h2>' +
+      (sc.place ? '<p class="screen-help-where">En el menú: <b>' + e(sc.place) + '</b></p>' : '') +
+      '<p><b>Para qué sirve.</b> ' + e(sc.what) + '</p>' +
+      (sc.steps && sc.steps.length ? '<p><b>Cómo se usa, paso a paso</b></p><ol>' + sc.steps.map(x => '<li>' + e(x) + '</li>').join('') + '</ol>' : '') +
+      (sc.b && sc.b.length ? '<p><b>Qué hace cada botón</b></p><ul>' + sc.b.map(x => '<li><b>' + e(x[0]) + ':</b> ' + e(x[1]) + '</li>').join('') + '</ul>' : '') +
+      '<div class="screen-help-go">' + (sc.go || []).map(g =>
+        '<button type="button" class="btn btn-sm btn-secondary" onclick="goTab(' + jsq(g[0]) + ')">' + e(g[1]) + '</button>').join('') +
+      '<button type="button" class="btn btn-sm btn-ghost" onclick="openGuideFor(' + jsq(id) + ')">Ver la guía completa</button></div>';
+  }
+  help.hidden = !open;
+  if (btn) {
+    btn.setAttribute('aria-expanded', String(open));
+    btn.textContent = open ? 'Hide help' : 'Help for this screen';
+  }
+  if (open) help.scrollIntoView({block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 
 const _scrollAt = {};   // where each screen was scrolled to, for Back
@@ -695,7 +740,7 @@ function showTab(id, opts) {
 // view that place was last on.
 function goTab(id) {
   const key = String(id || '').toLowerCase();
-  const place = ['outbound', 'inbound', 'people', 'numbers'].includes(key) ? key : null;
+  const place = ['find', 'outbound', 'inbound', 'people', 'numbers'].includes(key) ? key : null;
   showTab(place && _lastScreen[place] ? _lastScreen[place] : id);
 }
 
@@ -846,8 +891,9 @@ function applyCounts(data) {
   navCount('nav-mentions', st.mentions_new || 0);
   navCount('nav-signals', st.signals_proposed || 0);
   navCount('nav-social', st.social_waiting || 0);
-  navCount('nav-outbound', (st.outbox_pending || 0) + (st.needs_human || 0) + (st.social_waiting || 0));
-  navCount('nav-inbound', (st.leads_needing_you || 0) + (st.mentions_new || 0));
+  navCount('nav-find', st.signals_proposed || 0);
+  navCount('nav-outbound', (st.outbox_pending || 0) + (st.social_waiting || 0));
+  navCount('nav-inbound', (st.needs_human || 0) + (st.leads_needing_you || 0) + (st.mentions_new || 0));
 }
 
 // ── Live status: the "what's happening?" answer, kept on screen ──
@@ -2460,12 +2506,19 @@ async function loadOutbox() {
   // Only once there is mail to warn about: a fresh install sends nothing.
   const anyMail = pending.length || (data.approved || []).length || (data.sent || []).length;
   if (data.compliance_notice && anyMail) {
+    const note = data.compliance_notice;
+    const needPostal = /postal_address/.test(note.split(/Mercado |Market /)[0]);
+    const missing = [needPostal ? 'a postal address' : '',
+      /opt_out_line/.test(note.split(/Mercado |Market /)[0]) ? 'a way to opt out' : ''].filter(Boolean);
+    const market = (note.match(/(?:Mercado|Market) [\s\S]*$/) || [''])[0];
     banner.innerHTML +=
-      '<div class="banner wait">' + icon('alert') + '<div><b>Add your postal address</b>' +
-        '<p>' + escHtml('Cold emails are going out without ' + [/postal_address/.test(data.compliance_notice) ? 'a postal address' : '',
-          /opt_out_line/.test(data.compliance_notice) ? 'a way to opt out' : ''].filter(Boolean).join(' or ') +
-          '. US law (CAN-SPAM) asks for both in every cold email.') + '</p>' +
-        '<div class="banner-acts">' + fixBtn('Add your address', 'company', 'co-c-address', 'btn-primary') + '</div></div></div>';
+      '<div class="banner wait">' + icon('alert') + '<div><b>' +
+        (needPostal ? 'Add your postal address' : missing.length ? 'Add a way to opt out' : 'Complete your email footer') + '</b>' +
+        (missing.length ? '<p>' + escHtml('Cold emails are going out without ' + missing.join(' or ') + '.' +
+          (/CAN-SPAM/.test(note) ? ' US law (CAN-SPAM) asks for both in every cold email.' : '')) + '</p>' : '') +
+        (market ? '<p>' + escHtml(market) + '</p>' : '') +
+        (needPostal ? '<div class="banner-acts">' + fixBtn('Add your address', 'company', 'co-c-address', 'btn-primary') + '</div>' : '') +
+        '</div></div>';
   }
 
   outboxLog();
@@ -2888,7 +2941,7 @@ function outboxAnswer(pending) {
       ? agentWho() + ' wrote ' + plural(pending, 'email', 'emails') + ' that ' + (pending === 1 ? 'is' : 'are') +
         ' waiting for you. Each one says why that person, so you can decide in a minute.'
       : 'Nothing is waiting for you. ' + agentName() + ' adds drafts here as it writes them.',
-    'Outbound');
+    'Waiting for you');
 }
 
 async function outboxApproveAll() {
@@ -4562,7 +4615,8 @@ async function loadSetup() {
   _suite = suite;
   if (!today && !engine) { el.innerHTML = offlineState(); return; }
   if (today && !today.error) { applyCounts(today); _todayStats = today.stats || {}; }
-  el.innerHTML = setupHtml(_todayStats, engine, mode, setup);
+  el.innerHTML = setupHtml(_todayStats, engine, mode, setup) + '<p class="build-note" id="build-note"></p>';
+  loadBuildNote();
   applyTheme(currentTheme());
   watchSetupIndex();
   if (!_report) await loadAgentReport();
@@ -4739,7 +4793,7 @@ async function loadLeads() {
       ? plural(open.length, 'person is', 'people are') + ' waiting for an answer.' +
         (drafted ? ' ' + agentWho() + ' drafted ' + plural(drafted, 'answer', 'answers') + '; each waits for your OK.' : '')
       : 'Nobody is waiting for an answer. A form fill or a lead your agent adds shows up here.',
-    'Inbound');
+    'Leads');
   const file = escHtml(d.config_file || 'sellbird.yaml');
   const setup = inboundStepsHtml(d, file);
   const ready = d.reads_inbox && !!d.last_form_lead;
@@ -5436,7 +5490,7 @@ function limitsHtml(d) {
               : 'Off. Every email, first, follow-up or reply, waits in the Outbox for you.') + '</p></div>' +
         (auto ? '<button class="btn btn-secondary btn-sm" onclick="limitsAutopilotOff()">Turn off</button>'
               : '<span class="tag good">Off</span>') + '</div>' +
-      r('Texts', 'Never. Every text waits for you under Inbound, Texts.', 'Never', 'good') +
+      r('Texts', 'Never. Every text waits for you under Replies, Texts.', 'Never', 'good') +
       r('Anything your agent writes', 'Never on its own say-so. It can draft and propose. It cannot approve, send or resume.', 'Never', 'good') +
       '<p class="w-f">' + (auto ? 'Turning autopilot off works at once.' : 'Autopilot is turned on under <b>Sending and keys</b>, by typing its name.') +
       ' There is no other rule that sends without you.</p></div></section>' +
@@ -5531,7 +5585,7 @@ function agentHtml(d) {
        'Take anyone off the never-email or do-not-contact lists', 'Read or change a key, a password or a setting',
        'Switch its own access back on'].map(x => r(x, '', 'Yours', 'good')).join('') +
       '<p class="w-f">This is a fixed list in the code, not a setting. A new feature is yours alone until it is added to the agent\'s list.</p></div></section>' +
-    '<section class="sec span"><h2>What it did</h2><div class="w">' +
+    '<section class="sec span"><h2>What your agent did</h2><div class="w">' +
       (log || '<div class="row"><div class="grow"><p class="t">Nothing yet</p><p class="s">Every call your agent makes shows up here, including the ones Sellbird refused.</p></div></div>') +
       '<p class="w-f">The newest 100. What it asked for and how it ended; never the contents.</p></div></section></div>';
 }
@@ -6571,9 +6625,10 @@ function renderGuide() {
     '<a href="#" onclick="guideJump(\'g-screens\');return false">8. Pantalla por pantalla</a></nav>';
   html += '<div class="help-section" id="g-screens"><h2>8. Pantalla por pantalla: cada botón</h2>' +
     '<p>Aquí está cada pantalla del panel, para qué sirve y qué hace cada botón. El botón «Abrir» te lleva directo a esa pantalla; ' +
-    'y en cada pantalla hay un enlace «Ayuda de esta pantalla» que vuelve aquí.</p>' + (G.screens || []).map(sc =>
+    'y en cada pantalla hay un enlace «Ayuda de esta pantalla» que abre, ahí mismo, la ayuda de esa pantalla.</p>' + (G.screens || []).map(sc =>
     '<details class="guide-item" id="gs-' + sc.s + '"><summary>' + e(sc.t) + '</summary><div class="faq-body">' +
     '<p><b>Para qué sirve.</b> ' + e(sc.what) + '</p>' +
+    (sc.steps && sc.steps.length ? '<p><b>Cómo se usa, paso a paso</b></p><ol>' + sc.steps.map(x => '<li>' + e(x) + '</li>').join('') + '</ol>' : '') +
     (sc.b.length ? '<p><b>Qué hace cada botón</b></p><ul>' + sc.b.map(x => '<li><b>' + e(x[0]) + ':</b> ' + e(x[1]) + '</li>').join('') + '</ul>' : '') +
     '<p><button type="button" class="btn btn-sm btn-secondary" onclick="goTab(' + jsq(sc.s) + ')">Abrir ' + e(sc.t) + '</button></p>' +
     '</div></details>').join('') + '</div>';
@@ -6704,4 +6759,13 @@ async function ivLog() {
      note: document.getElementById('ivp-note').value});
   if (res && res.success) showToast('Noted.', 'success'); else showToast(failMsg(res, 'Could not record it.'), 'error');
   loadPerson();
+}
+
+// Which build of the panel is this? Useful when a fix does not seem to show up.
+async function loadBuildNote() {
+  const el = document.getElementById('build-note');
+  const d = await api('/api/build');
+  if (!el || !d || !d.built) return;
+  el.innerHTML = '<span>Panel built on</span> <time>' + formatDate(d.built) + '</time> · ' +
+    '<span>If you do not see a recent change, rebuild the image and reload the page with Ctrl+Shift+R.</span>';
 }

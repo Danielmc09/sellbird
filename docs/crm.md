@@ -83,7 +83,7 @@ docker compose -f docker-compose.crm.yml exec crm sellbird market apply mx
 docker compose -f docker-compose.crm.yml exec crm sellbird market apply co --city "Bogotá;Cali"
 ```
 
-También en el dashboard: Salientes → Buscar negocios → tarjeta **Mercado**. Aplicar un mercado
+También en el dashboard: Encontrar → Buscar negocios → tarjeta **Mercado**. Aplicar un mercado
 reemplaza las ciudades y los términos de búsqueda, fija el país de Apify y de los teléfonos, y el
 idioma; no toca la lista de no contactar. Colombia además fija la **ventana de envío**: correo en frío de lunes a viernes 09:00-18:00, sábados hasta la 1 p. m. y sin festivos (los calcula Sellbird según la Ley Emiliani, sin listas por año); los demás mercados no cambian el envío. Para un país nuevo, copia `markets/co.yaml`
 a `markets/<codigo>.yaml`, cambia los datos y reconstruye la imagen. Las normas (`notes`) son un
@@ -92,7 +92,7 @@ recordatorio, no asesoría legal: revísalas con tu abogado.
 
 ## Conectar el correo (sin Google Cloud)
 
-Salientes → Configuración → Envío y claves → **Buzón SMTP + IMAP**: elige tu proveedor (Gmail/Workspace,
+Configuración → Envío y claves → **Buzón SMTP + IMAP**: elige tu proveedor (Gmail/Workspace,
 Zoho, Fastmail, Yahoo), pega tu correo y una **contraseña de aplicación** (el texto de ayuda dice dónde
 crearla) y pulsa **Probar conexión**. No envía nada: solo comprueba el envío (SMTP) y la lectura de
 respuestas (IMAP) y te dice qué falla. Cuando salga bien, **Guardar SMTP**. Todo correo sigue esperando tu
@@ -132,7 +132,7 @@ whatsapp:
       preview: "Hola {{1}}, vi tu inmobiliaria y ..."
 ```
 
-3. Reglas que el código aplica siempre: cada mensaje espera tu aprobación (Entrantes → Textos); solo va a quien
+3. Reglas que el código aplica siempre: cada mensaje espera tu aprobación (Respuestas → Textos); solo va a quien
    dio su sí o escribió primero; nunca a quien pidió parar ("baja", "STOP"…); nunca en horas tranquilas; y fuera de
    las 24 h desde su último mensaje solo sale una plantilla aprobada. El primer contacto en frío por WhatsApp
    no sale sin un sí registrado (Configuración → Textos y consentimiento, canal WhatsApp).

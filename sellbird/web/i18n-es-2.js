@@ -117,7 +117,7 @@ Object.assign(window.I18N_ES, {
   'One press stops every email and text. Your agent can press it too. Only you can undo it.': 'Un clic detiene todos los correos y textos. Tu agente también puede pulsarlo. Solo tú puedes deshacerlo.',
   'What sends on its own': 'Qué se envía solo', 'Email autopilot': 'Piloto automático de correo',
   'Off. Every email, first, follow-up or reply, waits in the Outbox for you.': 'Apagado. Cada correo, primero, seguimiento o respuesta, espera en la bandeja de salida.',
-  'Never. Every text waits for you under Inbound, Texts.': 'Nunca. Cada texto te espera en Entrantes, Textos.', 'Never': 'Nunca',
+  'Never. Every text waits for you under Replies, Texts.': 'Nunca. Cada texto te espera en Respuestas, Textos.', 'Never': 'Nunca',
   'Anything your agent writes': 'Todo lo que escribe tu agente', 'Email limits': 'Límites de correo', 'Emails a day': 'Correos por día',
   'Across every inbox.': 'Entre todos los buzones.', 'Per inbox, a day': 'Por buzón, al día', 'A new inbox ramps up to this.': 'Un buzón nuevo sube poco a poco hasta esto.',
   'Bounce limit': 'Límite de rebotes', 'Past this share of bounces, all sending pauses by itself.': 'Al pasar este porcentaje de rebotes, todo el envío se pausa solo.',

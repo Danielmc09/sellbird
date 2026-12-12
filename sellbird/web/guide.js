@@ -38,14 +38,14 @@ window.GUIDE = {
           what: 'El menú de abajo tiene siete lugares. Cada uno agrupa pantallas relacionadas.',
           steps: [
             'Hoy: lo que necesita tu decisión ahora y tu camino de configuración.',
-            'Salientes: todo lo que sale: esperan por ti (aprobar), respuestas, campañas, buscar negocios, señales y redes.',
-            'Entrantes: lo que llega a ti: leads de formularios, textos y menciones de tu marca.',
+            'Encontrar: buscar negocios que encajan con tu cliente ideal y elegir las señales que cuentan.',
+            'Enviar: lo que sale de tu mano: los correos que esperan tu aprobación, las campañas y las publicaciones en redes.',
+            'Respuestas: lo que vuelve a ti: las conversaciones con quien te respondió, los leads de formularios, los textos y las menciones de tu marca.',
             'Personas: cada contacto y cada empresa, con su historia.',
-            'Calendario: reuniones agendadas y seguimientos.',
-            'Números: resultados y uso del modelo (cuánto de tu plan de Claude se gasta).',
+            'Seguimiento: cómo va todo: el resumen de números, el calendario de envíos y reuniones, y el uso del modelo (cuánto de tu plan de Claude se gasta).',
             'Configuración: conectar correo, claves, límites, tu empresa, tu agente y esta guía.',
           ],
-          example: 'Regla útil: si algo espera tu OK, está en Salientes → «Esperan por ti».',
+          example: 'Regla útil: si algo espera tu OK, está en Enviar → «Esperan por ti». El camino normal va de izquierda a derecha: Encontrar → Enviar → Respuestas → Personas → Seguimiento.',
           expect: 'Los números pequeños sobre los íconos son pendientes. Si no hay número, no hay nada que hacer ahí.',
           go: ['outbox', 'Ir a Esperan por ti'],
         },
@@ -58,7 +58,7 @@ window.GUIDE = {
           h: 'Elegir el mercado (país y ciudades)',
           what: 'Un mercado es un paquete: país, ciudades, idioma, trato (usted, tú o vos), horario y reglas de privacidad. Hay Colombia, México, Chile, Perú, Argentina, España, Estados Unidos y Canadá.',
           steps: [
-            'Ve a Salientes → Buscar negocios.',
+            'Ve a Encontrar → Buscar negocios.',
             'En la tarjeta «Mercado», elige el país.',
             'Marca las ciudades donde quieres buscar (puedes empezar con una sola).',
             'Pulsa aplicar. Esto fija el idioma de los correos y el país de las búsquedas.',
@@ -96,7 +96,7 @@ window.GUIDE = {
           h: 'Señales y nota de encaje',
           what: 'Una señal es un dato sobre un negocio (¿tiene reserva en línea? ¿anuncia en Google? ¿cuántas reseñas?). Con las señales que tú confirmas se calcula qué tan bien encaja cada negocio.',
           steps: [
-            'Ve a Salientes → Señales.',
+            'Ve a Encontrar → Señales.',
             'Lee las señales propuestas: cada una explica qué es y si cuesta algo.',
             'Confirma las que importan (las gratuitas son un buen comienzo). Nada se recolecta sin tu confirmación.',
             'Más abajo, el «constructor de cohortes» te deja armar una lista: «tiene esto, no tiene aquello» y cuenta cuántos coinciden.',
@@ -156,7 +156,7 @@ window.GUIDE = {
           steps: [
             'Pasa solo: cuando hay personas calificadas con correo entregable, se redactan.',
             'Cada correo incluye debajo una línea de dónde salió el dato y cómo darse de baja (Ley 1581 en Colombia).',
-            'Puedes ver y editar los textos de ejemplo en Salientes → Campañas.',
+            'Puedes ver y editar los textos de ejemplo en Enviar → Campañas.',
           ],
           example: '«Hola Laura, vi que su inmobiliaria publica en Fincaraíz y Metrocuadrado pero el sitio no tiene chat. ¿Le sirve un diagnóstico gratis de…?»',
           expect: 'Tonos y frases tipo robot están prohibidos por reglas internas. Si no te gusta el estilo, se ajusta en las plantillas de reglas.',
@@ -166,7 +166,7 @@ window.GUIDE = {
           h: 'La bandeja de aprobación («Esperan por ti»)',
           what: 'Es la puerta de seguridad. Todo correo (y mensaje de WhatsApp) espera aquí hasta que tú lo apruebes.',
           steps: [
-            'Ve a Salientes → Esperan por ti.',
+            'Ve a Enviar → Esperan por ti.',
             'Lee cada mensaje. Si hay un dato del sitio del negocio, verifícalo en su página.',
             'Aprueba, edita o rechaza. Puedes aprobar varios a la vez.',
             'Lo aprobado sale en la próxima vuelta, respetando límites y horas tranquilas.',
@@ -208,7 +208,7 @@ window.GUIDE = {
           h: 'Leer y contestar respuestas',
           what: 'Sellbird lee tu buzón, entiende cada respuesta (interés, pregunta, objeción, referido, baja) y prepara una contestación para tu aprobación.',
           steps: [
-            'Ve a Salientes → Respuestas.',
+            'Ve a Respuestas → Conversaciones.',
             'Abre una conversación: verás el hilo y el borrador propuesto.',
             'Aprueba o edita el borrador.',
           ],
@@ -220,12 +220,12 @@ window.GUIDE = {
           h: 'Calendario y reuniones',
           what: 'Cuando alguien acepta una llamada, la reunión queda registrada y se detienen los seguimientos.',
           steps: [
-            'Ve a Calendario para ver reuniones y fechas.',
+            'Ve a Seguimiento → Calendario para ver reuniones y fechas.',
             'En la ficha de una persona puedes cambiar su etapa a propuesta o ganado.',
           ],
           example: 'Mueve a «ganado» a quien firmó; así los números de resultados quedan correctos.',
           expect: 'Los números de Números → Resumen se actualizan solos.',
-          go: ['calendar', 'Ir a Calendario'],
+          go: ['calendar', 'Ir al Calendario'],
         },
       ],
     },
@@ -259,7 +259,7 @@ window.GUIDE = {
         },
         {
           h: 'Leads de formularios, textos y menciones',
-          what: 'Entrantes reúne a quienes te buscan a ti: formularios de tu sitio, textos de quienes aceptaron, y menciones de tu marca en la web.',
+          what: 'Respuestas reúne a quienes te responden o te buscan a ti: formularios de tu sitio, textos de quienes aceptaron, y menciones de tu marca en la web.',
           steps: [
             'Leads: envía los correos de tu formulario a un buzón que Sellbird lee; cada envío es un lead con respuesta lista para aprobar.',
             'Textos: por tu propia cuenta de Twilio, solo a quienes dieron su sí.',
@@ -267,13 +267,13 @@ window.GUIDE = {
           ],
           example: 'Una mención en un foro sobre tu producto puede convertirse en un lead con un clic.',
           expect: 'Sellbird no publica por ti: los borradores los publicas tú.',
-          go: ['leads', 'Ir a Entrantes'],
+          go: ['leads', 'Ir a Leads'],
         },
         {
           h: 'Redes sociales',
           what: 'Sellbird guarda guías para LinkedIn, Instagram y otras redes y redacta borradores. Nunca publica solo ni guarda tus contraseñas.',
           steps: [
-            'Ve a Salientes → Redes.',
+            'Ve a Enviar → Redes.',
             'Enciende las guías que quieras usar.',
             'Aprueba el borrador, cópialo y publícalo tú.',
           ],
@@ -519,3 +519,198 @@ window.GUIDE.screens = [
    b: [['Conectar', 'Conecta tu agente (Claude, Codex…) con permisos limitados.'],
        ['Cortar acceso', 'Lo desconecta al instante. Solo tú puedes volver a darle acceso.']]},
 ];
+
+// Ayuda propia de cada pantalla: cómo se usa paso a paso y a dónde ir después.
+// Se muestra DENTRO de la pantalla, con el enlace «Ayuda de esta pantalla».
+// `place` dice en qué lugar del menú vive la pantalla.
+(function () {
+  const X = {
+    today: {place: 'Hoy', steps: [
+      'Mira primero las tarjetas con número: son cosas que esperan una decisión tuya.',
+      'Si es tu primera vez, pulsa «Continuar paso a paso» y sigue el asistente.',
+      'Pulsa una tarjeta para ir directo a la pantalla donde se resuelve.',
+      'Vuelve a Hoy cuando quieras ver cómo va todo.'],
+     go: [['discover', 'Ir a Buscar negocios'], ['outbox', 'Ir a Esperan por ti'], ['guide', 'Abrir la guía completa']]},
+    stat: {place: 'Hoy', title: 'Detalle de un número', what: 'Lo que hay detrás de un número de Hoy: una gráfica por día y la lista de registros que lo forman.', b: [['7 / 30 / 90 días / Todo', 'Cambia el período de la gráfica y la lista.'], ['Cada fila de la lista', 'Abre a la persona o la empresa que cuenta en ese número.'], ['Hoy (arriba a la izquierda)', 'Vuelve a Hoy.']], steps: [
+      'Elige el período (7, 30 o 90 días, o todo).',
+      'Mira la gráfica: cada punto es un día.',
+      'Baja a la lista: son los registros que forman ese número.',
+      'Pulsa «Hoy» (arriba a la izquierda) para volver.'],
+     go: [['today', 'Volver a Hoy'], ['numbers', 'Ver todos los números']]},
+    log: {place: 'Hoy', title: 'Lo que hizo tu agente', what: 'El registro de lo que tu agente hizo con Sellbird y de lo que tú decidiste, lo más nuevo primero.', b: [['Hoy (arriba a la izquierda)', 'Vuelve a Hoy.']], steps: [
+      'Lee la lista de arriba abajo: lo más nuevo está primero.',
+      'Cada línea dice qué pasó, quién lo hizo (tú, tu agente o Sellbird) y cuándo.',
+      'Úsala cuando quieras comprobar qué envió o decidió algo.'],
+     go: [['activity', 'Ver toda la actividad'], ['agent', 'Ir a Tu agente']]},
+    discover: {place: 'Encontrar', steps: [
+      'Elige tu país y pulsa «Usar este mercado»: se cargan ciudades, idioma y horario.',
+      'Marca los sectores de tu cliente ideal y revisa las ciudades.',
+      'Pulsa «Estimar costo» para ver cuánto costaría. No gasta nada.',
+      'Elige la fuente (la gratuita sirve para probar) y fija un tope de gasto.',
+      'Pulsa «Ejecutar». Los negocios aparecen en Personas → Empresas.'],
+     go: [['signals', 'Siguiente: Señales'], ['companies', 'Ver las empresas encontradas']]},
+    signals: {place: 'Encontrar', steps: [
+      'Lee qué dato recolecta cada señal y cuánto cuesta.',
+      'Confirma las que te sirven (las gratuitas son un buen comienzo) y omite el resto.',
+      'Baja al constructor de cohortes: elige qué debe tener un buen negocio y qué lo descarta.',
+      'Mira cuántos negocios coinciden: esa es tu lista objetivo.'],
+     go: [['discover', 'Volver a Buscar negocios'], ['companies', 'Ver las empresas']]},
+    outbox: {place: 'Enviar', steps: [
+      'Abre un mensaje: arriba dice por qué se eligió a esa persona.',
+      'Léelo. Si te gusta, pulsa «Aprobar». Si no, «Editar» o «Pedirle a Claude que lo cambie».',
+      'Si no sirve, pulsa «Omitir».',
+      'Cuando ya revisaste varios, «Aprobar los N» aprueba el resto de una vez.',
+      'Lo aprobado sale en la próxima vuelta, dentro del límite diario y del horario permitido.'],
+     go: [['calendar', 'Ver cuándo saldrán'], ['campaigns', 'Ver las campañas'], ['limits', 'Ajustar límites']]},
+    campaigns: {place: 'Enviar', steps: [
+      'Abre una campaña para ver sus correos: el primero y los seguimientos.',
+      'Si quieres cambiar el tono, escribe un comentario y Claude lo tendrá en cuenta.',
+      'Los correos nuevos aparecen en «Esperan por ti» para que los apruebes.'],
+     go: [['outbox', 'Ir a Esperan por ti'], ['company', 'Cambiar tu oferta']]},
+    social: {place: 'Enviar', steps: [
+      'Activa una guía (por ejemplo LinkedIn).',
+      'Tu agente propone borradores; aparecen aquí.',
+      'Aprueba o edita el borrador; luego cópialo y publícalo tú.',
+      'Pulsa «Ya la publiqué» para que quede anotado.'],
+     go: [['agent', 'Ir a Tu agente']]},
+    conversations: {place: 'Respuestas', steps: [
+      'Empieza por el filtro «Te necesita»: son las que requieren tu acción.',
+      'Abre una conversación: verás lo que escribió la persona y el borrador propuesto.',
+      'Aprueba la respuesta en «Esperan por ti» o ajústala.',
+      'Cuando termine, pulsa «Cerrar conversación».'],
+     go: [['outbox', 'Ir a Esperan por ti'], ['prospects', 'Ver las personas']]},
+    leads: {place: 'Respuestas', steps: [
+      'Copia la dirección donde debes reenviar los correos de tu formulario.',
+      'Anota los remitentes del formulario y pulsa «Guardar».',
+      'Cada formulario recibido aparece como un lead con una respuesta redactada.',
+      'Si alguien llega por otro lado, agrégalo a mano con «O agrega un lead a mano».'],
+     go: [['outbox', 'Ir a Esperan por ti'], ['prospects', 'Ver las personas']]},
+    texts: {place: 'Respuestas', steps: [
+      'Primero registra quién aceptó textos en Configuración → Textos y consentimiento.',
+      'Cuando haya un texto redactado, aparece aquí.',
+      'Léelo y pulsa «Aprobar» o «Rechazar».'],
+     go: [['texting', 'Ir a Textos y consentimiento']]},
+    mentions: {place: 'Respuestas', steps: [
+      'En «Qué se vigila» escribe tu marca y los nombres de la competencia.',
+      'Sellbird busca varias veces al día y lista lo que encuentra.',
+      'Abre la publicación original o escribe una respuesta (la publicas tú).',
+      'Si es un comprador, conviértelo en lead.'],
+     go: [['mentionsetup', 'Qué se vigila']]},
+    mentionsetup: {place: 'Respuestas', title: 'Qué se vigila (menciones)',
+     what: 'Los nombres y preguntas que Sellbird busca en la web y las fuentes donde mira. Nunca publica ni inicia sesión en una red social.',
+     b: [['Revisar ahora', 'Busca ya, sin esperar la próxima revisión.'], ['Agregar un término', 'Empieza con el nombre de tu empresa. No se busca nada hasta que un término esté activo.'], ['Activar / Desactivar una fuente', 'Elige dónde busca (Hacker News, noticias, Reddit, YouTube, web).']],
+     steps: ['Agrega tu empresa como primer término.', 'Activa las fuentes que quieras (algunas piden tu propia clave gratuita).', 'Pulsa «Revisar ahora» y vuelve a Menciones para ver los resultados.'],
+     go: [['mentions', 'Volver a Menciones']]},
+    prospects: {place: 'Personas', steps: [
+      'Busca por nombre, empresa o correo, o filtra por etapa.',
+      'Abre una persona para ver su historia, escribirle por WhatsApp o anotar un contacto.',
+      'Usa «Agregar una persona a mano» para referidos o gente que conociste.',
+      'Descarga la lista con «Exportar entregables» si la vas a usar en otra herramienta.'],
+     go: [['companies', 'Ver Empresas'], ['numbers', 'Ver los números']]},
+    companies: {place: 'Personas', steps: [
+      'Mira la lista: cada empresa tiene una nota de encaje.',
+      'Abre una empresa para ver sus contactos y por qué se contactó o no.',
+      'Descarga el registro si lo necesitas.'],
+     go: [['prospects', 'Ver Personas'], ['discover', 'Buscar más negocios']]},
+    person: {place: 'Personas', title: 'Ficha de una persona',
+     what: 'Todo sobre una persona: su empresa, su estado, qué se le envió, qué contestó y cómo escribirle a mano.',
+     b: [['Volver a Personas', 'Regresa a la lista.'],
+         ['Escribir por WhatsApp', 'Abre WhatsApp con un mensaje ya redactado. Lo envías tú desde tu teléfono.'],
+         ['Ya lo envié', 'Anota que enviaste ese WhatsApp.'],
+         ['Anotar este contacto', 'Registra un contacto hecho fuera de Sellbird (llamada, LinkedIn, en persona…).'],
+         ['Mover a…', 'Cambia su etapa a mano.']],
+     steps: ['Lee arriba quién es y en qué etapa va.', 'Baja para ver lo que se le envió y lo que respondió.', 'Usa las tarjetas de WhatsApp y Entrevista si le escribes tú.', 'Pulsa «Volver a Personas» para seguir con otra.'],
+     go: [['prospects', 'Volver a Personas']]},
+    calendar: {place: 'Seguimiento', steps: [
+      'Mira qué sale cada día y cuántos mensajes esperan aprobación.',
+      'Cambia entre Semana y Mes.',
+      'Pulsa un día para ver el detalle.',
+      'Agrega tu enlace de agenda para que los correos lo ofrezcan.'],
+     go: [['outbox', 'Ir a Esperan por ti'], ['numbers', 'Ver los números']]},
+    numbers: {place: 'Seguimiento', steps: [
+      'Elige el período (7, 30, 90 días o todo).',
+      'Mira el resumen: personas encontradas, correos enviados, respuestas y reuniones.',
+      'Abre «Por campaña» o «Por buzón» para comparar.'],
+     go: [['calendar', 'Ver el calendario'], ['usage', 'Ver el uso del modelo']]},
+    usage: {place: 'Seguimiento', steps: [
+      'Mira qué porcentaje de tu plan de Claude se usó hoy y esta semana.',
+      'Sellbird se frena solo para dejarte margen; el tope se cambia en «Límites y reglas».'],
+     go: [['limits', 'Ir a Límites y reglas']]},
+    setup: {place: 'Configuración', steps: [
+      'Sigue la lista de arriba a abajo: lo primero es tu camino de arranque.',
+      'Cada fila lleva a la pantalla donde se resuelve.',
+      'Abajo puedes cambiar la apariencia y el idioma.'],
+     go: [['guide', 'Abrir la guía'], ['settings', 'Ir a Envío y claves']]},
+    suite: {place: 'Configuración', steps: [
+      'Lee cada función y si está encendida.',
+      'Pulsa «Abrir» para ir a ella, o «Activar» para encenderla.'],
+     go: [['setup', 'Volver a Configuración']]},
+    company: {place: 'Configuración', steps: [
+      'Revisa lo que Sellbird aprendió de tu sitio.',
+      'Con «Sugerir ideas» elige una oferta y pulsa «Guardar oferta».',
+      'Mira un correo de ejemplo antes de seguir.',
+      'Guarda tu dirección postal y tu enlace de agenda.'],
+     go: [['campaigns', 'Ver las campañas'], ['setup', 'Volver a Configuración']]},
+    inboxes: {place: 'Configuración', steps: [
+      'Revisa el estado de cada buzón.',
+      'Pulsa «Agregar buzón» para conectar otro.',
+      'Pausa un buzón si lo necesitas.'],
+     go: [['settings', 'Ir a Envío y claves'], ['records', 'Revisar los registros del dominio']]},
+    settings: {place: 'Configuración', steps: [
+      'Conecta tu correo en la tarjeta de tu proveedor (Gmail, Microsoft 365, SMTP o Instantly).',
+      'Pulsa «Probar conexión» antes de guardar.',
+      'Agrega las claves de las herramientas de datos (Apify, Nimbleway).',
+      'Deja el modo en aprobación; el piloto automático solo cuando tú lo decidas.'],
+     go: [['inboxes', 'Ver Buzones'], ['limits', 'Ir a Límites y reglas']]},
+    controls: {place: 'Configuración', steps: [
+      'Mira si el motor está funcionando o detenido.',
+      'Pulsa «Iniciar Sellbird» para arrancarlo.',
+      'Usa «Actualizar» para recargar el registro.'],
+     go: [['activity', 'Ver la actividad']]},
+    activity: {place: 'Configuración', steps: [
+      'Lee la lista: lo más nuevo está arriba.', 'Úsala para saber qué hizo Sellbird y cuándo.'],
+     go: [['log', 'Ver lo que hizo tu agente']]},
+    events: {place: 'Configuración', steps: [
+      'Agrega la dirección de tu otra herramienta en el archivo de configuración.',
+      'Pulsa «Enviar un evento de prueba».',
+      'Comprueba que tu herramienta lo recibió.'],
+     go: [['settings', 'Ir a Envío y claves']]},
+    texting: {place: 'Configuración', steps: [
+      'Elige el canal y escribe el teléfono.',
+      'Anota de dónde salió el sí.',
+      'Pulsa «Registrar su sí». Solo con una prueba real.',
+      'Si alguien se arrepiente, usa «Se arrepintieron».'],
+     go: [['texts', 'Ir a Textos']]},
+    records: {place: 'Configuración', steps: [
+      'Mira qué registros (SPF, DKIM, DMARC) faltan en tu dominio.',
+      'Haz el cambio en el proveedor de tu dominio.',
+      'Vuelve y pulsa «Revisar de nuevo».'],
+     go: [['inboxes', 'Ver Buzones']]},
+    neveremail: {place: 'Configuración', steps: [
+      'Busca a una persona o dominio en la lista.',
+      'Agrega con «No escribir nunca» lo que quieras bloquear.',
+      'Quita a alguien solo si fue un error.'],
+     go: [['prospects', 'Ver Personas']]},
+    limits: {place: 'Configuración', steps: [
+      'Revisa el tope diario de envíos y las horas tranquilas.',
+      'Cámbialos en el archivo de configuración.',
+      'Usa «Pausar todo el envío» en una emergencia.'],
+     go: [['outbox', 'Ir a Esperan por ti']]},
+    agent: {place: 'Configuración', steps: [
+      'Pulsa «Conectar» junto a tu agente.',
+      'Mira qué puede y qué nunca puede hacer.',
+      'Revisa «Lo que hizo tu agente».',
+      'Si quieres frenarlo, pulsa «Cortar acceso».'],
+     go: [['log', 'Ver lo que hizo tu agente']]},
+    help: {place: 'Configuración', title: 'Ayuda (inglés original)',
+     what: 'Texto de ayuda general de Sellbird: qué es y cómo arreglar los problemas habituales.',
+     b: [], steps: ['Lee la sección que te interese.', 'Para una explicación en español paso a paso, abre la guía.'],
+     go: [['guide', 'Abrir la guía']]},
+  };
+  const list = window.GUIDE.screens;
+  Object.keys(X).forEach((id) => {
+    let sc = list.find((x) => x.s === id);
+    if (!sc) { sc = {s: id, t: X[id].title || id, what: X[id].what || '', b: X[id].b || []}; list.push(sc); }
+    Object.assign(sc, {steps: X[id].steps, go: X[id].go, place: X[id].place});
+  });
+})();

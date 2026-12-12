@@ -15,7 +15,8 @@ from tests.test_dashboard_signals import client  # noqa: F401  (fixture)
 from sellbird.state import StateManager
 
 WEB = Path(__file__).resolve().parent.parent / "sellbird" / "web"
-PLACES = ["today", "outbound", "inbound", "people", "calendar", "numbers", "setup"]
+# In the order work really goes: Today, Find, Send, Replies, People, Follow-up, Set up.
+PLACES = ["today", "find", "outbound", "inbound", "people", "numbers", "setup"]
 # The fifteen tabs of the sidebar this frame replaced: none may go missing.
 OLD_TABS = ["today", "company", "outbox", "inboxes", "conversations", "signals", "discover",
             "companies", "prospects", "campaigns", "activity", "usage", "controls", "settings", "help"]
@@ -148,4 +149,4 @@ def test_the_dock_names_each_place_even_when_its_words_are_hidden():
 
 def test_the_old_inbox_address_still_opens_replies():
     js = (WEB / "app.js").read_text(encoding="utf-8")
-    assert "inbox: 'conversations'" in js and "outbound: 'outbox'" in js and "inbound: 'leads'" in js
+    assert "inbox: 'conversations'" in js and "outbound: 'outbox'" in js and "inbound: 'conversations'" in js and "find: 'discover'" in js

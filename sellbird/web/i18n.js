@@ -20,6 +20,10 @@
   // sentence. Returns null when some part has no Spanish.
   function lookup(key, depth) {
     const dict = window.I18N_ES || {};
+    if (depth < 3 && /^[\u2713\u2717] /.test(key)) {
+      const rest = lookup(key.slice(2), depth + 1);
+      if (rest !== null) return key.slice(0, 2) + rest;
+    }
     if (Object.prototype.hasOwnProperty.call(dict, key)) return dict[key];
     for (const [re, fn] of (window.I18N_ES_PATTERNS || [])) {
       const m = key.match(re);

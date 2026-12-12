@@ -51,7 +51,7 @@ Your agent can read everything, draft, plan and explain. Approving, sending, buy
 
 ## The app
 
-Today, Outbound, Calendar and Numbers each open with one sentence on where things stand. A dock at the bottom holds six places: **Today** (what your agent did and what only you can decide), **Outbound** (drafts waiting for you, replies, campaigns, finding businesses, signals, social), **Inbound** (leads from your site's forms, texts, mentions), **People** (and companies), **Calendar** (week and month, with meetings and scheduled sends) and **Numbers** (charts over time and a found-to-meeting funnel), plus **Set up**. It fits a phone and the narrow side panel of an agent app the same way.
+Today, Send and Follow-up each open with one sentence on where things stand. A dock at the bottom holds seven places in the order work goes: **Today** (what your agent did and what only you can decide), **Find** (finding businesses and signals), **Send** (drafts waiting for you, campaigns, social), **Replies** (conversations, leads from your site's forms, texts, mentions), **People** (and companies), **Follow-up** (numbers over time, the calendar and model usage), plus **Set up**. It fits a phone and the narrow side panel of an agent app the same way.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/today-dark.png">
