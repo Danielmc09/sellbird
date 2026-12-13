@@ -6115,7 +6115,7 @@ async function loadPerson() {
   const typing = document.activeElement && el.contains(document.activeElement) &&
     ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
   _person = d;
-  if (!typing) { el.innerHTML = personHtml(d); loadWaManual(); loadIvPerson(d); }
+  if (!typing) { el.innerHTML = personHtml(d); loadWaManual(); loadIvPerson(d); renderSuggest(); }
 }
 
 // First contact by WhatsApp: Sellbird writes the message and the link; a person sends it.
@@ -6127,7 +6127,9 @@ async function loadWaManual() {
   if (d.blocked) { el.innerHTML = '<p class="muted">' + escHtml(d.blocked) + '</p>'; return; }
   if (!d.number) { el.innerHTML = '<p class="muted">No WhatsApp number found for this person. Add a mobile number or read their site.</p>'; return; }
   const sent = (d.sent || []).map(x => '<p class="form-hint">You sent it ' + relTime(x.at) + '.</p>').join('');
-  el.innerHTML = '<p class="s">To ' + escHtml(d.number) + '. Sellbird never sends a first WhatsApp by itself: you read it, send it from your own phone, and tell Sellbird.</p>' +
+  const noProduct = d.product_missing ? '<p class="form-hint bad">Your product description is missing, so this message does not say what you offer. Write it in Your company, What you sell.' +
+    ' <button type="button" class="linklike" onclick="goTab(\'company\')">Open Your company</button></p>' : '';
+  el.innerHTML = noProduct + '<p class="s">To ' + escHtml(d.number) + '. Sellbird never sends a first WhatsApp by itself: you read it, send it from your own phone, and tell Sellbird.</p>' +
     '<div class="form-group"><label class="form-label" for="wa-text">Message</label>' +
     '<textarea class="form-input" id="wa-text" rows="5" maxlength="700">' + escHtml(d.draft) + '</textarea></div>' +
     '<div class="btn-group" style="margin-top:0"><button type="button" class="btn btn-primary btn-sm" onclick="waOpen(' + jsq(d.number) + ')">Write on WhatsApp</button>' +
@@ -6207,7 +6209,8 @@ function personHtml(d) {
     (d.suppressed ? '<div class="banner bad">' + icon('alert') + '<div><b>Never emailed</b><p>' +
       escHtml(own(NEVER_WORDS, d.suppressed) || d.suppressed) + '. See Set up, Opt-outs and bounces.</p></div></div>' : '') +
     '<div class="secs">' +
-    '<section class="sec"><h2>The deal</h2><div class="w pad">' +
+    '<section class="sec"><h2>Suggest with AI</h2><div class="w pad" id="sug-body"></div>' +
+    '<h2>The deal</h2><div class="w pad">' +
       '<div class="form-row"><div class="form-group"><label class="form-label" for="pd-stage">Stage</label>' +
         '<select class="form-input" id="pd-stage"' + (optedOut ? ' disabled' : '') + ' onchange="personStage(this.value)">' +
         Object.keys(stageNames()).map(k => '<option value="' + k + '"' + (k === stage ? ' selected' : '') + '>' + escHtml(stageNames()[k]) + '</option>').join('') +
@@ -6232,6 +6235,57 @@ function personHtml(d) {
       (texts ? '<h2>Texts</h2><div class="w pad"><div class="thread">' + texts + '</div></div>' : '') +
       (p.personalization_notes ? '<h2>What Sellbird found</h2><div class="w pad"><p class="notes">' + escHtml(p.personalization_notes) + '</p></div>' : '') +
     '</section></div>';
+}
+
+// Suggest with AI: proposals from collected data, each with its source. Nothing is saved or sent.
+let _sug = null;   // {id, data} for the person on screen
+const SUG_LABELS = {stage: 'Stage', next_step: 'Next step', notes: 'Notes', avatar: 'Avatar',
+                    channel: 'Channel', whatsapp: 'WhatsApp message'};
+
+function renderSuggest(busy) {
+  const el = document.getElementById('sug-body');
+  if (!el) return;
+  const head = '<p class="form-hint">Sellbird proposes values for the fields below from what it already collected about this person and their company. ' +
+    'Nothing is saved or sent until you apply a proposal and press Save.</p>' +
+    '<div class="btn-group" style="margin-top:0"><button type="button" class="btn btn-primary btn-sm" id="sug-btn" onclick="suggestPerson()"' + (busy ? ' disabled' : '') + '>' +
+    (busy ? 'Thinking...' : (_sug && _sug.id === _personId ? 'Suggest again' : 'Suggest with AI')) + '</button></div>';
+  const cur = _sug && _sug.id === _personId ? _sug : null;
+  if (!cur) { el.innerHTML = head; return; }
+  if (cur.error) { el.innerHTML = head + '<p class="form-hint bad">' + escHtml(cur.error) + '</p>'; return; }
+  const src = {};
+  (cur.data.evidence || []).forEach(e => { src[e.id] = e; });
+  const rows = Object.keys(SUG_LABELS).filter(k => cur.data.fields[k]).map(k => {
+    const f = cur.data.fields[k], label = SUG_LABELS[k];
+    if (f.empty) return '<div class="row"><div class="grow"><p class="t">' + label + '</p><p class="s">' + escHtml(f.empty) + '</p></div></div>';
+    const shown = k === 'stage' ? (own(stageNames(), f.value) || f.value) : k === 'channel' ? (own(IV_CHANNELS, f.value) || f.value) : f.value;
+    const why = (f.sources || []).map(i => src[i] ? escHtml(src[i].field + ': ' + src[i].value + ' (' + src[i].source + ')') : '').filter(Boolean).join(' · ');
+    return '<div class="row"><div class="grow"><p class="t">' + label + '</p><p class="s">' + escHtml(shown) + '</p>' +
+      (why ? '<p class="form-hint"><span>Source:</span> ' + why + '</p>' : '') + '</div>' +
+      '<button type="button" class="btn btn-secondary btn-sm" onclick="applySuggestion(\'' + k + '\')">Apply</button></div>';
+  }).join('');
+  el.innerHTML = head + '<div class="w" style="margin-top:10px">' + rows + '</div>';
+}
+
+async function suggestPerson() {
+  renderSuggest(true);
+  const id = _personId;
+  const res = await api('/api/prospects/' + encodeURIComponent(id) + '/suggest', {method: 'POST'});
+  if (id !== _personId) return;
+  _sug = res && res.ok ? {id, data: res} : {id, error: (res && res.message) || 'Could not get suggestions. Try again.'};
+  renderSuggest();
+}
+
+function applySuggestion(field) {
+  const f = _sug && _sug.data && _sug.data.fields[field];
+  if (!f || f.empty) return;
+  if (field === 'stage') { personStage(f.value); return; }
+  const target = {next_step: 'pd-next', notes: 'pd-notes', avatar: 'ivp-avatar', channel: 'ivp-channel', whatsapp: 'wa-text'}[field];
+  const el = document.getElementById(target);
+  if (!el) { showToast('That field is not on screen for this person.', 'error'); return; }
+  if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === f.value)) { showToast('That option does not exist here.', 'error'); return; }
+  el.value = f.value;
+  el.focus();
+  showToast(field === 'whatsapp' ? 'Applied. Read it, then write it yourself from your phone.' : 'Applied. Press Save to keep it.', 'success');
 }
 
 async function savePersonDeal() {
@@ -6911,7 +6965,7 @@ async function loadCompany() {
       <div class="form-group"><label class="form-label" for="co-p-pricing">Pricing</label>
         <input class="form-input" id="co-p-pricing" value="${ce(coReal(p.pricing))}" placeholder="Example: From $99 a month"></div>
     </div>
-    <div class="form-group"><label class="form-label" for="co-p-desc">What it is and who it's for</label>
+    <div class="form-group"><label class="form-label" for="co-p-desc">What it is and who it's for ${coChip('co-p-desc', coReal(p.description))}</label>
       <textarea class="form-input" id="co-p-desc" rows="3" placeholder="Example: What it does and who it is for">${ce(coReal(p.description))}</textarea></div>
     <div class="form-group"><label class="form-label" for="co-p-benefits">Key benefits <span class="hint">one per line</span></label>
       <textarea class="form-input" id="co-p-benefits" rows="4" placeholder="Example: Answers customers on WhatsApp at any hour">${ce(lines((p.key_benefits || []).filter(b => !coIsExample(b))))}</textarea></div>

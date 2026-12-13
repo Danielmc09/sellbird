@@ -88,3 +88,17 @@ def test_the_pitch_ends_in_a_full_stop_before_the_question():
     cfg = _cfg()
     cfg.product.description = "Un agente de WhatsApp para inmobiliarias"
     assert "inmobiliarias. ¿Le cuento" in wa_manual.draft(cfg, "Iris")
+
+
+def test_the_template_product_text_never_reaches_the_message():
+    cfg = _cfg()
+    assert "Describe what" in cfg.product.description  # the template's own sample
+    text = wa_manual.draft(cfg, "Iris")
+    assert "Describe" not in text and "Google Maps" in text and text.endswith("no vuelvo a hacerlo.")
+    cfg.product.description = "Un agente de IA por WhatsApp para inmobiliarias y pymes."
+    assert "agente de IA por WhatsApp" in wa_manual.draft(cfg, "Iris")
+
+
+def test_the_person_card_says_when_the_product_description_is_missing(client):
+    _seed(client.db_path)
+    assert client.get("/api/prospects/p1/whatsapp").json()["product_missing"] is True

@@ -3184,6 +3184,18 @@ async def mark_person_whatsapp_sent(prospect_id: str):
     return {"success": True}
 
 
+@app.post("/api/prospects/{prospect_id}/suggest")
+async def suggest_person_card(prospect_id: str):
+    """Propose values for a person's card (stage, next step, notes, avatar, channel, WhatsApp
+    draft) from collected data only, each with its source. Saves and sends nothing."""
+    from sellbird.suggest import suggest_for_person
+    brain, state, config = await _offer_brain()
+    res = await suggest_for_person(brain, state, query_db, config, prospect_id)
+    if res.get("ok"):
+        return res
+    return JSONResponse({"ok": False, "message": res.get("message", "")}, status_code=res.get("status", 502))
+
+
 @app.get("/api/interviews")
 async def get_interviews():
     """Goals and progress per avatar for the validation interviews, and the options for the forms."""
