@@ -1359,10 +1359,14 @@ async def start_sellbird():
 
     if _check_sellbird_pid():
         return {"success": False, "message": "Sellbird is already running."}
-    from sellbird.main import _needs_setup
+    from sellbird.main import _needs_setup, _setup_gap
     if _needs_setup():
+        if _setup_gap() == "keys":
+            return {"success": False,
+                    "message": "No keys are saved yet. Add them in Set up, then press Start again."}
         return {"success": False,
-                "message": "Sellbird isn't set up yet. Run `sellbird setup` in a terminal first."}
+                "message": "Sellbird doesn't know your company name yet. Open Set up, Your company, "
+                           "fill in Who it's from, Company name, and press Start again."}
 
     # Ensure data dir exists
     (PROJECT_ROOT / "data").mkdir(parents=True, exist_ok=True)

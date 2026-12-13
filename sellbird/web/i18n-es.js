@@ -55,7 +55,7 @@ window.I18N_ES = {
   'Search started. This takes a few minutes.': 'Búsqueda iniciada. Tarda unos minutos.',
   'Could not start the search.': 'No se pudo iniciar la búsqueda.', 'Could not apply the country.': 'No se pudo aplicar el país.',
   'More setup (optional)': 'Más configuración (opcional)', 'Show the list': 'Ver la lista', 'All done': 'Todo listo',
-  'Emails sent': 'Correos enviados', 'Conversations': 'Conversaciones', 'Agent not connected': 'Agente sin conectar',
+  'Emails sent': 'Correos enviados', 'Conversations': 'Conversaciones', 'Agent not connected': 'Agente externo sin conectar',
   'Detenido': 'Detenido', 'Add your keys': 'Agrega tus claves',
   // Dock and screens
   'Today': 'Hoy', 'Outbound': 'Salientes', 'Inbound': 'Entrantes', 'People': 'Personas',

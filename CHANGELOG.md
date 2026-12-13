@@ -7,6 +7,10 @@ minor versions can still change behaviour.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Iniciar el motor desde el panel, sin terminal.** El panel decía «ejecuta `sellbird setup` en una terminal» y no había dónde escribir el nombre de la empresa. Ahora Tu empresa → De parte de quién tiene «Nombre de la empresa», y el aviso dice qué falta (claves o nombre). El chip «Agente externo sin conectar» aclara que no es el Claude con el que piensa Sellbird.
+
 ### Added
 
 - **Nuevo aspecto del panel, estilo Ajustes del Sistema.** Barra lateral a la izquierda, tarjetas agrupadas de esquinas suaves, pestañas y filtros como control segmentado, ventanas con desenfoque y un solo azul. Solo cambia el aspecto: ningún texto ni función. En un panel estrecho vuelve a la barra de abajo. Funciona en claro y oscuro. `tests/test_visual_style.py` recorre todas las pantallas y falla si alguna vuelve al aspecto viejo.

@@ -561,6 +561,13 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
 
 def _needs_setup() -> bool:
     """Check if Sellbird needs first-time setup."""
+    return _setup_gap() is not None
+
+
+def _setup_gap() -> str | None:
+    """What first-time setup still lacks: "keys" (no .env), "company" (the
+    config still holds the template company name) or None when it is ready.
+    The dashboard uses this to say what to fill in, without a terminal."""
     from sellbird.paths import PROJECT_ROOT
     from sellbird.config import _find_config_file, ConfigFileNotFoundError
 
@@ -568,28 +575,28 @@ def _needs_setup() -> bool:
 
     # If .env doesn't exist, definitely needs setup
     if not env_file.exists():
-        return True
+        return "keys"
 
     # sellbird.local.yaml wins over the tracked sellbird.yaml template, same
     # resolution order the real config loader uses (see config.py).
     try:
         config_file = _find_config_file()
     except ConfigFileNotFoundError:
-        return True
+        return "company"
 
     try:
         import yaml
         from sellbird.textio import read_user_text
         config = yaml.safe_load(read_user_text(config_file))
         if not isinstance(config, dict):
-            return True
+            return "company"
         company = (config.get("persona") or {}).get("company", "")
         if company in ("Your Company", ""):
-            return True
+            return "company"
     except Exception:
-        return True
+        return "company"
 
-    return False
+    return None
 
 
 async def _run_with_signals():

@@ -293,6 +293,7 @@ function renderAgentChip() {
   if (state === 'connected') el.classList.add('connected');
   el.querySelector('.lbl').innerHTML = words[state];
   el.setAttribute('aria-label', el.querySelector('.lbl').textContent + '. Open Your agent');
+  el.title = 'This is the outside agent you talk to (Claude Code or Claude desktop). The Claude that Sellbird thinks with is separate and is not shown here.';
 }
 
 async function loadAgentReport() {
@@ -6524,6 +6525,8 @@ async function loadCompany() {
       <div class="form-group"><label class="form-label" for="co-s-role">Role</label>
         <input class="form-input" id="co-s-role" value="${ce(s.role)}"></div>
     </div>
+    <div class="form-group"><label class="form-label" for="co-s-company">Company name <span class="hint">needed to start Sellbird</span></label>
+      <input class="form-input" id="co-s-company" value="${ce(s.company === 'Your Company' ? '' : s.company)}"></div>
     <div class="form-group"><label class="form-label" for="co-s-tone">Tone</label>
       <input class="form-input" id="co-s-tone" value="${ce(s.tone)}"></div>
     <div class="offer-actions"><button class="btn btn-primary btn-sm" onclick="saveCompanySection('persona')">Save</button></div>
@@ -6598,7 +6601,7 @@ async function saveCompanySection(section, objectionsOnly) {
     fields = {industries: splitLines(v('co-i-industries')), titles: splitLines(v('co-i-titles')),
               company_size: v('co-i-size'), geography: splitLines(v('co-i-geo'))};
   } else if (section === 'persona') {
-    fields = {name: v('co-s-name'), role: v('co-s-role'), tone: v('co-s-tone')};
+    fields = {name: v('co-s-name'), role: v('co-s-role'), company: v('co-s-company'), tone: v('co-s-tone')};
   } else if (section === 'compliance') {
     fields = {postal_address: v('co-c-address'), opt_out_line: v('co-c-optout')};
   } else if (section === 'offer') {
