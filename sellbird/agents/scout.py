@@ -1283,6 +1283,7 @@ Here are the prospects to score, as found on the web:
 Return a JSON array with one object per prospect, in the same order:
 [{{"index": 1, "score": 75, "personalization": "Short angle for outreach"}}, ...]
 
+Base the score ONLY on the fields listed above (title, industry, email, seniority). If a field is unknown, treat it as unknown; do not assume it.
 Score criteria:
 - 80-100: Perfect ICP match, right title, right industry, right company size
 - 60-79: Good match, close to ICP
@@ -1320,9 +1321,18 @@ Respond ONLY with the JSON array."""
         else:
             logger.warning("Scout: Claude scoring failed, using heuristic scores.")
 
-        contacts = [c for c in contacts if c.score >= 30]
-        contacts.sort(key=lambda c: c.score, reverse=True)
-        return contacts
+        kept = [c for c in contacts if c.score >= 30]
+        # Never drop a person silently: the ones set aside are kept, with why, so they can be reviewed.
+        for c in contacts:
+            if c.score < 30:
+                try:
+                    await self.state.add_discarded_contact(
+                        c.company_id, c.company, c.full_name(), c.title, c.email, c.score,
+                        f"Puntaje {c.score} (menos de 30) frente al cliente ideal.")
+                except Exception as e:
+                    logger.debug(f"Scout: could not record a set-aside contact: {e}")
+        kept.sort(key=lambda c: c.score, reverse=True)
+        return kept
 
     def _heuristic_score(self, contact: Prospect) -> int:
         """Deterministic ICP fit score used as a fallback / baseline."""

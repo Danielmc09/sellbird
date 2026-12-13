@@ -3,10 +3,10 @@
 # Sellbird lee (sellbird.local.yaml). Solo se admiten: icp, product, persona, writer.
 # Nunca toca `channels` (envío) ni `compliance`.
 icp:
-  # Nimbleway lee también la página principal de cada empresa (una petición por
-  # empresa) para encontrar WhatsApp, correos e Instagram. Con "fallback" solo
-  # se usa cuando un sitio bloquea a Sellbird.
-  page_reader: "always"
+  # Nimbleway solo lee un sitio cuando este bloquea a Sellbird ("fallback"): así
+  # los 100 pedidos gratis al mes alcanzan para lo que de verdad lo necesita.
+  # "always" lee la página principal de cada empresa (una petición por empresa).
+  page_reader: "fallback"
   industries:
     - "inmobiliaria"
   keyword_variants:

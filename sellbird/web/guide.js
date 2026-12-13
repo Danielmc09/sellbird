@@ -1,7 +1,7 @@
 // Guía: cómo funciona la herramienta, paso a paso, para principiantes.
 // Está escrita directamente en español. Cada tema tiene: qué es, cómo se usa
 // (pasos numerados), un ejemplo, qué esperar y a qué pantalla ir.
-// Los nombres de pantallas son los que ves en el menú de abajo.
+// Los nombres de pantallas son los que ves en el menú de la izquierda.
 window.GUIDE = {
   intro: [
     'Esta guía explica, sin tecnicismos, qué hace la herramienta, qué puede hacer hoy y cómo usar cada parte. ' +
@@ -9,10 +9,11 @@ window.GUIDE = {
   ],
   // Resumen del ciclo completo, en palabras simples.
   cycle: [
-    ['Eliges un mercado', 'Un país y sus ciudades (por ejemplo, Colombia: Bogotá y Medellín). Define idioma, trato y reglas.'],
-    ['Buscas negocios', 'La herramienta encuentra inmobiliarias (o lo que busques) en Google Maps y guarda su sitio web, teléfono y datos.'],
-    ['Revisa y califica', 'Lee el sitio de cada negocio, busca al dueño y su correo, y le pone una nota de qué tan bien encaja contigo.'],
-    ['Escribe los mensajes', 'Claude redacta un correo corto y personal para cada persona, más los seguimientos.'],
+    ['Defines tu cliente ideal', 'Dices a quién le vendes: el sector y el cargo de quien decide. Con eso se mide cada empresa. Si eliges un país, se llena solo.'],
+    ['Buscas negocios', 'La herramienta encuentra inmobiliarias (o lo que busques) en Google Maps y guarda su sitio web, teléfono y datos. Un país y sus ciudades definen idioma, trato y reglas.'],
+    ['Completa los datos', 'Lee el sitio de cada negocio y, si no sale nadie, busca al dueño en internet y su correo, usando primero lo gratis y sin repetir lo ya hecho.'],
+    ['Ordena por Encaje', 'Cada empresa recibe una nota de 0 a 100 con una regla fija y gratis: sector, quien decide, cómo contactarla y señal de compra. Empiezas por las mejores. Aquí no interviene la IA.'],
+    ['Claude califica y escribe', 'Claude (tu suscripción) le da una nota de 1 a 100 a cada persona que encuentra, según tu cliente ideal, y redacta un correo corto y personal para cada una, más los seguimientos.'],
     ['Tú apruebas', 'Nada sale sin que lo veas y lo apruebes en «Esperan por ti» (salvo que enciendas el piloto automático).'],
     ['Se envía con cuidado', 'Con límite diario, horas tranquilas, pausas entre correos y sin escribirle a quien pidió que no.'],
     ['Respuestas', 'Lee las respuestas, entiende si hay interés, objeción o baja, y te deja el siguiente paso listo.'],
@@ -34,8 +35,8 @@ window.GUIDE = {
           go: ['today', 'Ir a Hoy'],
         },
         {
-          h: 'Los siete lugares del menú de abajo',
-          what: 'El menú de abajo tiene siete lugares. Cada uno agrupa pantallas relacionadas.',
+          h: 'Los siete lugares del menú de la izquierda',
+          what: 'El menú de la izquierda tiene siete lugares. Cada uno agrupa pantallas relacionadas.',
           steps: [
             'Hoy: lo que necesita tu decisión ahora y tu camino de configuración.',
             'Encontrar: buscar negocios que encajan con tu cliente ideal y elegir las señales que cuentan.',

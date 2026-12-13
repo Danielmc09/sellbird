@@ -817,6 +817,7 @@ function loadCurrentTab() {
 // ── Today: what needs a human ──
 
 async function loadToday() {
+  loadTodayTodo();
   const data = await api('/api/today');
   const el = document.getElementById('today-queue');
   if (!data) { el.innerHTML = offlineState(); return; }
@@ -1052,6 +1053,46 @@ async function todayAnswer(data, needs) {
 }
 
 // What the agent did, mixed with what you did: every line from a record.
+// «Hoy te toca»: who to contact today and by which channel. Nothing is sent from here.
+const TODO_ACTION_LOG = {whatsapp: 'whatsapp_personal', call: 'call'};
+
+async function loadTodayTodo() {
+  const sec = document.getElementById('today-todo-sec');
+  const el = document.getElementById('today-todo');
+  if (!sec || !el) return;
+  const r = await api('/api/today/todo');
+  const items = (r && r.items) || [];
+  sec.hidden = !items.length;
+  const count = document.getElementById('today-todo-count');
+  if (count) count.textContent = items.length ? items.length : '';
+  if (!items.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="card flush"><table><tbody>' + items.map(i =>
+    '<tr><td><div class="cell-stack"><span class="cell-main">' + escHtml(i.name) + '</span><span class="cell-sub">' +
+      escHtml([i.title, i.company].filter(Boolean).join(' · ')) + '</span></div></td>' +
+    '<td><span class="tag">' + escHtml(i.action) + '</span></td>' +
+    '<td class="muted">' + escHtml(i.why) + '</td>' +
+    '<td class="num" style="white-space:nowrap">' +
+    (i.channel === 'email' ? '<button type="button" class="btn btn-primary btn-sm" onclick="goTab(\'conversations\')">Reply</button> '
+      : '<button type="button" class="btn btn-primary btn-sm" onclick="openPerson(' + jsq(i.prospect_id) + ')">Open them</button> ') +
+    (TODO_ACTION_LOG[i.channel] ? '<button type="button" class="btn btn-secondary btn-sm" onclick="todoDone(' + jsq(i.prospect_id) + ',' + jsq(i.channel) + ')">Mark done</button> ' : '') +
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="todoSnooze(' + jsq(i.prospect_id) + ')">Later</button></td></tr>'
+  ).join('') + '</tbody></table></div>';
+}
+
+async function todoDone(id, channel) {
+  const r = await api('/api/prospects/' + encodeURIComponent(id) + '/contact-log', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({channel: TODO_ACTION_LOG[channel] || 'other', outcome: 'no_reply'})});
+  showToast(r && r.success ? 'Marked as done.' : ((r && r.message) || 'Could not save.'), r && r.success ? 'success' : 'error');
+  loadTodayTodo();
+}
+
+async function todoSnooze(id) {
+  await api('/api/today/snooze', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                  body: JSON.stringify({prospect_id: id})});
+  loadTodayTodo();
+}
+
 async function loadTodayActivity() {
   const el = document.getElementById('today-activity');
   if (!el) return;
@@ -1570,6 +1611,7 @@ async function useMarket() {
 
 async function loadDiscoverProviders() {
   loadMarkets();
+  renderEnrichCard();
   fillRecommended('discover-recommended', ['businesses', 'people']);
   const el = document.getElementById('discover-providers');
   const data = await api('/api/discover/providers');
@@ -1692,6 +1734,42 @@ async function stopDiscovery() {
   const data = await api('/api/discover/stop', {method: 'POST'});
   showToast(data && data.success ? 'Stopping after the current query.'
                                  : failMsg(data, 'Could not stop.'), data && data.success ? 'success' : 'error');
+  loadDiscoverProviders();
+}
+
+// One button for the whole enrichment cycle (SPEC 08): what is missing, what it
+// costs, what is left of each free allowance.
+async function renderEnrichCard() {
+  const el = document.getElementById('discover-enrich');
+  if (!el) return;
+  const p = await api('/api/enrichment/plan');
+  if (!p || p.error || !p.incomplete) { el.innerHTML = ''; return; }
+  const f = p.free || {};
+  const left = (k, label) => f[k] ? '<div class="row"><div class="grow"><p class="t">' + label + '</p></div><span class="muted">' +
+    Number(f[k].left) + ' <span>of</span> ' + Number(f[k].free) + ' <span>left this month</span></span></div>' : '';
+  el.innerHTML = '<div class="subhead">Enrich</div><div class="w">' +
+    '<div class="row"><div class="grow"><p class="t">' + Number(p.incomplete) + ' <span>companies are incomplete</span></p>' +
+    '<p class="s">Still needed: site read ' + Number(p.steps.site) + ', person ' + Number(p.steps.person) +
+    ', verified email ' + Number(p.steps.email) + '.</p></div>' +
+    '<button class="btn btn-primary btn-sm rowbtn" onclick="runEnrich(this)">Enrich</button></div>' +
+    '<div class="row"><div class="grow"><p class="t">Estimated cost</p><p class="s">Only the free allowances are used while the daily cap is 0.</p></div>' +
+    '<b>' + Number(p.estimated_usd).toFixed(2) + ' USD</b></div>' +
+    left('brave', 'Brave Search') + left('nimble', 'Nimbleway') + left('apify', 'Apify (USD)') + '</div>';
+}
+
+async function runEnrich(btn) {
+  btn.disabled = true;
+  const prof = await api('/api/profile/run', {method: 'POST'});
+  if (prof && prof.success && prof.pending && !_discoverPoll) _discoverPoll = setInterval(loadDiscoverProviders, 4000);
+  const st = await api('/api/sellbird/status');
+  let engine = 'on';
+  if (st && !st.running) {
+    const r = await api('/api/sellbird/start', {method: 'POST'});
+    engine = r && r.success ? 'started' : ((r && r.message) || 'failed');
+  }
+  showToast(engine === 'failed' || (engine !== 'on' && engine !== 'started') ? engine
+    : 'Enriching: reading sites now, then owners and emails with the engine.', engine === 'on' || engine === 'started' ? 'success' : 'error');
+  btn.disabled = false;
   loadDiscoverProviders();
 }
 
@@ -3024,6 +3102,8 @@ async function loadCompanies() {
   _companies = data;
   const co = await api('/api/company');
   _idealClient = (co && co.icp) || null;
+  _gradeEst = await api('/api/grading/estimate');
+  if (_gradeEst && _gradeEst.status && _gradeEst.status.running) pollGrading();
   if (!data.length) {
     el.innerHTML = emptyState(icon('companies'), 'No companies yet',
       'Confirm your <b>Signals</b>, then <b>Find businesses</b>, both under Set up. ' +
@@ -3047,6 +3127,24 @@ function reachChips(c) {
 
 let _idealClient = null;
 // Who the Fit score is measured against, so it is never a mystery.
+// Starting points for "who you sell to". They only fill the form: nothing changes until you press Save.
+const ICP_TEMPLATES = [
+  {label: 'Real estate', industries: ['inmobiliaria', 'agencia inmobiliaria'], titles: ['Gerente', 'Propietario', 'Director', 'Representante legal']},
+  {label: 'Clinics', industries: ['clínica', 'consultorio', 'odontología'], titles: ['Gerente', 'Director', 'Administrador', 'Propietario']},
+  {label: 'Shops', industries: ['tienda', 'comercio', 'boutique'], titles: ['Propietario', 'Gerente', 'Administrador']},
+  {label: 'Marketing agencies', industries: ['agencia de marketing', 'agencia de publicidad'], titles: ['Fundador', 'Director', 'Gerente comercial']},
+  {label: 'Restaurants', industries: ['restaurante', 'cafetería'], titles: ['Propietario', 'Gerente', 'Administrador']},
+  {label: 'Professional services', industries: ['abogados', 'contadores', 'consultoría'], titles: ['Socio', 'Director', 'Gerente', 'Fundador']},
+];
+
+function applyIcpTemplate(i) {
+  const t = ICP_TEMPLATES[i];
+  if (!t) return;
+  document.getElementById('co-i-industries').value = t.industries.join('\n');
+  document.getElementById('co-i-titles').value = t.titles.join('\n');
+  showToast('Template filled in. Press Save to use it.', 'info');
+}
+
 function idealClientCard() {
   const c = _idealClient;
   if (!c) return '';
@@ -3060,6 +3158,87 @@ function idealClientCard() {
     '<div class="ideal-row"><b>Where</b> ' + tags(c.geography) + '</div></div></div>';
 }
 
+// ── Grades from collected evidence only (SPEC 09) ──
+let _gradeEst = null, _gradeTimer = null;
+
+function gradeNotice() {
+  const e = _gradeEst;
+  if (!e || e.error) return '';
+  const st = e.status || {};
+  if (st.running) {
+    return '<div class="notice wait" id="grade-notice"><b>Grading</b> ' + Number(st.done) + ' <span>of</span> ' +
+      Number(st.total) + '<span>…</span></div>';
+  }
+  if (!e.pending) return '';
+  return '<div class="notice wait" id="grade-notice"><b>' + Number(e.pending) + '</b> ' +
+    '<span>companies have no AI grade yet.</span> ' +
+    'The AI only reads the data already collected, and each reason shows its source. ' +
+    'It says "no data" when something is missing. Each run grades ten companies at most, within your Claude plan.' +
+    '<div class="screen-help-go"><button type="button" class="btn btn-sm btn-secondary" onclick="runGrading()">' +
+    'Grade with evidence</button></div></div>';
+}
+
+async function runGrading() {
+  const r = await api('/api/grading/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+  if (!r || r.ok === false) { showToast((r && r.message) || 'Could not start grading.', 'error'); return; }
+  if (!r.total) { showToast(r.message || 'Nothing to grade.', 'info'); return; }
+  _gradeEst = await api('/api/grading/estimate');
+  renderCompaniesPage(_companiesPage);
+  pollGrading();
+}
+
+function pollGrading() {
+  if (_gradeTimer) return;
+  _gradeTimer = setInterval(async () => {
+    _gradeEst = await api('/api/grading/estimate');
+    const st = (_gradeEst && _gradeEst.status) || {};
+    if (!st.running) {
+      clearInterval(_gradeTimer); _gradeTimer = null;
+      showToast('Grading finished.', 'success');
+      if (document.getElementById('companies-list') && !companyDrill) loadCompanies();
+      return;
+    }
+    const n = document.getElementById('grade-notice');
+    if (n) n.outerHTML = gradeNotice();
+  }, 3000);
+}
+
+function discardedCard(rows) {
+  if (!rows || !rows.length) return '';
+  return '<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>Set aside by the score</h3>' +
+    '<span class="meta">Review them: nobody is dropped silently</span></div><table><tbody>' +
+    rows.map(r => '<tr><td>' + escHtml(r.name) + '</td><td class="muted">' + escHtml(r.title) + '</td><td class="muted">' +
+      escHtml(r.reason) + '</td></tr>').join('') + '</tbody></table></div>';
+}
+
+function gradeCard(g) {
+  if (!g) return '';
+  let html = '<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>AI grade</h3>';
+  if (g.status !== 'ok') {
+    return html + '</div><div class="copy" style="padding:12px 16px">' + escHtml(g.note || '') + '</div></div>';
+  }
+  html += '<span class="meta">' + Number(g.score) + ' / 100</span></div><div style="padding:8px 16px 14px">';
+  const ev = {};
+  (g.evidence || []).forEach(e => { ev[e.id] = e; });
+  html += '<ul style="margin:6px 0 0 18px;padding:0">' + (g.reasons || []).map(r =>
+    '<li>' + escHtml(r.text) + ' ' + (r.sources || []).map(id => {
+      const e = ev[id];
+      return '<span class="tag" title="' + escHtml(e ? e.field + ': ' + e.value + ' (' + e.source + ')' : id) + '">' +
+        escHtml(id) + '</span>';
+    }).join(' ') + '</li>').join('') + '</ul>';
+  if ((g.missing || []).length) {
+    html += '<div class="muted" style="margin-top:8px"><b>Missing data</b></div><ul style="margin:6px 0 0 18px;padding:0">' +
+      g.missing.map(m => '<li>' + escHtml(m) + '</li>').join('') + '</ul>';
+  }
+  html += '<details style="margin-top:8px"><summary>Evidence used</summary><table><tbody>' +
+    (g.evidence || []).map(e => '<tr><td class="muted">' + escHtml(e.id) + '</td><td>' + escHtml(e.field) + '</td><td>' +
+      escHtml(e.value) + '</td><td class="muted">' +
+      (safeHref(e.source) ? '<a href="' + safeHref(e.source) + '" target="_blank" rel="noopener noreferrer">' +
+        escHtml(e.source.replace(/^https?:\/\//, '').slice(0, 40)) + '</a>' : escHtml(e.source)) +
+      '</td></tr>').join('') + '</tbody></table></details></div></div>';
+  return html;
+}
+
 function renderCompaniesPage(page) {
   const el = document.getElementById('companies-list');
   const data = _companies;
@@ -3068,7 +3247,7 @@ function renderCompaniesPage(page) {
   const start = _companiesPage * COMPANIES_PER_PAGE;
   const waiting = data.filter(c => c.register_status === 'Not processed yet');
   const unread = waiting.filter(c => /^Found by search/.test(c.register_why || '')).length;
-  let html = idealClientCard();
+  let html = idealClientCard() + gradeNotice();
   html += !waiting.length ? '' : '<div class="notice wait" id="companies-next"><b>' + waiting.length +
     (waiting.length === 1 ? ' company is not processed yet' : ' companies are not processed yet') + '.</b> ' +
     (unread ? unread + ' still need their website read (free). ' : '') +
@@ -3188,7 +3367,7 @@ async function showCompanyContacts(index) {
     api('/api/companies/' + encodeURIComponent(company.id) + '/profile'),
   ]);
   let html = '<button class="btn btn-ghost btn-sm" onclick="loadCompanies()" style="margin-bottom:12px">' +
-    '&larr; All companies</button>' + companyInfoCard(company, profile) +
+    '&larr; All companies</button>' + companyInfoCard(company, profile) + gradeCard(profile && profile.grade) + discardedCard(profile && profile.discarded) +
     '<div class="card flush"><div class="card-head"><h3>Contacts</h3>' +
     '<span class="meta">' + escHtml([company.industry, company.location].filter(Boolean).join(' · ')) + '</span></div>';
   if (!data || !data.length) {
@@ -4536,9 +4715,43 @@ function sortNum(by) {
   paintNumBreak();
 }
 
+// The funnel (SPEC 11): from people found to won, with the rate between steps and the cost per answer.
+let _funnelAvatar = '';
+async function loadFunnel(avatar) {
+  if (avatar !== undefined) _funnelAvatar = avatar;
+  const el = document.getElementById('numbers-funnel');
+  if (!el) return;
+  const d = await api('/api/funnel' + (_funnelAvatar ? '?avatar=' + encodeURIComponent(_funnelAvatar) : ''));
+  if (!d || d.error) { el.innerHTML = ''; return; }
+  const max = Math.max(1, ...d.steps.map(s => s.count));
+  const pills = ['<button type="button" class="pill' + (!_funnelAvatar ? ' on' : '') + '" onclick="loadFunnel(\'\')">All</button>']
+    .concat((d.avatars || []).map(a => '<button type="button" class="pill' + (_funnelAvatar === a ? ' on' : '') +
+      '" onclick="loadFunnel(' + jsq(a) + ')">' + escHtml(a) + '</button>')).join('');
+  const rows = d.steps.map(s => '<div class="row"><div class="grow"><p class="t">' + escHtml(s.label) + '</p>' +
+    '<div class="bar-track" style="height:8px;border-radius:4px;background:#e5e5ea;margin-top:6px"><div style="height:8px;border-radius:4px;background:#007AFF;width:' +
+    Math.round(100 * s.count / max) + '%"></div></div></div><b>' + Number(s.count) + '</b>' +
+    '<span class="muted" style="width:70px;text-align:right">' + (s.rate === null ? '' : Number(s.rate) + '%') + '</span></div>').join('');
+  const ch = Object.keys(d.by_channel || {}).filter(k => d.by_channel[k]).map(k =>
+    '<span class="tag">' + escHtml(channelName(k)) + ' ' + Number(d.by_channel[k]) + '</span>').join(' ');
+  const c = d.cost;
+  const cost = c ? '<div class="row"><div class="grow"><p class="t">Spent so far</p><p class="s">Search and enrichment tools. Your Claude plan is not counted here.</p></div><b>' +
+    Number(c.spent_usd).toFixed(2) + ' USD</b></div>' +
+    '<div class="row"><div class="grow"><p class="t">Cost per answer</p></div><b>' +
+    (c.per_answer_usd === null ? 'no data' : Number(c.per_answer_usd).toFixed(2) + ' USD') + '</b></div>' : '';
+  el.innerHTML = '<div class="subhead">Funnel <span class="pills" style="margin-left:10px">' + pills + '</span></div><div class="w">' + rows +
+    (ch ? '<div class="row"><div class="grow"><p class="t">By channel</p><p class="s">People reached through each one.</p></div><div>' + ch + '</div></div>' : '') +
+    cost + '</div>';
+}
+
+function channelName(k) {
+  return ({email: 'Email', whatsapp_personal: 'WhatsApp', call: 'Call', linkedin: 'LinkedIn', in_person: 'In person',
+           email_manual: 'Email by hand', referral: 'Referral', other: 'Other'})[k] || k;
+}
+
 async function loadNumbers() {
   const el = document.getElementById('numbers-body');
   if (!el) return;
+  loadFunnel();
   const seq = ++_numSeq;
   el.classList.add('refetch');
   const d = await api('/api/numbers?days=' + _rangeDays + tzParam() + (_numCampaign ? '&campaign=' + encodeURIComponent(_numCampaign) : ''));
@@ -6524,6 +6737,8 @@ async function loadCompany() {
 
   <section class="card company-card" aria-labelledby="co-icp-h">
     <div class="company-card-head"><h3 id="co-icp-h">Who you sell to</h3></div>
+    <div class="ideal-templates"><span class="muted">Start from a template</span> ${ICP_TEMPLATES.map((t, i) =>
+      `<button type="button" class="btn btn-sm btn-secondary" onclick="applyIcpTemplate(${i})">${t.label}</button>`).join(' ')}</div>
     <div class="company-grid">
       <div class="form-group"><label class="form-label" for="co-i-industries">Industries <span class="hint">one per line</span></label>
         <textarea class="form-input" id="co-i-industries" rows="4">${ce(lines(icp.industries))}</textarea></div>

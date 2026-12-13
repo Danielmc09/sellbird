@@ -962,6 +962,15 @@ class BraveConfig(BaseModel):
     max_daily_searches: int = Field(default=50, ge=0, le=5000)
 
 
+class CadenceConfig(BaseModel):
+    """Who is next, by channel (sellbird.today_list). After an email with no answer:
+    WhatsApp, then a call. Nothing is sent from here: the list only says who to contact."""
+    whatsapp_after_days: int = Field(default=3, ge=1, le=60)
+    call_after_days: int = Field(default=5, ge=1, le=60)
+    calls_per_day: int = Field(default=3, ge=0, le=50)
+    max_items: int = Field(default=15, ge=1, le=100)
+
+
 class EnrichmentConfig(BaseModel):
     """The enrichment cycle (sellbird.enrichment, SPEC 08). The daily cap is the
     most the paid tools may cost in total per day; the cycle stops when it is
@@ -1069,6 +1078,7 @@ class SellbirdConfig(BaseModel):
     interviews: InterviewsConfig = InterviewsConfig()
     brave: BraveConfig = BraveConfig()
     enrichment: EnrichmentConfig = EnrichmentConfig()
+    cadence: CadenceConfig = CadenceConfig()
     inbound: InboundConfig = InboundConfig()
     mentions: MentionsConfig = MentionsConfig()
     # The file it was loaded from, so a running Sellbird can re-read the

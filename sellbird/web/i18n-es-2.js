@@ -463,3 +463,23 @@ window.I18N_ES_PATTERNS.push(
 Object.assign(window.I18N_ES, {
   "Add your Google OAuth client ID and secret in Sending and keys, then sign in under Set up, Inboxes (or run 'sellbird gmail auth').": "Agrega tu ID y secreto de cliente OAuth de Google en Envío y claves y luego inicia sesión en Configuración, Buzones (o ejecuta 'sellbird gmail auth').",
 });
+
+// ── The shorter path (Today): ideal customer, complete the data, sort by fit ──
+Object.assign(window.I18N_ES, {
+  "Define your ideal customer": "Definir tu cliente ideal",
+  "Tell Sellbird who you sell to: sector and job titles. Every company's fit score is measured against it.": "Dile a Sellbird a quién le vendes: el sector y los cargos. La nota de Encaje de cada empresa se mide contra esto.",
+  "Open Your company": "Abrir Tu empresa",
+  "Complete the data": "Completar los datos",
+  "Sellbird reads each website and looks for the owner, a verified email and WhatsApp, using the free tools one after another.": "Sellbird lee cada sitio y busca al dueño, un correo verificado y el WhatsApp, usando las herramientas gratis una tras otra.",
+  "Sort by fit": "Ordenar por Encaje",
+  "Companies come out sorted by fit score. Start with the best ones; Claude then qualifies each person it finds.": "Las empresas salen ordenadas por Encaje. Empieza por las mejores; después Claude califica a cada persona que encuentra.",
+  "See the best fit": "Ver las de mejor encaje",
+  "Open the Companies list": "Abrir la lista de Empresas",
+  "Open Your company and fill in who you sell to: the sector and the job titles of the person who decides. Choosing a country under Find businesses fills them in for you.": "Abre Tu empresa y escribe a quién le vendes: el sector y el cargo de quien decide. Si eliges un país en Buscar negocios, se llenan solos.",
+  "Sellbird reads each website and, if nobody is named there, searches the web for the owner. Each company shows how complete its file is.": "Sellbird lee cada sitio web y, si ahí no aparece nadie, busca al dueño en internet. Cada empresa muestra qué tan completa está su ficha.",
+  "The fit score (0 to 100) is a fixed rule: sector, decision maker, reachability and buying signal. It sorts the list for free. Claude gives a second score to each person it finds, and writes the emails.": "El Encaje (0 a 100) es una regla fija: sector, quien decide, qué tan fácil es contactarla y señal de compra. Ordena la lista gratis. Claude le da una segunda nota a cada persona que encuentra y redacta los correos.",
+  "Without it the fit score measures every company against someone else's customer.": "Sin esto, el Encaje mide cada empresa contra el cliente de otra persona.",
+  "You move to the next step: pick a country and city and search for businesses.": "Pasas al siguiente paso: elegir país y ciudad y buscar negocios.",
+  "You move to the next step: say who your ideal customer is.": "Pasas al siguiente paso: decir quién es tu cliente ideal.",
+  "You move to sorting: the best fits come first.": "Pasas a ordenar: los de mejor encaje primero.",
+});

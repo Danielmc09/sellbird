@@ -754,6 +754,86 @@ async def test_brave(request: Request):
             "searches_today": used + 1, "daily_cap": config.brave.max_daily_searches}
 
 
+@app.get("/api/funnel")
+async def get_funnel(avatar: str = ""):
+    """The funnel for the whole project, or one avatar (?avatar=A1)."""
+    from sellbird.funnel import funnel
+    from sellbird.interviews import clean_avatar
+    try:
+        return await funnel(query_db, clean_avatar(avatar))
+    except Exception as e:
+        logger.warning(f"Funnel unavailable: {e}")
+        return JSONResponse({"error": "no se pudo calcular el embudo"}, status_code=500)
+
+
+@app.get("/api/today/todo")
+async def today_todo():
+    """«Hoy te toca»: who to contact today and by which channel. Sends nothing."""
+    from sellbird.config import load_config
+    from sellbird.today_list import SNOOZE_KEY, todo
+    state = _state()
+    await state.init_db()
+    try:
+        snoozed = json.loads(await state.get_setting(SNOOZE_KEY) or "{}")
+    except ValueError:
+        snoozed = {}
+    try:
+        items = await todo(query_db, load_config(), snoozed)
+    except Exception as e:
+        logger.warning(f"Today list unavailable: {e}")
+        return JSONResponse({"error": "no se pudo armar la lista"}, status_code=500)
+    return {"items": items}
+
+
+@app.post("/api/today/snooze")
+async def today_snooze(request: Request):
+    """Take a person off today's list until tomorrow. {"prospect_id": "..."}"""
+    from datetime import datetime, timedelta, timezone
+    from sellbird.today_list import SNOOZE_KEY
+    body = await _json_body(request)
+    pid = str(body.get("prospect_id") or "")[:64]
+    if not pid:
+        return _refuse("Falta la persona.", 400)
+    state = _state()
+    await state.init_db()
+    try:
+        snoozed = json.loads(await state.get_setting(SNOOZE_KEY) or "{}")
+    except ValueError:
+        snoozed = {}
+    now = datetime.now(timezone.utc)
+    snoozed = {k: v for k, v in snoozed.items() if v > now.isoformat()}
+    snoozed[pid] = (now + timedelta(days=1)).isoformat()
+    await state.set_setting(SNOOZE_KEY, json.dumps(snoozed))
+    return {"success": True}
+
+
+@app.get("/api/enrichment/plan")
+async def enrichment_plan():
+    """What one press of "Enrich" would do: companies per missing step, what it costs
+    and what is left of each free allowance. Nothing is called here."""
+    from sellbird.config import load_config
+    from sellbird.enrichment import free_status
+    from sellbird.register import build_register
+    try:
+        config = load_config()
+        rows = await build_register(query_db, config)
+        state = _state()
+        await state.init_db()
+        free = await free_status(state, config)
+    except Exception as e:
+        logger.warning(f"Enrichment plan unavailable: {e}")
+        return JSONResponse({"error": "no se pudo leer el plan"}, status_code=500)
+    missing = lambda label: sum(1 for r in rows if label in (r.get("completeness_missing") or []))  # noqa: E731
+    incomplete = sum(1 for r in rows if not r.get("complete"))
+    return {
+        "total": len(rows), "incomplete": incomplete,
+        "steps": {"site": missing("Website read"), "person": missing("Person named"),
+                  "email": missing("Verified email")},
+        "estimated_usd": 0.0, "free": free,
+        "running": _check_sellbird_pid() is not None,
+    }
+
+
 @app.get("/api/enrichment/settings")
 async def get_enrichment_settings():
     """The daily spending cap of the enrichment cycle and the avatar fields it collects."""
@@ -1205,7 +1285,9 @@ async def get_companies():
     """Companies with contact counts, fit score and register status, best fit first."""
     rows = await query_db("""
         SELECT c.*,
-            (SELECT COUNT(*) FROM prospects p WHERE p.company_id = c.id) as contact_count
+            (SELECT COUNT(*) FROM prospects p WHERE p.company_id = c.id) as contact_count,
+            (SELECT g.score FROM company_grades g WHERE g.company_id = c.id AND g.status = 'ok'
+             ORDER BY g.rowid DESC LIMIT 1) as grade_score
         FROM companies c ORDER BY c.created_at DESC
     """)
     try:
@@ -1246,6 +1328,72 @@ async def export_companies():
     )
 
 
+# ── Grading from evidence (SPEC 09) ──
+
+GRADE_BATCH = 10
+_GRADING: dict = {"running": False, "total": 0, "done": 0, "ok": 0, "failed": 0, "message": ""}
+
+
+async def _ungraded_ids(only: list[str] | None = None) -> list[str]:
+    """Companies worth grading: no grade yet, best fit first, with some data to go on."""
+    rows = await query_db(
+        "SELECT c.id FROM companies c WHERE NOT EXISTS "
+        "(SELECT 1 FROM company_grades g WHERE g.company_id = c.id AND g.status = 'ok') "
+        "ORDER BY c.created_at DESC")
+    ids = [r["id"] for r in rows]
+    if only is not None:
+        keep = set(only)
+        ids = [i for i in ids if i in keep]
+    return ids
+
+
+@app.get("/api/grading/estimate")
+async def grading_estimate():
+    try:
+        await _state().init_db()   # brings an older database up to date before the first read
+    except Exception as e:
+        logger.warning(f"Grading: could not update the database: {e}")
+    ids = await _ungraded_ids()
+    return {"pending": len(ids), "batch": GRADE_BATCH, "calls": min(len(ids), GRADE_BATCH),
+            "status": dict(_GRADING)}
+
+
+@app.get("/api/grading/status")
+async def grading_status():
+    return dict(_GRADING)
+
+
+@app.post("/api/grading/run")
+async def grading_run(request: Request):
+    """Grade up to GRADE_BATCH companies from their collected evidence, in the background."""
+    if _GRADING["running"]:
+        return JSONResponse({"ok": False, "message": "Ya se está calificando."}, status_code=409)
+    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    only = body.get("company_ids") if isinstance(body, dict) else None
+    only = [str(i) for i in only][:GRADE_BATCH] if isinstance(only, list) else None
+    ids = (await _ungraded_ids(only))[:GRADE_BATCH]
+    if not ids:
+        return {"ok": True, "total": 0, "message": "No hay empresas por calificar."}
+    brain, state, config = await _offer_brain()
+    _GRADING.update(running=True, total=len(ids), done=0, ok=0, failed=0, message="")
+
+    async def work():
+        from sellbird.grading import grade_company
+        try:
+            for cid in ids:
+                r = await grade_company(brain, state, query_db, config, cid)
+                _GRADING["ok" if r.get("ok") else "failed"] += 1
+                _GRADING["done"] += 1
+        except Exception as e:  # never leave the flag stuck on
+            logger.warning(f"Grading batch failed: {e}")
+            _GRADING["message"] = "La calificación se detuvo. Inténtalo de nuevo."
+        finally:
+            _GRADING["running"] = False
+
+    asyncio.create_task(work())
+    return {"ok": True, "total": len(ids)}
+
+
 @app.get("/api/companies/{company_id}/profile")
 async def get_company_profile(company_id: str):
     """One company's facts for its detail card: the register row plus what
@@ -1268,8 +1416,15 @@ async def get_company_profile(company_id: str):
     except Exception as e:
         logger.warning(f"Company profile register unavailable: {e}")
     from sellbird.enrichment import steps_for
+    from sellbird.grading import grade_view
+    grades = await query_db(
+        "SELECT * FROM company_grades WHERE company_id = ? ORDER BY rowid DESC LIMIT 1", (company_id,))
     return {"company": rows[0], "register": register, "observations": observations,
-            "steps": await steps_for(query_db, company_id)}
+            "steps": await steps_for(query_db, company_id),
+            "grade": grade_view(grades[0] if grades else None),
+            "discarded": await query_db(
+                "SELECT name, title, score, reason, created_at FROM discarded_contacts "
+                "WHERE company_id = ? ORDER BY rowid DESC LIMIT 20", (company_id,))}
 
 
 @app.get("/api/companies/{company_id}/contacts")
@@ -4543,7 +4698,7 @@ def _require_approval_now() -> bool:
 
 @app.get("/api/journey")
 async def get_journey():
-    """The seven steps of working a market and which one you are on."""
+    """The eight steps of working a market and which one you are on."""
     from sellbird.journey import journey
     state = _state()
     await state.init_db()
@@ -4562,7 +4717,16 @@ async def get_journey():
     setup = await get_setup_status()
     email_done = any(c.get("id") == "email_provider" and c.get("done")
                      for c in (setup.get("checks", []) if isinstance(setup, dict) else []))
+    ideal_set = False
+    try:
+        from sellbird.config import load_config
+        icp = load_config().icp
+        # Still the template's "SaaS / marketing" customer means it was never filled in.
+        ideal_set = bool(icp.industries) and {i.lower() for i in icp.industries} != {"saas", "marketing agency"}
+    except Exception as e:
+        logger.warning(f"Journey: ideal customer unreadable: {e}")
     stats = {
+        "ideal_set": ideal_set,
         "tools_connected": on("APIFY_TOKEN"),
         "companies": await count("SELECT COUNT(*) AS n FROM companies"),
         "unprofiled": await state.count_companies_needing_profile(),

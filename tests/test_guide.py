@@ -20,7 +20,7 @@ def _screens() -> set:
 
 def test_every_topic_explains_what_how_example_and_expectation():
     g = _guide()
-    assert len(g["cycle"]) == 7 and g["limits"] and g["faq"] and g["glossary"]
+    assert len(g["cycle"]) == 8 and g["limits"] and g["faq"] and g["glossary"]
     items = [i for t in g["topics"] for i in t["items"]]
     assert len(items) >= 20
     for it in items:

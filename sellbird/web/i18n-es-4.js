@@ -1234,3 +1234,49 @@ Object.assign(window.I18N_ES, {
 window.I18N_ES_PATTERNS.push(
   [/^Couldn’t write for some contacts in “(.*)”$/, (m) => 'No se pudo redactar para algunos contactos en «' + m[1] + '»'],
 );
+
+// Grades from collected evidence only (SPEC 09)
+Object.assign(window.I18N_ES, {
+  'Grading': 'Calificando', 'of': 'de', '…': '…',
+  'companies have no AI grade yet.': 'empresas aún no tienen nota de la IA.',
+  'The AI only reads the data already collected, and each reason shows its source.': 'La IA solo lee los datos ya recolectados y cada razón muestra su fuente.',
+  'It says "no data" when something is missing.': 'Dice «sin datos» cuando algo falta.',
+  'Each run grades ten companies at most, within your Claude plan.': 'Cada vez se califican diez empresas como máximo, dentro de tu plan de Claude.',
+  'Grade with evidence': 'Calificar con evidencia',
+  'Set aside by the score': 'Apartadas por el puntaje', 'Review them: nobody is dropped silently': 'Revísalas: nadie se descarta en silencio',
+  'Enrich': 'Enriquecer', 'companies are incomplete': 'empresas están incompletas',
+  'left this month': 'libres este mes',
+  'Estimated cost': 'Costo estimado', 'Brave Search': 'Brave Search', 'Apify (USD)': 'Apify (USD)',
+  'Only the free allowances are used while the daily cap is 0.': 'Solo se usan los cupos gratis mientras el tope diario sea 0.',
+  'Enriching: reading sites now, then owners and emails with the engine.': 'Enriqueciendo: primero se leen los sitios y luego el motor busca dueños y correos.',
+  'Start from a template': 'Empezar desde una plantilla', 'Real estate': 'Inmobiliarias', 'Clinics': 'Clínicas',
+  'Shops': 'Tiendas', 'Marketing agencies': 'Agencias de marketing', 'Restaurants': 'Restaurantes',
+  'Professional services': 'Servicios profesionales',
+  'Template filled in. Press Save to use it.': 'Plantilla cargada. Pulsa Guardar para usarla.',
+  "Today's to-do": 'Hoy te toca', 'Reply': 'Responder', 'Mark done': 'Marcar hecho', 'Later': 'Después',
+  'Marked as done.': 'Marcado como hecho.', 'Could not save.': 'No se pudo guardar.',
+  'Open them': 'Abrir',
+  'Funnel': 'Embudo', 'People found': 'Personas encontradas', 'Contacted': 'Contactadas', 'Answered': 'Respondieron',
+  'Meeting': 'Reunión', 'Deals won': 'Negocios ganados', 'By channel': 'Por canal', 'People reached through each one.': 'Personas alcanzadas por cada uno.',
+  'Spent so far': 'Gastado hasta ahora', 'Search and enrichment tools. Your Claude plan is not counted here.': 'Herramientas de búsqueda y enriquecimiento. Tu plan de Claude no se cuenta aquí.',
+  'Cost per answer': 'Costo por respuesta', 'no data': 'sin datos', 'Email by hand': 'Correo a mano', 'In person': 'En persona',
+  'AI grade': 'Nota de la IA', 'Missing data': 'Datos que faltan', 'Evidence used': 'Evidencia usada',
+  'Grading finished.': 'Terminó la calificación.',
+  'Could not start grading.': 'No se pudo empezar a calificar.',
+  'Nothing to grade.': 'No hay nada por calificar.',
+});
+window.I18N_ES_PATTERNS.push(
+  [/^Still needed: site read (\d+), person (\d+), verified email (\d+)\.$/,
+   (m) => 'Aún falta: sitio leído ' + m[1] + ', persona ' + m[2] + ', correo verificado ' + m[3] + '.'],
+);
+
+// Lines the server already writes in Spanish (the to-do list): they stand as they are.
+Object.assign(window.I18N_ES, {
+  'Primer contacto': 'Primer contacto', 'Responder': 'Responder', 'Llamar': 'Llamar',
+  'Escribir por WhatsApp': 'Escribir por WhatsApp', 'Sin nombre': 'Sin nombre',
+  'Aún no lo has contactado y no hay correo verificado': 'Aún no lo has contactado y no hay correo verificado',
+});
+window.I18N_ES_PATTERNS.push(
+  [/^Sin respuesta al correo hace (\d+) días$/, (m) => 'Sin respuesta al correo hace ' + m[1] + ' días'],
+  [/^Respondió y aún no le contestas(?: \((.*)\))?$/, (m) => m[0]],
+);

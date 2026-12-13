@@ -66,8 +66,8 @@ Ver el estado y el uso: `docker compose -f docker-compose.crm.yml exec crm sellb
 o en el dashboard: Set up → Sending and keys → *Data tools* (ahí también puedes pegar las claves).
 
 Modo de Nimbleway (`icp.page_reader` en el workspace): `fallback` solo cuando un sitio bloquea;
-`always` además lee la página principal de **cada** empresa (una petición por empresa, el
-workspace de Quolix lo usa así). Se aplica con `sellbird workspace apply quolix` y se nota
+`always` además lee la página principal de **cada** empresa (una petición por empresa; gasta
+los 100 pedidos gratis al mes, por eso el workspace de Quolix usa `fallback`). Se aplica con `sellbird workspace apply quolix` y se nota
 la próxima vez que se leen los sitios (`sellbird profile --stale-days 0`).
 
 
@@ -181,3 +181,22 @@ interviews:
     - {id: A1, name: "...", description: "...", interviews: 10, contacts: 40}
     - {id: A2, name: "..."}
 ```
+
+
+## Otro emprendimiento (aislado)
+
+Cada emprendimiento es su propio panel: su base de datos, sus claves y su enlace. Quien tenga acceso
+a uno no ve nada de los otros, y no hay selector que los junte. Se logra con **un proyecto de
+Docker por emprendimiento** (`-p`): cada uno tiene su propio volumen, claves (`.env` propio) y puerto.
+
+```bash
+cp crm.env.example zenlo.env          # las claves de este emprendimiento
+CRM_PORT=5565 CRM_WEBHOOK_PORT=5570 CRM_ENV_FILE=zenlo.env \
+  docker compose -p zenlo -f docker-compose.crm.yml up -d --build
+CRM_PORT=5565 CRM_ENV_FILE=zenlo.env \
+  docker compose -p zenlo -f docker-compose.crm.yml exec crm sellbird dashboard --url
+```
+
+El primero (Quolix) sigue como siempre en el puerto 5555. Para quitar uno: `docker compose -p zenlo
+-f docker-compose.crm.yml down` (con `-v` también borra sus datos). Un socio solo recibe el enlace
+de su emprendimiento.
