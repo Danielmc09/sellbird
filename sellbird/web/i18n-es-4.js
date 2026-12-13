@@ -1244,8 +1244,17 @@ Object.assign(window.I18N_ES, {
   'Each run grades ten companies at most, within your Claude plan.': 'Cada vez se califican diez empresas como máximo, dentro de tu plan de Claude.',
   'Grade with evidence': 'Calificar con evidencia',
   'Set aside by the score': 'Apartadas por el puntaje', 'Review them: nobody is dropped silently': 'Revísalas: nadie se descarta en silencio',
+  'Enrich': 'Enriquecer', 'companies are incomplete': 'empresas están incompletas',
+  'left this month': 'libres este mes',
+  'Estimated cost': 'Costo estimado', 'Brave Search': 'Brave Search', 'Apify (USD)': 'Apify (USD)',
+  'Only the free allowances are used while the daily cap is 0.': 'Solo se usan los cupos gratis mientras el tope diario sea 0.',
+  'Enriching: reading sites now, then owners and emails with the engine.': 'Enriqueciendo: primero se leen los sitios y luego el motor busca dueños y correos.',
   'AI grade': 'Nota de la IA', 'Missing data': 'Datos que faltan', 'Evidence used': 'Evidencia usada',
   'Grading finished.': 'Terminó la calificación.',
   'Could not start grading.': 'No se pudo empezar a calificar.',
   'Nothing to grade.': 'No hay nada por calificar.',
 });
+window.I18N_ES_PATTERNS.push(
+  [/^Still needed: site read (\d+), person (\d+), verified email (\d+)\.$/,
+   (m) => 'Aún falta: sitio leído ' + m[1] + ', persona ' + m[2] + ', correo verificado ' + m[3] + '.'],
+);

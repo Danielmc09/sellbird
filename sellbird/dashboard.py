@@ -754,6 +754,33 @@ async def test_brave(request: Request):
             "searches_today": used + 1, "daily_cap": config.brave.max_daily_searches}
 
 
+@app.get("/api/enrichment/plan")
+async def enrichment_plan():
+    """What one press of "Enrich" would do: companies per missing step, what it costs
+    and what is left of each free allowance. Nothing is called here."""
+    from sellbird.config import load_config
+    from sellbird.enrichment import free_status
+    from sellbird.register import build_register
+    try:
+        config = load_config()
+        rows = await build_register(query_db, config)
+        state = _state()
+        await state.init_db()
+        free = await free_status(state, config)
+    except Exception as e:
+        logger.warning(f"Enrichment plan unavailable: {e}")
+        return JSONResponse({"error": "no se pudo leer el plan"}, status_code=500)
+    missing = lambda label: sum(1 for r in rows if label in (r.get("completeness_missing") or []))  # noqa: E731
+    incomplete = sum(1 for r in rows if not r.get("complete"))
+    return {
+        "total": len(rows), "incomplete": incomplete,
+        "steps": {"site": missing("Website read"), "person": missing("Person named"),
+                  "email": missing("Verified email")},
+        "estimated_usd": 0.0, "free": free,
+        "running": _check_sellbird_pid() is not None,
+    }
+
+
 @app.get("/api/enrichment/settings")
 async def get_enrichment_settings():
     """The daily spending cap of the enrichment cycle and the avatar fields it collects."""

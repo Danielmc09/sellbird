@@ -10,6 +10,8 @@ minor versions can still change behaviour.
 ### Fixed
 
 - **El Calendario ya no mezcla inglés**: el título de la semana dice «7 dic al 13 de 2026» (antes «7 de dic to 13, 2026») y las horas siguen el idioma del panel, no el del navegador.
+- **Un solo botón «Enriquecer»** en Encontrar (qué falta, costo estimado y cupos gratis que quedan), y Nimbleway solo como respaldo en el workspace de Quolix.
+- **Calificación con IA basada solo en evidencia** (SPEC 09): cada razón cita su fuente, «sin datos» cuando falta algo, y las personas apartadas por el puntaje ya no se pierden en silencio.
 - **El Encaje reconoce el sector como lo escribe Google Maps** («Agencia inmobiliaria» ya cuenta para «inmobiliaria»), y aplicar un mercado deja también los cargos de quien decide (Colombia: gerente, propietario, representante legal…).
 - **Registro «Lo que hizo Claude» en español**, con una prueba que revisa todas sus frases.
 - **Iniciar el motor desde el panel, sin terminal.** El panel decía «ejecuta `sellbird setup` en una terminal» y no había dónde escribir el nombre de la empresa. Ahora Tu empresa → De parte de quién tiene «Nombre de la empresa», y el aviso dice qué falta (claves o nombre). El chip «Agente externo sin conectar» aclara que no es el Claude con el que piensa Sellbird.

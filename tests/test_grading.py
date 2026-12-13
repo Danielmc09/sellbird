@@ -155,3 +155,10 @@ def test_scoring_keeps_the_people_it_sets_aside(tmp_path):
         return kept, rows
     kept, rows = _asyncio.run(go())
     assert kept == [] and rows[0]["name"] == "Al Ejemplo" and rows[0]["score"] == 10 and "30" in rows[0]["reason"]
+
+
+def test_enrichment_plan_counts_what_is_missing(client):
+    _seed(client)
+    plan = client.get("/api/enrichment/plan").json()
+    assert plan["incomplete"] == 1 and plan["steps"]["person"] == 1
+    assert plan["estimated_usd"] == 0.0 and plan["free"]["brave"]["left"] >= 0

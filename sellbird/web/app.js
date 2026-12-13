@@ -1570,6 +1570,7 @@ async function useMarket() {
 
 async function loadDiscoverProviders() {
   loadMarkets();
+  renderEnrichCard();
   fillRecommended('discover-recommended', ['businesses', 'people']);
   const el = document.getElementById('discover-providers');
   const data = await api('/api/discover/providers');
@@ -1692,6 +1693,42 @@ async function stopDiscovery() {
   const data = await api('/api/discover/stop', {method: 'POST'});
   showToast(data && data.success ? 'Stopping after the current query.'
                                  : failMsg(data, 'Could not stop.'), data && data.success ? 'success' : 'error');
+  loadDiscoverProviders();
+}
+
+// One button for the whole enrichment cycle (SPEC 08): what is missing, what it
+// costs, what is left of each free allowance.
+async function renderEnrichCard() {
+  const el = document.getElementById('discover-enrich');
+  if (!el) return;
+  const p = await api('/api/enrichment/plan');
+  if (!p || p.error || !p.incomplete) { el.innerHTML = ''; return; }
+  const f = p.free || {};
+  const left = (k, label) => f[k] ? '<div class="row"><div class="grow"><p class="t">' + label + '</p></div><span class="muted">' +
+    Number(f[k].left) + ' <span>of</span> ' + Number(f[k].free) + ' <span>left this month</span></span></div>' : '';
+  el.innerHTML = '<div class="subhead">Enrich</div><div class="w">' +
+    '<div class="row"><div class="grow"><p class="t">' + Number(p.incomplete) + ' <span>companies are incomplete</span></p>' +
+    '<p class="s">Still needed: site read ' + Number(p.steps.site) + ', person ' + Number(p.steps.person) +
+    ', verified email ' + Number(p.steps.email) + '.</p></div>' +
+    '<button class="btn btn-primary btn-sm rowbtn" onclick="runEnrich(this)">Enrich</button></div>' +
+    '<div class="row"><div class="grow"><p class="t">Estimated cost</p><p class="s">Only the free allowances are used while the daily cap is 0.</p></div>' +
+    '<b>' + Number(p.estimated_usd).toFixed(2) + ' USD</b></div>' +
+    left('brave', 'Brave Search') + left('nimble', 'Nimbleway') + left('apify', 'Apify (USD)') + '</div>';
+}
+
+async function runEnrich(btn) {
+  btn.disabled = true;
+  const prof = await api('/api/profile/run', {method: 'POST'});
+  if (prof && prof.success && prof.pending && !_discoverPoll) _discoverPoll = setInterval(loadDiscoverProviders, 4000);
+  const st = await api('/api/sellbird/status');
+  let engine = 'on';
+  if (st && !st.running) {
+    const r = await api('/api/sellbird/start', {method: 'POST'});
+    engine = r && r.success ? 'started' : ((r && r.message) || 'failed');
+  }
+  showToast(engine === 'failed' || (engine !== 'on' && engine !== 'started') ? engine
+    : 'Enriching: reading sites now, then owners and emails with the engine.', engine === 'on' || engine === 'started' ? 'success' : 'error');
+  btn.disabled = false;
   loadDiscoverProviders();
 }
 
