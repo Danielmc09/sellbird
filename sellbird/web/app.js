@@ -4352,7 +4352,7 @@ function calEntries(data, iso) {
 function calWhen(h) {
   if (h === null || h === undefined) return '';
   const d = new Date(); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0);
-  return d.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'});
+  return d.toLocaleTimeString(uiLocale(), {hour: 'numeric', minute: '2-digit'});
 }
 function calEntryClick(e) {
   return e.person ? 'openPerson(' + jsq(e.person) + ')' : e.kind === 'reply' ? "goTab('conversations')" : "goTab('outbox')";
@@ -4366,7 +4366,10 @@ function calendarHtml(data) {
   const end = new Date(r.start); end.setDate(end.getDate() + 6);
   const md = d => d.toLocaleDateString(uiLocale(), {month: 'short', day: 'numeric'});
   const title = _calView === 'week'
-    ? md(r.start) + ' to ' + (r.start.getMonth() === end.getMonth() ? String(end.getDate()) : md(end)) + ', ' + end.getFullYear()
+    ? (String(uiLocale()).startsWith('es')
+        ? (r.start.getMonth() === end.getMonth()
+            ? r.start.getDate() + ' al ' + md(end) : md(r.start) + ' al ' + md(end)) + ' de ' + end.getFullYear()
+        : md(r.start) + ' to ' + (r.start.getMonth() === end.getMonth() ? String(end.getDate()) : md(end)) + ', ' + end.getFullYear())
     : a.toLocaleDateString(uiLocale(), {month: 'long', year: 'numeric'});
   const onToday = _calView === 'week' ? isoDay(r.start) === isoDay(calMonday(calToday()))
     : a.getFullYear() === calToday().getFullYear() && a.getMonth() === calToday().getMonth();
@@ -4406,7 +4409,7 @@ function calWeekHtml(data) {
     '<div class="wk-allcell">' + list.map(e => '<button type="button" class="chip ' + e.kind + '" onclick="' + calEntryClick(e) + '">' +
       escHtml(e.label) + '</button>').join('') + '</div>').join('') + '</div>' : '';
   let hours = '';
-  const hourName = h => { const d = new Date(); d.setHours(h, 0, 0, 0); return d.toLocaleTimeString(undefined, {hour: 'numeric'}); };
+  const hourName = h => { const d = new Date(); d.setHours(h, 0, 0, 0); return d.toLocaleTimeString(uiLocale(), {hour: 'numeric'}); };
   for (let h = h0; h < h1; h++) hours += '<div class="wk-hr" style="top:' + (h - h0) * CAL_HOUR + 'px"><span>' + hourName(h) + '</span></div>';
   const now = new Date();
   const nowH = now.getHours() + now.getMinutes() / 60;
