@@ -2144,3 +2144,79 @@ body.wiz-open { overflow: hidden; }
 .screen-help ol, .screen-help ul { padding-left: 20px; margin: 0 0 var(--sp-3); }
 .screen-help li { margin-bottom: var(--sp-1); }
 .screen-help-go { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+
+
+/* ══════════════════════════════════════════════════════════════
+   Aspecto "Ajustes del Sistema": barra lateral, listas agrupadas,
+   pestañas segmentadas y un solo azul. Solo cambia el aspecto: ningún
+   texto ni función. Va al final para ganar a las capas anteriores.
+   Con poco ancho (un panel estrecho) vuelve a la barra de abajo.
+   ══════════════════════════════════════════════════════════════ */
+:root{
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",system-ui,sans-serif;
+  --surface:#FFFFFF; --subtle:#F2F2F7; --hover:#EFEFF4; --chip:#E9E9EE;
+  --line:#E5E5EA; --line2:#D1D1D6; --fg:#000000; --fg2:#3C3C43; --fg3:#6C6C70;
+  --accent:#007AFF; --accent-h:#0062CC; --soft:#E5F1FF; --accent-line:#BBD8FA;
+  --r-xs:6px; --r-sm:8px; --r-md:10px; --r-lg:12px; --canvas:#F2F2F7; --paper:#F2F2F7;
+}
+html,body,.frame{background:var(--canvas) !important;font-family:var(--sans) !important;-webkit-font-smoothing:antialiased;font-size:15px}
+@container app (min-width: 761px) {
+  .shell{display:grid !important;grid-template-columns:248px minmax(0,1fr);grid-template-rows:auto 1fr;min-height:100dvh}
+  /* Barra lateral estilo macOS */
+  .navlist{grid-column:1;grid-row:1/3;position:sticky !important;top:0;bottom:auto !important;height:100dvh;flex-direction:column !important;align-items:stretch !important;align-self:start !important;
+    gap:2px !important;margin:0 !important;max-width:none !important;width:auto !important;padding:64px 12px 16px !important;border:0 !important;border-radius:0 !important;
+    background:color-mix(in oklab, var(--subtle) 82%, transparent) !important;backdrop-filter:saturate(180%) blur(30px);-webkit-backdrop-filter:saturate(180%) blur(30px);
+    border-right:1px solid var(--line) !important;box-shadow:none !important}
+  .navitem{width:100%;height:34px !important;justify-content:flex-start !important;padding:0 10px !important;gap:10px !important;border-radius:8px !important;font:400 15px/1 var(--sans) !important;color:var(--fg) !important;box-shadow:none !important;background:transparent !important}
+  .navitem svg{width:19px !important;height:19px !important;stroke:var(--accent) !important}
+  .navitem .lbl{position:static !important;width:auto !important;height:auto !important;clip:auto !important}
+  .navitem.on{background:var(--accent) !important;color:#fff !important;font-weight:500 !important}
+  .navitem.on svg{stroke:#fff !important}
+  .navitem .nav-count,.navitem .nav-count.on{margin-left:auto;position:static !important;background:var(--chip) !important;color:var(--fg2) !important;font-weight:600}
+  .navitem.on .nav-count{background:rgba(255,255,255,.3) !important;color:#fff !important}
+  .navitem[data-place="setup"]{margin-top:14px !important}.navitem[data-place="setup"]::before{display:none}
+  /* Cabecera */
+  .brandrow{grid-column:2;grid-row:1;max-width:none !important;padding:14px 40px 0 !important;background:transparent !important;border:0 !important}
+  main.content{grid-column:2;grid-row:2}
+  .inner{max-width:900px !important;margin:0 !important;padding:8px 40px 64px !important}
+  .inner{max-width:1080px !important}
+  .navitem[data-place="setup"]{margin:14px 0 0 0 !important;padding:0 10px !important}
+}
+.section-head{border:0 !important;margin:20px 0 22px !important;padding:0 !important}
+.section-head h1{font-size:2rem !important;font-weight:700 !important;letter-spacing:.2px !important;line-height:1.15 !important}
+.section-head p{font-size:15px !important;color:var(--fg3) !important;margin-top:4px}
+/* Grupos inset como Ajustes */
+.card,.table-card,.notice{background:var(--surface) !important;border:0 !important;border-radius:12px !important;box-shadow:none !important;overflow:hidden}
+.card-head{padding:14px 18px !important;border-bottom:1px solid var(--line) !important}
+.card-head h3{font-size:15px !important;font-weight:600 !important;letter-spacing:0}
+.table-card thead th{background:var(--surface);color:var(--fg3);font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;border-bottom:1px solid var(--line);padding:12px 16px 10px}
+.table-card tbody td{border-bottom:1px solid var(--line);padding:13px 16px}
+.table-card tbody tr:last-child td{border-bottom:0}
+.stat,.stat-card{background:var(--surface) !important;border:0 !important;border-radius:12px !important;box-shadow:none !important}
+.subhead{font-size:13px !important;font-weight:400 !important;text-transform:uppercase !important;letter-spacing:.2px !important;color:var(--fg3) !important;margin:28px 0 8px 16px !important;border:0 !important;background:transparent !important;border-radius:0 !important;padding:0 !important;box-shadow:none !important}
+.notice{background:var(--wait-bg) !important;padding:14px 18px !important}
+/* Botones estilo iOS/macOS */
+.btn{border-radius:8px !important;box-shadow:none !important;font:500 14px/1 var(--sans) !important;min-height:32px !important;padding:0 14px !important;border:0 !important}
+.btn-primary{background:var(--accent) !important;color:#fff !important}
+.btn-secondary,.btn:not(.btn-primary){background:var(--soft) !important;color:var(--accent) !important}
+#screen-help-btn,.help-link{background:transparent !important;color:var(--accent) !important;font-weight:400 !important;box-shadow:none !important;border:0 !important}
+/* Pestañas como control segmentado */
+.pills{display:inline-flex !important;gap:0 !important;padding:2px !important;background:var(--chip);border-radius:9px;margin:0 0 14px}
+.pill{border:0 !important;min-height:28px !important;height:28px;padding:0 16px !important;border-radius:7px !important;font:500 13px/1 var(--sans) !important;color:var(--fg) !important;background:transparent !important}
+.pill.on{background:var(--surface) !important;box-shadow:0 1px 3px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.04) !important;color:var(--fg) !important}
+.agent-chip,.engine{font-size:14px !important;color:var(--fg3) !important}
+#screen-nav .pills{align-self:flex-start;width:auto !important}
+.section-head h1,.section-head h1 *{color:var(--fg) !important}
+.table-card{overflow-x:auto}
+.table-card table{font-size:14px}
+/* Filtros (chips) como el mismo control segmentado; ventanas y estados vacíos con el mismo lenguaje. */
+.pills,.chips{-webkit-mask-image:none !important;mask-image:none !important;border-bottom:0 !important;padding-right:2px !important;overflow:visible !important}
+.chips{display:inline-flex !important;gap:0 !important;padding:2px !important;background:var(--chip);border-radius:9px;margin:0 0 14px}
+.chip-btn,.chip-btn.on{border:0 !important;min-height:28px !important;height:28px;padding:0 14px !important;border-radius:7px !important;font:500 13px/1 var(--sans) !important;color:var(--fg) !important;background:transparent !important;margin:0 !important}
+.chip-btn.on{background:var(--surface) !important;box-shadow:0 1px 3px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.04) !important}
+dialog.modal{border-radius:14px !important;box-shadow:0 20px 60px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.1) !important}
+dialog.modal::backdrop{background:rgba(0,0,0,.3) !important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.modal-head h3{font-size:1.0625rem !important;font-weight:600 !important}
+.modal-foot{background:var(--surface) !important}
+.empty .title{font-weight:600}
+.toast{border-radius:999px !important}
