@@ -528,6 +528,7 @@ window.GUIDE.screens = [
   const X = {
     today: {place: 'Hoy', steps: [
       'Mira primero las tarjetas con número: son cosas que esperan una decisión tuya.',
+      'Si aparece «Hoy te toca», es la lista de a quién contactar hoy: responder, escribir por WhatsApp o llamar. Pulsa «Marcar hecho» cuando lo hagas o «Después» para quitarlo hasta mañana.',
       'Si es tu primera vez, pulsa «Continuar paso a paso» y sigue el asistente.',
       'Pulsa una tarjeta para ir directo a la pantalla donde se resuelve.',
       'Vuelve a Hoy cuando quieras ver cómo va todo.'],
@@ -548,7 +549,8 @@ window.GUIDE.screens = [
       'Marca los sectores de tu cliente ideal y revisa las ciudades.',
       'Pulsa «Estimar costo» para ver cuánto costaría. No gasta nada.',
       'Elige la fuente (la gratuita sirve para probar) y fija un tope de gasto.',
-      'Pulsa «Ejecutar». Los negocios aparecen en Personas → Empresas.'],
+      'Pulsa «Ejecutar». Los negocios aparecen en Personas → Empresas.',
+      'Cuando haya empresas incompletas, arriba aparece «Enriquecer»: muestra qué falta, el costo estimado y cuánto cupo gratis queda en Brave, Nimbleway y Apify. Un clic lee los sitios y enciende el motor para buscar dueños y correos.'],
      go: [['signals', 'Siguiente: Señales'], ['companies', 'Ver las empresas encontradas']]},
     signals: {place: 'Encontrar', steps: [
       'Lee qué dato recolecta cada señal y cuánto cuesta.',
@@ -611,6 +613,8 @@ window.GUIDE.screens = [
     companies: {place: 'Personas', steps: [
       'Mira la lista: cada empresa tiene una nota de Encaje de 0 a 100: sector hasta 20, decisor hasta 30, qué tan fácil es contactarla hasta 25 y señal de compra hasta 25. Pasa el cursor sobre la nota para ver de dónde sale. La nota compara cada empresa con el recuadro «Tu cliente ideal» de arriba; si lo cambias (botón Cambiar), todas se puntúan de nuevo al instante, sin hacer otra búsqueda.',
       '«Sin procesar aún» quiere decir que Sellbird todavía no ha buscado al dueño: primero lee el sitio (Encontrar → Buscar negocios → «Leer sus sitios», gratis) y luego, con el motor encendido (Configuración → Motor), busca la persona y un correo verificado. Con eso la nota sube.',
+      'Pulsa «Calificar con evidencia» para que la IA califique hasta 10 empresas con los datos ya recolectados: cada razón muestra su fuente y dice «sin datos» cuando algo falta.',
+      'Abre una empresa para ver sus contactos, su nota de la IA con la evidencia usada y a quién apartó el puntaje.',
       'Abre una empresa para ver sus contactos y por qué se contactó o no.',
       'Descarga el registro si lo necesitas.'],
      go: [['prospects', 'Ver Personas'], ['discover', 'Buscar más negocios']]},
@@ -631,6 +635,7 @@ window.GUIDE.screens = [
      go: [['outbox', 'Ir a Esperan por ti'], ['numbers', 'Ver los números']]},
     numbers: {place: 'Seguimiento', steps: [
       'Elige el período (7, 30, 90 días o todo).',
+      'Mira el embudo de arriba: de personas encontradas a ganadas, con la tasa entre pasos, por canal y por avatar, y el costo por respuesta.',
       'Mira el resumen: personas encontradas, correos enviados, respuestas y reuniones.',
       'Abre «Por campaña» o «Por buzón» para comparar.'],
      go: [['calendar', 'Ver el calendario'], ['usage', 'Ver el uso del modelo']]},
