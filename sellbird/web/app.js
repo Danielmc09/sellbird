@@ -3024,6 +3024,8 @@ async function loadCompanies() {
   _companies = data;
   const co = await api('/api/company');
   _idealClient = (co && co.icp) || null;
+  _gradeEst = await api('/api/grading/estimate');
+  if (_gradeEst && _gradeEst.status && _gradeEst.status.running) pollGrading();
   if (!data.length) {
     el.innerHTML = emptyState(icon('companies'), 'No companies yet',
       'Confirm your <b>Signals</b>, then <b>Find businesses</b>, both under Set up. ' +
@@ -3060,6 +3062,79 @@ function idealClientCard() {
     '<div class="ideal-row"><b>Where</b> ' + tags(c.geography) + '</div></div></div>';
 }
 
+// ── Grades from collected evidence only (SPEC 09) ──
+let _gradeEst = null, _gradeTimer = null;
+
+function gradeNotice() {
+  const e = _gradeEst;
+  if (!e || e.error) return '';
+  const st = e.status || {};
+  if (st.running) {
+    return '<div class="notice wait" id="grade-notice"><b>Grading</b> ' + Number(st.done) + ' <span>of</span> ' +
+      Number(st.total) + '<span>…</span></div>';
+  }
+  if (!e.pending) return '';
+  return '<div class="notice wait" id="grade-notice"><b>' + Number(e.pending) + '</b> ' +
+    '<span>companies have no AI grade yet.</span> ' +
+    'The AI only reads the data already collected, and each reason shows its source. ' +
+    'It says "no data" when something is missing. Each run grades ten companies at most, within your Claude plan.' +
+    '<div class="screen-help-go"><button type="button" class="btn btn-sm btn-secondary" onclick="runGrading()">' +
+    'Grade with evidence</button></div></div>';
+}
+
+async function runGrading() {
+  const r = await api('/api/grading/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+  if (!r || r.ok === false) { showToast((r && r.message) || 'Could not start grading.', 'error'); return; }
+  if (!r.total) { showToast(r.message || 'Nothing to grade.', 'info'); return; }
+  _gradeEst = await api('/api/grading/estimate');
+  renderCompaniesPage(_companiesPage);
+  pollGrading();
+}
+
+function pollGrading() {
+  if (_gradeTimer) return;
+  _gradeTimer = setInterval(async () => {
+    _gradeEst = await api('/api/grading/estimate');
+    const st = (_gradeEst && _gradeEst.status) || {};
+    if (!st.running) {
+      clearInterval(_gradeTimer); _gradeTimer = null;
+      showToast('Grading finished.', 'success');
+      if (document.getElementById('companies-list') && !companyDrill) loadCompanies();
+      return;
+    }
+    const n = document.getElementById('grade-notice');
+    if (n) n.outerHTML = gradeNotice();
+  }, 3000);
+}
+
+function gradeCard(g) {
+  if (!g) return '';
+  let html = '<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>AI grade</h3>';
+  if (g.status !== 'ok') {
+    return html + '</div><div class="copy" style="padding:12px 16px">' + escHtml(g.note || '') + '</div></div>';
+  }
+  html += '<span class="meta">' + Number(g.score) + ' / 100</span></div><div style="padding:8px 16px 14px">';
+  const ev = {};
+  (g.evidence || []).forEach(e => { ev[e.id] = e; });
+  html += '<ul style="margin:6px 0 0 18px;padding:0">' + (g.reasons || []).map(r =>
+    '<li>' + escHtml(r.text) + ' ' + (r.sources || []).map(id => {
+      const e = ev[id];
+      return '<span class="tag" title="' + escHtml(e ? e.field + ': ' + e.value + ' (' + e.source + ')' : id) + '">' +
+        escHtml(id) + '</span>';
+    }).join(' ') + '</li>').join('') + '</ul>';
+  if ((g.missing || []).length) {
+    html += '<div class="muted" style="margin-top:8px"><b>Missing data</b></div><ul style="margin:6px 0 0 18px;padding:0">' +
+      g.missing.map(m => '<li>' + escHtml(m) + '</li>').join('') + '</ul>';
+  }
+  html += '<details style="margin-top:8px"><summary>Evidence used</summary><table><tbody>' +
+    (g.evidence || []).map(e => '<tr><td class="muted">' + escHtml(e.id) + '</td><td>' + escHtml(e.field) + '</td><td>' +
+      escHtml(e.value) + '</td><td class="muted">' +
+      (safeHref(e.source) ? '<a href="' + safeHref(e.source) + '" target="_blank" rel="noopener noreferrer">' +
+        escHtml(e.source.replace(/^https?:\/\//, '').slice(0, 40)) + '</a>' : escHtml(e.source)) +
+      '</td></tr>').join('') + '</tbody></table></details></div></div>';
+  return html;
+}
+
 function renderCompaniesPage(page) {
   const el = document.getElementById('companies-list');
   const data = _companies;
@@ -3068,7 +3143,7 @@ function renderCompaniesPage(page) {
   const start = _companiesPage * COMPANIES_PER_PAGE;
   const waiting = data.filter(c => c.register_status === 'Not processed yet');
   const unread = waiting.filter(c => /^Found by search/.test(c.register_why || '')).length;
-  let html = idealClientCard();
+  let html = idealClientCard() + gradeNotice();
   html += !waiting.length ? '' : '<div class="notice wait" id="companies-next"><b>' + waiting.length +
     (waiting.length === 1 ? ' company is not processed yet' : ' companies are not processed yet') + '.</b> ' +
     (unread ? unread + ' still need their website read (free). ' : '') +
@@ -3188,7 +3263,7 @@ async function showCompanyContacts(index) {
     api('/api/companies/' + encodeURIComponent(company.id) + '/profile'),
   ]);
   let html = '<button class="btn btn-ghost btn-sm" onclick="loadCompanies()" style="margin-bottom:12px">' +
-    '&larr; All companies</button>' + companyInfoCard(company, profile) +
+    '&larr; All companies</button>' + companyInfoCard(company, profile) + gradeCard(profile && profile.grade) +
     '<div class="card flush"><div class="card-head"><h3>Contacts</h3>' +
     '<span class="meta">' + escHtml([company.industry, company.location].filter(Boolean).join(' · ')) + '</span></div>';
   if (!data || !data.length) {

@@ -89,3 +89,45 @@ async def _grade(tmp_path):
     r = await grade_company(brain, s, q, cfg, "c1")
     rows = await q("SELECT status, score, evidence_json FROM company_grades ORDER BY rowid DESC")
     assert r["ok"] and rows[0]["status"] == "ok" and "E1" in rows[0]["evidence_json"]
+
+
+# ── The panel's side ──
+import asyncio as _asyncio  # noqa: E402
+import time  # noqa: E402
+
+from tests.test_dashboard_signals import client  # noqa: E402,F401  (fixture)
+
+
+def _seed(client):
+    async def go():
+        s = StateManager(str(client.db_path))
+        await s.init_db()
+        async with s._connect() as c:
+            await c.execute("INSERT INTO companies (id, name, domain, industry, location, source) "
+                            "VALUES ('c1','Casa Ejemplo','example.com','inmobiliaria','Bogotá','apify')")
+            await c.commit()
+    _asyncio.run(go())
+
+
+def test_estimate_run_and_profile(client, monkeypatch):
+    import sellbird.dashboard as dash
+    _seed(client)
+    assert client.get("/api/grading/estimate").json()["pending"] == 1
+    cfg = load_config()
+    brain = FakeBrain([ok(reasons=[{"text": "Es una inmobiliaria.", "sources": ["E1"]}])])
+
+    async def fake():
+        return brain, StateManager(str(client.db_path)), cfg
+    monkeypatch.setattr(dash, "_offer_brain", fake)
+    r = client.post("/api/grading/run", json={}).json()
+    assert r["ok"] and r["total"] == 1
+    for _ in range(50):
+        st = client.get("/api/grading/status").json()
+        if not st["running"]:
+            break
+        time.sleep(0.1)
+    assert st["ok"] == 1 and st["failed"] == 0
+    prof = client.get("/api/companies/c1/profile").json()
+    assert prof["grade"]["score"] == 70 and prof["grade"]["reasons"][0]["sources"] == ["E1"]
+    assert client.get("/api/grading/estimate").json()["pending"] == 0
+    assert client.get("/api/companies").json()[0]["grade_score"] == 70

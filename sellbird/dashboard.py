@@ -1205,7 +1205,9 @@ async def get_companies():
     """Companies with contact counts, fit score and register status, best fit first."""
     rows = await query_db("""
         SELECT c.*,
-            (SELECT COUNT(*) FROM prospects p WHERE p.company_id = c.id) as contact_count
+            (SELECT COUNT(*) FROM prospects p WHERE p.company_id = c.id) as contact_count,
+            (SELECT g.score FROM company_grades g WHERE g.company_id = c.id AND g.status = 'ok'
+             ORDER BY g.rowid DESC LIMIT 1) as grade_score
         FROM companies c ORDER BY c.created_at DESC
     """)
     try:
@@ -1246,6 +1248,72 @@ async def export_companies():
     )
 
 
+# ── Grading from evidence (SPEC 09) ──
+
+GRADE_BATCH = 10
+_GRADING: dict = {"running": False, "total": 0, "done": 0, "ok": 0, "failed": 0, "message": ""}
+
+
+async def _ungraded_ids(only: list[str] | None = None) -> list[str]:
+    """Companies worth grading: no grade yet, best fit first, with some data to go on."""
+    rows = await query_db(
+        "SELECT c.id FROM companies c WHERE NOT EXISTS "
+        "(SELECT 1 FROM company_grades g WHERE g.company_id = c.id AND g.status = 'ok') "
+        "ORDER BY c.created_at DESC")
+    ids = [r["id"] for r in rows]
+    if only is not None:
+        keep = set(only)
+        ids = [i for i in ids if i in keep]
+    return ids
+
+
+@app.get("/api/grading/estimate")
+async def grading_estimate():
+    try:
+        await _state().init_db()   # brings an older database up to date before the first read
+    except Exception as e:
+        logger.warning(f"Grading: could not update the database: {e}")
+    ids = await _ungraded_ids()
+    return {"pending": len(ids), "batch": GRADE_BATCH, "calls": min(len(ids), GRADE_BATCH),
+            "status": dict(_GRADING)}
+
+
+@app.get("/api/grading/status")
+async def grading_status():
+    return dict(_GRADING)
+
+
+@app.post("/api/grading/run")
+async def grading_run(request: Request):
+    """Grade up to GRADE_BATCH companies from their collected evidence, in the background."""
+    if _GRADING["running"]:
+        return JSONResponse({"ok": False, "message": "Ya se está calificando."}, status_code=409)
+    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    only = body.get("company_ids") if isinstance(body, dict) else None
+    only = [str(i) for i in only][:GRADE_BATCH] if isinstance(only, list) else None
+    ids = (await _ungraded_ids(only))[:GRADE_BATCH]
+    if not ids:
+        return {"ok": True, "total": 0, "message": "No hay empresas por calificar."}
+    brain, state, config = await _offer_brain()
+    _GRADING.update(running=True, total=len(ids), done=0, ok=0, failed=0, message="")
+
+    async def work():
+        from sellbird.grading import grade_company
+        try:
+            for cid in ids:
+                r = await grade_company(brain, state, query_db, config, cid)
+                _GRADING["ok" if r.get("ok") else "failed"] += 1
+                _GRADING["done"] += 1
+        except Exception as e:  # never leave the flag stuck on
+            logger.warning(f"Grading batch failed: {e}")
+            _GRADING["message"] = "La calificación se detuvo. Inténtalo de nuevo."
+        finally:
+            _GRADING["running"] = False
+
+    asyncio.create_task(work())
+    return {"ok": True, "total": len(ids)}
+
+
 @app.get("/api/companies/{company_id}/profile")
 async def get_company_profile(company_id: str):
     """One company's facts for its detail card: the register row plus what
@@ -1268,8 +1336,12 @@ async def get_company_profile(company_id: str):
     except Exception as e:
         logger.warning(f"Company profile register unavailable: {e}")
     from sellbird.enrichment import steps_for
+    from sellbird.grading import grade_view
+    grades = await query_db(
+        "SELECT * FROM company_grades WHERE company_id = ? ORDER BY rowid DESC LIMIT 1", (company_id,))
     return {"company": rows[0], "register": register, "observations": observations,
-            "steps": await steps_for(query_db, company_id)}
+            "steps": await steps_for(query_db, company_id),
+            "grade": grade_view(grades[0] if grades else None)}
 
 
 @app.get("/api/companies/{company_id}/contacts")

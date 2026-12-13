@@ -1234,3 +1234,17 @@ Object.assign(window.I18N_ES, {
 window.I18N_ES_PATTERNS.push(
   [/^Couldn’t write for some contacts in “(.*)”$/, (m) => 'No se pudo redactar para algunos contactos en «' + m[1] + '»'],
 );
+
+// Grades from collected evidence only (SPEC 09)
+Object.assign(window.I18N_ES, {
+  'Grading': 'Calificando', 'of': 'de', '…': '…',
+  'companies have no AI grade yet.': 'empresas aún no tienen nota de la IA.',
+  'The AI only reads the data already collected, and each reason shows its source.': 'La IA solo lee los datos ya recolectados y cada razón muestra su fuente.',
+  'It says "no data" when something is missing.': 'Dice «sin datos» cuando algo falta.',
+  'Each run grades ten companies at most, within your Claude plan.': 'Cada vez se califican diez empresas como máximo, dentro de tu plan de Claude.',
+  'Grade with evidence': 'Calificar con evidencia',
+  'AI grade': 'Nota de la IA', 'Missing data': 'Datos que faltan', 'Evidence used': 'Evidencia usada',
+  'Grading finished.': 'Terminó la calificación.',
+  'Could not start grading.': 'No se pudo empezar a calificar.',
+  'Nothing to grade.': 'No hay nada por calificar.',
+});
