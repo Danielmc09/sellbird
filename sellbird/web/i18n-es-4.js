@@ -1175,3 +1175,14 @@ Object.assign(window.I18N_ES, {
 Object.assign(window.I18N_ES, {
   'Daily spending limit is $0: each tool stops when its free allowance is used up.': 'El límite diario de gasto es $0: cada herramienta se detiene cuando se agota su cupo gratis.',
 });
+
+// ── Starting the engine without a terminal ──
+Object.assign(window.I18N_ES, {
+  'No keys are saved yet. Add them in Set up, then press Start again.': 'Aún no hay claves guardadas. Agrégalas en Configuración y vuelve a pulsar Iniciar.',
+  "Sellbird doesn't know your company name yet. Open Set up, Your company, fill in Who it's from, Company name, and press Start again.": 'Sellbird aún no sabe el nombre de tu empresa. Abre Configuración, Tu empresa, y en «De parte de quién» escribe el nombre de la empresa; luego vuelve a pulsar Iniciar.',
+  'needed to start Sellbird': 'necesario para iniciar Sellbird',
+});
+if (!window.I18N_ES['Company name']) window.I18N_ES['Company name'] = 'Nombre de la empresa';
+Object.assign(window.I18N_ES, {
+  'This is the outside agent you talk to (Claude Code or Claude desktop). The Claude that Sellbird thinks with is separate and is not shown here.': 'Este es el agente externo con el que tú hablas (Claude Code o Claude de escritorio). El Claude con el que Sellbird piensa es aparte y no se muestra aquí.',
+});

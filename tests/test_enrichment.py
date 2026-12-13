@@ -89,3 +89,22 @@ async def _brave(tmp_path):
     await s.set_setting("enrichment_daily_cap_usd", "0")
     assert "free Apify allowance" in await apify_allowed(s, cfg, 6.0)
     assert await apify_allowed(s, cfg, 1.0) == ""
+
+
+def test_start_says_what_is_missing_without_a_terminal(client, monkeypatch):
+    """Starting the engine with the template company name tells the person where to fill it in."""
+    import sellbird.main as m
+    monkeypatch.setattr(m, "_needs_setup", lambda: True)
+    monkeypatch.setattr(m, "_setup_gap", lambda: "company")
+    msg = client.post("/api/sellbird/start").json()["message"]
+    assert "Your company" in msg and "terminal" not in msg
+    monkeypatch.setattr(m, "_setup_gap", lambda: "keys")
+    assert "terminal" not in client.post("/api/sellbird/start").json()["message"]
+
+
+def test_company_name_can_be_saved_from_the_panel(tmp_path):
+    from sellbird.offer import save_company
+    f = tmp_path / "sellbird.local.yaml"
+    f.write_text("persona:\n  name: Pat\n  company: Your Company\n", encoding="utf-8")
+    assert save_company(f, "persona", {"company": "Quolix"}) == {"company": "Quolix"}
+    assert "company: Quolix" in f.read_text(encoding="utf-8")

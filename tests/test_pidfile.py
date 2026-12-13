@@ -267,13 +267,14 @@ def test_start_refuses_before_setup_is_done(status_client, monkeypatch, tmp_path
     import sellbird.main as main_mod
     monkeypatch.setattr(dash, "LOCK_FILE", tmp_path / "sellbird.lock")
     monkeypatch.setattr(main_mod, "_needs_setup", lambda: True)
+    monkeypatch.setattr(main_mod, "_setup_gap", lambda: "company")
 
     def _never(*a, **k):
         raise AssertionError("started a loop that would sit in the setup wizard")
     monkeypatch.setattr(dash.subprocess, "Popen", _never)
     data = status_client.post("/api/sellbird/start").json()
     assert data["success"] is False
-    assert "sellbird setup" in data["message"]
+    assert "Your company" in data["message"] and "terminal" not in data["message"]
 
 
 def test_sellbird_run_without_a_terminal_does_not_start_the_wizard(monkeypatch, capsys):

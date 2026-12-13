@@ -5,7 +5,7 @@ Object.assign(window.I18N_ES, {
   'Español': 'Español', 'English': 'English',
   'Sellbird, Today': 'Sellbird, Hoy', 'Sellbird': 'Sellbird',
   'Sellbird is stopped. Open the engine controls.': 'Sellbird está detenido. Abre los controles del motor.',
-  'Agent not connected. Open Your agent': 'Agente sin conectar. Abre Tu agente',
+  'Agent not connected. Open Your agent': 'Agente externo sin conectar. Abre Tu agente',
   'Open Your company': 'Abrir Tu empresa',
   'Set up sections': 'Secciones de configuración', 'Get started': 'Empezar',
   'Today, 1 waiting': 'Hoy, 1 esperando',
