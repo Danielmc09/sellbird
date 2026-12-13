@@ -56,6 +56,33 @@ class OfferConfig(BaseModel):
     meeting_owner: str = ""
 
 
+# The English trio the template used to ship. A config that still holds exactly this
+# was never edited, so it reads as the Spanish default below. Anything else is the
+# user's own and is left alone.
+LEGACY_OBJECTIONS = {
+    "too expensive": "I understand budget is important. Most of our clients see ROI within 30 days...",
+    "already have a solution": "That makes sense. Curious — what's the one thing you wish it did better?",
+    "not interested": "No worries at all. Mind if I ask what your current approach looks like?",
+}
+# Default objections: Colombian Spanish, "usted", consultative, no invented results.
+DEFAULT_OBJECTIONS_ES = {
+    "es muy caro": "Entiendo, el presupuesto importa. Para saber si tiene sentido, ¿cuántas consultas "
+                   "por WhatsApp se le quedan hoy sin responder fuera de horario? Con eso podemos "
+                   "ver si el costo se justifica en su caso, y si no, se lo digo con franqueza.",
+    "ya tengo una solución": "Tiene sentido. Por curiosidad, ¿qué es lo que menos le gusta de cómo "
+                             "atienden hoy los mensajes de WhatsApp? Si lo actual funciona bien, no "
+                             "hay razón para cambiar; si no, le muestro cómo lo resolvemos.",
+    "no me interesa": "Sin problema, gracias por avisarme. Si me permite una sola pregunta: ¿cómo "
+                      "atienden hoy a quien les escribe por WhatsApp? Solo para entender su caso.",
+    "no tengo tiempo": "Lo entiendo. Por eso la propuesta es corta: una llamada de 15 minutos, en el "
+                       "horario que a usted le quede mejor, o le dejo un resumen por escrito para "
+                       "que lo revise cuando pueda.",
+    "mándame información": "Con gusto. Para enviarle solo lo que le sirve, ¿cuántos asesores atienden "
+                           "hoy los mensajes y en qué horarios se quedan sin respuesta? Con eso le "
+                           "preparo un resumen corto.",
+}
+
+
 class ProductConfig(BaseModel):
     name: str
     description: str
@@ -63,6 +90,11 @@ class ProductConfig(BaseModel):
     key_benefits: list[str]
     objection_responses: dict[str, str]
     offer: OfferConfig = OfferConfig()
+
+    @field_validator("objection_responses")
+    @classmethod
+    def _untouched_objections_in_spanish(cls, value):
+        return dict(DEFAULT_OBJECTIONS_ES) if value == LEGACY_OBJECTIONS else value
 
 
 class ICPConfig(BaseModel):

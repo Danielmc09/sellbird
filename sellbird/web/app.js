@@ -6764,6 +6764,54 @@ function ce(t) {
 }
 
 function lines(list) { return (list || []).join('\n'); }
+
+// Your company: what is really saved vs. what is only an example. A value that is
+// still the template's sample (a [bracket], example.com, "Your Company") never counts.
+const CO_EXAMPLE_RE = /\[[^\]]+\]|example\.(com|org)|Example Street|yourcompany|^Your (Company|Product)$|^Describe what your product|^Starting at \$X|^Benefit \d$/i;
+function coIsExample(v) { return CO_EXAMPLE_RE.test(String(v || '').trim()); }
+function coReal(v) { return coIsExample(v) ? '' : String(v || ''); }
+function coStateOf(value) {
+  const v = String(value || '').trim();
+  if (!v) return ['wait', 'Missing'];
+  return coIsExample(v) ? ['bad', 'Example: change it'] : ['good', 'Saved'];
+}
+// A chip next to a field (law card) and one in the head of each card.
+function coChip(id, value) {
+  const [cls, text] = coStateOf(value);
+  return `<span class="tag ${cls} co-state" data-for="${id}">${text}</span>`;
+}
+const CO_FIELDS = {
+  compliance: ['co-c-address', 'co-c-source', 'co-c-policy'], offer: ['co-o-booking'],
+  product: ['co-p-name', 'co-p-desc', 'co-p-benefits'], icp: ['co-i-industries', 'co-i-titles', 'co-i-geo'],
+  persona: ['co-s-company'], objections: [],
+};
+function coSectionChip(section, ok) {
+  return `<span class="tag ${ok ? 'good' : 'wait'} co-state-section" data-section="${section}">${ok ? 'Saved' : 'Missing'}</span>`;
+}
+// What each card needs, judged on what the inputs hold (right after a save, that is what was saved).
+function coSectionOk(section) {
+  if (section === 'objections') {
+    return Array.from(document.querySelectorAll('.company-objection')).some(r =>
+      r.querySelector('.co-ok').value.trim() && r.querySelector('.co-ov').value.trim());
+  }
+  return (CO_FIELDS[section] || []).every(id => coStateOf((document.getElementById(id) || {}).value)[0] === 'good');
+}
+function coRefresh(section) {
+  (CO_FIELDS[section] || []).forEach(id => {
+    const chip = document.querySelector(`.co-state[data-for="${id}"]`), el = document.getElementById(id);
+    if (!chip || !el) return;
+    const [cls, text] = coStateOf(el.value);
+    chip.className = `tag ${cls} co-state`; chip.textContent = text;
+  });
+  const sec = document.querySelector(`.co-state-section[data-section="${section}"]`);
+  if (sec) { const ok = coSectionOk(section); sec.className = `tag ${ok ? 'good' : 'wait'} co-state-section`; sec.textContent = ok ? 'Saved' : 'Missing'; }
+}
+// A field edited but not saved yet says so, so it never looks saved.
+document.addEventListener('input', e => {
+  const chip = e.target && e.target.id && document.querySelector(`.co-state[data-for="${e.target.id}"]`);
+  if (chip) { chip.className = 'tag wait co-state'; chip.textContent = 'Not saved yet'; }
+});
+
 function splitLines(text) { return String(text || '').split('\n').map(x => x.trim()).filter(Boolean); }
 
 async function loadCompany() {
@@ -6773,7 +6821,10 @@ async function loadCompany() {
   if (data.error) { body.innerHTML = `<p class="desc">${ce(data.error)}</p>`; return; }
   _company = data;
   const o = data.offer || {}, p = data.product || {}, icp = data.icp || {}, s = data.persona || {};
+  const comp = data.compliance || {};
   const objections = Object.entries(p.objection_responses || {});
+  // The template's sample customer ("SaaS", "VP Marketing") is not a choice anyone made.
+  const icpIsTemplate = (icp.industries || []).join('|') === 'SaaS|Marketing Agency';
   body.innerHTML = `
   <section class="card company-card" aria-labelledby="co-offer-h">
     <div class="company-card-head">
@@ -6802,22 +6853,22 @@ async function loadCompany() {
   </section>
 
   <section class="card company-card" aria-labelledby="co-product-h">
-    <div class="company-card-head"><h3 id="co-product-h">What you sell</h3></div>
+    <div class="company-card-head"><h3 id="co-product-h">What you sell</h3>${coSectionChip('product', coStateOf(coReal(p.name))[0] === 'good' && coStateOf(coReal(p.description))[0] === 'good' && coStateOf(coReal(lines(p.key_benefits)))[0] === 'good')}</div>
     <div class="company-grid">
       <div class="form-group"><label class="form-label" for="co-p-name">Product or service</label>
-        <input class="form-input" id="co-p-name" value="${ce(p.name)}"></div>
+        <input class="form-input" id="co-p-name" value="${ce(coReal(p.name))}" placeholder="Example: Your product name"></div>
       <div class="form-group"><label class="form-label" for="co-p-pricing">Pricing</label>
-        <input class="form-input" id="co-p-pricing" value="${ce(p.pricing)}"></div>
+        <input class="form-input" id="co-p-pricing" value="${ce(coReal(p.pricing))}" placeholder="Example: From $99 a month"></div>
     </div>
     <div class="form-group"><label class="form-label" for="co-p-desc">What it is and who it's for</label>
-      <textarea class="form-input" id="co-p-desc" rows="3">${ce(p.description)}</textarea></div>
+      <textarea class="form-input" id="co-p-desc" rows="3" placeholder="Example: What it does and who it is for">${ce(coReal(p.description))}</textarea></div>
     <div class="form-group"><label class="form-label" for="co-p-benefits">Key benefits <span class="hint">one per line</span></label>
-      <textarea class="form-input" id="co-p-benefits" rows="4">${ce(lines(p.key_benefits))}</textarea></div>
+      <textarea class="form-input" id="co-p-benefits" rows="4" placeholder="Example: Answers customers on WhatsApp at any hour">${ce(lines((p.key_benefits || []).filter(b => !coIsExample(b))))}</textarea></div>
     <div class="offer-actions"><button class="btn btn-primary btn-sm" onclick="saveCompanySection('product')">Save</button></div>
   </section>
 
   <section class="card company-card" aria-labelledby="co-icp-h">
-    <div class="company-card-head"><h3 id="co-icp-h">Who you sell to</h3></div>
+    <div class="company-card-head"><h3 id="co-icp-h">Who you sell to</h3>${coSectionChip('icp', !icpIsTemplate && (icp.industries || []).length > 0)}</div>
     <div class="ideal-templates"><span class="muted">Start from a template</span> ${ICP_TEMPLATES.map((t, i) =>
       `<button type="button" class="btn btn-sm btn-secondary" onclick="applyIcpTemplate(${i})">${t.label}</button>`).join(' ')}</div>
     <div class="company-grid">
@@ -6835,7 +6886,7 @@ async function loadCompany() {
 
   <section class="card company-card" aria-labelledby="co-sender-h">
     <div class="company-card-head"><h3 id="co-sender-h">Who it's from</h3>
-      <span class="hint">${ce(s.company)}${s.email ? ' · ' + ce(s.email) : ''}</span></div>
+      ${coSectionChip('persona', coStateOf(coReal(s.company))[0] === 'good')}</div>
     <div class="company-grid">
       <div class="form-group"><label class="form-label" for="co-s-name">Sender name <span class="hint">signed under every email</span></label>
         <input class="form-input" id="co-s-name" value="${ce(s.name)}"></div>
@@ -6843,7 +6894,7 @@ async function loadCompany() {
         <input class="form-input" id="co-s-role" value="${ce(s.role)}"></div>
     </div>
     <div class="form-group"><label class="form-label" for="co-s-company">Company name <span class="hint">needed to start Sellbird</span></label>
-      <input class="form-input" id="co-s-company" value="${ce(s.company === 'Your Company' ? '' : s.company)}"></div>
+      <input class="form-input" id="co-s-company" value="${ce(coReal(s.company))}" placeholder="Example: My Company Ltd"></div>
     <div class="form-group"><label class="form-label" for="co-s-tone">Tone</label>
       <input class="form-input" id="co-s-tone" value="${ce(s.tone)}"></div>
     <div class="offer-actions"><button class="btn btn-primary btn-sm" onclick="saveCompanySection('persona')">Save</button></div>
@@ -6851,27 +6902,29 @@ async function loadCompany() {
 
   <section class="card company-card" aria-labelledby="co-law-h" id="co-law">
     <div class="company-card-head"><h3 id="co-law-h">Booking and the law</h3>
-      <span class="hint">Under every cold email, and in replies to interested people</span></div>
-    <div class="form-group"><label class="form-label" for="co-c-address">Postal address <span class="hint">a street address, PO box or virtual mailbox you get mail at</span></label>
-      <input class="form-input" id="co-c-address" autocomplete="street-address" value="${ce((data.compliance || {}).postal_address || '')}" placeholder="100 Example Street, Springfield"></div>
-    <div class="form-group"><label class="form-label" for="co-c-optout">Opt-out line</label>
-      <input class="form-input" id="co-c-optout" value="${ce((data.compliance || {}).opt_out_line || '')}"></div>
+      <span class="hint">Under every cold email, and in replies to interested people</span>
+      ${coSectionChip('compliance', (coStateOf(comp.postal_address)[0] === 'good' && coStateOf(comp.source_notice)[0] === 'good' && coStateOf(comp.data_policy_line)[0] === 'good' && coStateOf(o.booking_url)[0] === 'good'))}</div>
+    <p class="desc">Gray text that starts with "Example:" is only a sample and is not saved. A field is saved only when it shows the green "Saved" label.</p>
+    <div class="form-group"><label class="form-label" for="co-c-address">Postal address ${coChip('co-c-address', comp.postal_address)} <span class="hint">a street address, PO box or virtual mailbox you get mail at</span></label>
+      <input class="form-input" id="co-c-address" autocomplete="street-address" value="${ce(comp.postal_address || '')}" placeholder="Example: 100 Example Street, Springfield"></div>
+    <div class="form-group"><label class="form-label" for="co-c-optout">Opt-out line ${coChip('co-c-optout', comp.opt_out_line)}</label>
+      <input class="form-input" id="co-c-optout" value="${ce(comp.opt_out_line || '')}"></div>
     <p class="desc">US law (CAN-SPAM) asks for both in every cold email. Sellbird adds them under each one; never to replies.</p>
-    <div class="form-group"><label class="form-label" for="co-c-source">Where you found their address <span class="hint">one short sentence, shown under every cold email</span></label>
-      <input class="form-input" id="co-c-source" value="${ce((data.compliance || {}).source_notice || '')}" placeholder="I found your address on your company's website."></div>
-    <div class="form-group"><label class="form-label" for="co-c-policy">Who is responsible for the data <span class="hint">your company and the link to your data policy</span></label>
-      <input class="form-input" id="co-c-policy" value="${ce((data.compliance || {}).data_policy_line || '')}" placeholder="Controller: Example Co. Data policy: https://example.com/data"></div>
-    <p class="desc">Colombia (Ley 1581) and other data laws ask for these two lines. Press the button to fill in an example, then change it to your real company and link.</p>
+    <div class="form-group"><label class="form-label" for="co-c-source">Where you found their address ${coChip('co-c-source', comp.source_notice)} <span class="hint">one short sentence, shown under every cold email</span></label>
+      <input class="form-input" id="co-c-source" value="${ce(comp.source_notice || '')}" placeholder="Example: I found your address on your company's website."></div>
+    <div class="form-group"><label class="form-label" for="co-c-policy">Who is responsible for the data ${coChip('co-c-policy', comp.data_policy_line)} <span class="hint">your company and the link to your data policy</span></label>
+      <input class="form-input" id="co-c-policy" value="${ce(comp.data_policy_line || '')}" placeholder="Example: Controller: Example Co. Data policy: https://example.com/data"></div>
+    <p class="desc">Colombia (Ley 1581) and other data laws ask for these two lines. Fill in an example only to see how it reads: it must be changed to your real company and link before you save.</p>
     <div class="offer-actions"><button class="btn btn-secondary btn-sm" onclick="fillComplianceExample()">Fill in an example</button>
       <button class="btn btn-primary btn-sm" onclick="saveCompanySection('compliance')">Save</button></div>
-    <div class="form-group" style="margin-top:16px"><label class="form-label" for="co-o-booking">Booking link <span class="hint">offered to people who want to meet</span></label>
-      <input class="form-input" id="co-o-booking" type="url" value="${ce(o.booking_url || '')}" placeholder="https://cal.example.com/you/15min"></div>
+    <div class="form-group" style="margin-top:16px"><label class="form-label" for="co-o-booking">Booking link ${coChip('co-o-booking', o.booking_url)} <span class="hint">offered to people who want to meet</span></label>
+      <input class="form-input" id="co-o-booking" type="url" value="${ce(o.booking_url || '')}" placeholder="Example: https://cal.example.com/you/15min"></div>
     <div class="offer-actions"><button class="btn btn-primary btn-sm" onclick="saveCompanySection('offer')">Save link</button></div>
   </section>
 
   <section class="card company-card" aria-labelledby="co-obj-h">
     <div class="company-card-head"><h3 id="co-obj-h">Objections and answers</h3>
-      <span class="hint">How replies handle pushback</span></div>
+      <span class="hint">How replies handle pushback</span>${coSectionChip('objections', objections.length > 0)}</div>
     <div id="co-objections" class="company-objections">
       ${(objections.length ? objections : [['', '']]).map(([k, v], i) => objectionRow(k, v, i)).join('')}
     </div>
@@ -6909,7 +6962,7 @@ function addObjection() {
 
 function fillComplianceExample() {
   const es = window.uiLocale && window.uiLocale() === 'es-CO';
-  const set = (id, val) => { const el = document.getElementById(id); if (el && !el.value.trim()) el.value = val; };
+  const set = (id, val) => { const el = document.getElementById(id); if (el && !el.value.trim()) { el.value = val; el.dispatchEvent(new Event('input', {bubbles: true})); } };
   set('co-c-source', es ? 'Encontré tu correo en el sitio web de tu empresa.' : "I found your address on your company's website.");
   set('co-c-policy', es ? 'Responsable: [tu empresa]. Política de tratamiento de datos: https://tu-sitio.com/datos'
                         : 'Controller: [your company]. Data policy: https://your-site.com/data');
@@ -6942,7 +6995,12 @@ async function saveCompanySection(section, objectionsOnly) {
   }
   const r = await api('/api/company', {method: 'POST', headers: {'Content-Type': 'application/json'},
                                        body: JSON.stringify({section, fields})});
-  if (r && r.success) showToast(r.message, 'success');
+  if (r && r.success) {
+    coRefresh(section === 'product' && objectionsOnly ? 'objections' : section);
+    const stillExample = !!document.querySelector('.co-state.bad');
+    if (stillExample) { showToast('Saved, but some fields still hold an example: change them to your real data.', 'success'); return; }
+    showToast(r.message, 'success');
+  }
   else showToast((r && r.message) || 'Couldn\'t save.', 'error');
 }
 
