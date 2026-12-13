@@ -75,9 +75,12 @@ async def todo(query_db, config, snoozed: dict | None = None, now: datetime | No
         until = _day(snoozed.get(pid))
         if until and until > now:
             continue
-        name = " ".join(x for x in (p.get("first_name"), p.get("last_name")) if x) or "Sin nombre"
+        person = " ".join(x for x in (p.get("first_name"), p.get("last_name")) if x)
+        company = (p.get("company") or "").strip()
+        # With no person's name, the company is the useful label; never repeat it underneath.
+        name = person or company or "Sin nombre"
         base = {"prospect_id": pid, "name": name, "title": p.get("title") or "",
-                "company": p.get("company") or ""}
+                "company": company if person else ""}
         co = companies.get(p.get("company_id") or "", {})
         phone, _t, whatsapp = phones_for(co, obs.get(p.get("company_id") or "", []))
         number = p.get("phone") or whatsapp or phone

@@ -1066,17 +1066,16 @@ async function loadTodayTodo() {
   const count = document.getElementById('today-todo-count');
   if (count) count.textContent = items.length ? items.length : '';
   if (!items.length) { el.innerHTML = ''; return; }
-  el.innerHTML = '<div class="card flush"><table><tbody>' + items.map(i =>
-    '<tr><td><div class="cell-stack"><span class="cell-main">' + escHtml(i.name) + '</span><span class="cell-sub">' +
-      escHtml([i.title, i.company].filter(Boolean).join(' · ')) + '</span></div></td>' +
-    '<td><span class="tag">' + escHtml(i.action) + '</span></td>' +
-    '<td class="muted">' + escHtml(i.why) + '</td>' +
-    '<td class="num" style="white-space:nowrap">' +
+  el.innerHTML = '<div class="card flush todo-list">' + items.map(i =>
+    '<div class="todo-row"><div class="todo-who"><div class="cell-stack"><span class="cell-main">' + escHtml(i.name) + '</span><span class="cell-sub">' +
+      escHtml([i.title, i.company].filter(Boolean).join(' · ')) + '</span></div></div>' +
+    '<div class="todo-what"><span class="tag">' + escHtml(i.action) + '</span><span class="muted">' + escHtml(i.why) + '</span></div>' +
+    '<div class="todo-btns">' +
     (i.channel === 'email' ? '<button type="button" class="btn btn-primary btn-sm" onclick="goTab(\'conversations\')">Reply</button> '
       : '<button type="button" class="btn btn-primary btn-sm" onclick="openPerson(' + jsq(i.prospect_id) + ')">Open them</button> ') +
     (TODO_ACTION_LOG[i.channel] ? '<button type="button" class="btn btn-secondary btn-sm" onclick="todoDone(' + jsq(i.prospect_id) + ',' + jsq(i.channel) + ')">Mark done</button> ' : '') +
-    '<button type="button" class="btn btn-ghost btn-sm" onclick="todoSnooze(' + jsq(i.prospect_id) + ')">Later</button></td></tr>'
-  ).join('') + '</tbody></table></div>';
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="todoSnooze(' + jsq(i.prospect_id) + ')">Later</button></div></div>'
+  ).join('') + '</div>';
 }
 
 async function todoDone(id, channel) {

@@ -64,3 +64,40 @@ def test_modals_use_the_new_look():
     css = open("sellbird/web/app.css", encoding="utf-8").read()
     assert re.search(r"dialog\.modal\{border-radius:14px", css)
     assert "@container app (min-width: 761px)" in css  # the sidebar gives way in a narrow panel
+
+
+TODO_ITEMS = ("[{prospect_id:'a',name:'Sin nombre',title:'',company:'',channel:'whatsapp',action:'Primer contacto',"
+              "why:'Aún no lo has contactado y no hay correo verificado'},"
+              "{prospect_id:'b',name:'Buzón general. DRELOI NMOBILIARIA',title:'Gerente',company:'X',channel:'call',"
+              "action:'Llamar',why:'Sin respuesta al correo hace 5 días'}]")
+
+
+@pytest.mark.parametrize("width", [1440, 760, 420])
+def test_hoy_te_toca_rows_do_not_break(panel, width):  # noqa: F811
+    browser, make_url = panel
+    page = browser.new_page(viewport={"width": width, "height": 900})
+    page.goto(make_url())
+    page.wait_for_timeout(1500)
+    page.evaluate(f"""async () => {{
+      goTab('today');
+      const real = window.api;
+      window.api = async (u, o) => u === '/api/today/todo' ? {{items: {TODO_ITEMS}}} : real(u, o);
+      await loadTodayTodo();
+    }}""")
+    got = page.evaluate("""() => {
+      const out = [];
+      document.querySelectorAll('#today-todo .todo-row').forEach(r => {
+        const box = r.getBoundingClientRect();
+        const who = r.querySelector('.cell-main').getBoundingClientRect();
+        out.push({rowH: box.height, whoW: who.width, whoH: who.height,
+                  clipped: [...r.querySelectorAll('button')].some(b => b.getBoundingClientRect().right > box.right + 1)});
+      });
+      return out;
+    }""")
+    page.evaluate("""() => { const c = document.getElementById('today-todo'); c.style.cssText = 'position:fixed;inset:0 auto auto 0;width:100%;z-index:99999;background:#fff'; }""")
+    page.screenshot(path=f"/tmp/todo-{width}.png", clip={"x": 0, "y": 0, "width": width, "height": 300})
+    page.close()
+    assert len(got) == 2
+    for g in got:
+        assert g["whoW"] >= 120 and g["whoH"] < 60, g
+        assert not g["clipped"], g
