@@ -754,6 +754,18 @@ async def test_brave(request: Request):
             "searches_today": used + 1, "daily_cap": config.brave.max_daily_searches}
 
 
+@app.get("/api/funnel")
+async def get_funnel(avatar: str = ""):
+    """The funnel for the whole project, or one avatar (?avatar=A1)."""
+    from sellbird.funnel import funnel
+    from sellbird.interviews import clean_avatar
+    try:
+        return await funnel(query_db, clean_avatar(avatar))
+    except Exception as e:
+        logger.warning(f"Funnel unavailable: {e}")
+        return JSONResponse({"error": "no se pudo calcular el embudo"}, status_code=500)
+
+
 @app.get("/api/today/todo")
 async def today_todo():
     """«Hoy te toca»: who to contact today and by which channel. Sends nothing."""

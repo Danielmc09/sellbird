@@ -2,16 +2,17 @@
 #   cp crm.env.example crm.env        (then put your keys in crm.env)
 #   docker compose -f docker-compose.crm.yml up -d --build
 #   docker compose -f docker-compose.crm.yml exec crm sellbird dashboard --url
+# Otro emprendimiento, aislado (su propia base, claves y enlace): ver "Otro emprendimiento" en docs/crm.md.
 services:
   crm:
     build:
       context: .
       dockerfile: Dockerfile.crm
     env_file:
-      - path: crm.env      # your keys; git ignores it (see crm.env.example)
+      - path: ${CRM_ENV_FILE:-crm.env}      # your keys; git ignores it (see crm.env.example)
         required: false
     ports:
-      - "127.0.0.1:5555:5556" # dashboard, this machine only
+      - "127.0.0.1:${CRM_PORT:-5555}:5556" # dashboard, this machine only
     volumes:
       - crm-home:/home/appuser/crm   # data/sellbird.db, config, .env
     read_only: true
@@ -32,10 +33,10 @@ services:
       dockerfile: Dockerfile.crm
     command: ["whatsapp", "webhook", "--host", "0.0.0.0", "--port", "5560"]
     env_file:
-      - path: crm.env
+      - path: ${CRM_ENV_FILE:-crm.env}
         required: false
     ports:
-      - "127.0.0.1:5560:5560"
+      - "127.0.0.1:${CRM_WEBHOOK_PORT:-5560}:5560"
     volumes:
       - crm-home:/home/appuser/crm
     read_only: true

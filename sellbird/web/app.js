@@ -4715,9 +4715,43 @@ function sortNum(by) {
   paintNumBreak();
 }
 
+// The funnel (SPEC 11): from people found to won, with the rate between steps and the cost per answer.
+let _funnelAvatar = '';
+async function loadFunnel(avatar) {
+  if (avatar !== undefined) _funnelAvatar = avatar;
+  const el = document.getElementById('numbers-funnel');
+  if (!el) return;
+  const d = await api('/api/funnel' + (_funnelAvatar ? '?avatar=' + encodeURIComponent(_funnelAvatar) : ''));
+  if (!d || d.error) { el.innerHTML = ''; return; }
+  const max = Math.max(1, ...d.steps.map(s => s.count));
+  const pills = ['<button type="button" class="pill' + (!_funnelAvatar ? ' on' : '') + '" onclick="loadFunnel(\'\')">All</button>']
+    .concat((d.avatars || []).map(a => '<button type="button" class="pill' + (_funnelAvatar === a ? ' on' : '') +
+      '" onclick="loadFunnel(' + jsq(a) + ')">' + escHtml(a) + '</button>')).join('');
+  const rows = d.steps.map(s => '<div class="row"><div class="grow"><p class="t">' + escHtml(s.label) + '</p>' +
+    '<div class="bar-track" style="height:8px;border-radius:4px;background:#e5e5ea;margin-top:6px"><div style="height:8px;border-radius:4px;background:#007AFF;width:' +
+    Math.round(100 * s.count / max) + '%"></div></div></div><b>' + Number(s.count) + '</b>' +
+    '<span class="muted" style="width:70px;text-align:right">' + (s.rate === null ? '' : Number(s.rate) + '%') + '</span></div>').join('');
+  const ch = Object.keys(d.by_channel || {}).filter(k => d.by_channel[k]).map(k =>
+    '<span class="tag">' + escHtml(channelName(k)) + ' ' + Number(d.by_channel[k]) + '</span>').join(' ');
+  const c = d.cost;
+  const cost = c ? '<div class="row"><div class="grow"><p class="t">Spent so far</p><p class="s">Search and enrichment tools. Your Claude plan is not counted here.</p></div><b>' +
+    Number(c.spent_usd).toFixed(2) + ' USD</b></div>' +
+    '<div class="row"><div class="grow"><p class="t">Cost per answer</p></div><b>' +
+    (c.per_answer_usd === null ? 'no data' : Number(c.per_answer_usd).toFixed(2) + ' USD') + '</b></div>' : '';
+  el.innerHTML = '<div class="subhead">Funnel <span class="pills" style="margin-left:10px">' + pills + '</span></div><div class="w">' + rows +
+    (ch ? '<div class="row"><div class="grow"><p class="t">By channel</p><p class="s">People reached through each one.</p></div><div>' + ch + '</div></div>' : '') +
+    cost + '</div>';
+}
+
+function channelName(k) {
+  return ({email: 'Email', whatsapp_personal: 'WhatsApp', call: 'Call', linkedin: 'LinkedIn', in_person: 'In person',
+           email_manual: 'Email by hand', referral: 'Referral', other: 'Other'})[k] || k;
+}
+
 async function loadNumbers() {
   const el = document.getElementById('numbers-body');
   if (!el) return;
+  loadFunnel();
   const seq = ++_numSeq;
   el.classList.add('refetch');
   const d = await api('/api/numbers?days=' + _rangeDays + tzParam() + (_numCampaign ? '&campaign=' + encodeURIComponent(_numCampaign) : ''));

@@ -10,6 +10,10 @@ minor versions can still change behaviour.
 ### Fixed
 
 - **El Calendario ya no mezcla inglés**: el título de la semana dice «7 dic al 13 de 2026» (antes «7 de dic to 13, 2026») y las horas siguen el idioma del panel, no el del navegador.
+- **Embudo y métricas** (SPEC 11) en Seguimiento: personas encontradas → contactadas → respondieron → reunión → ganadas, con tasas, por canal, por avatar y costo por respuesta.
+- **«Hoy te toca»** en Hoy: a quién contactar hoy (responder, WhatsApp, llamada) según lo que ya pasó, con «Marcar hecho» y «Después».
+- **Plantillas de cliente ideal** en «Tu empresa» y **ruta guiada de 8 pasos**.
+- **Otro emprendimiento aislado** con un proyecto de Docker propio (`CRM_PORT`, `CRM_ENV_FILE`; docs/crm.md).
 - **Un solo botón «Enriquecer»** en Encontrar (qué falta, costo estimado y cupos gratis que quedan), y Nimbleway solo como respaldo en el workspace de Quolix.
 - **Calificación con IA basada solo en evidencia** (SPEC 09): cada razón cita su fuente, «sin datos» cuando falta algo, y las personas apartadas por el puntaje ya no se pierden en silencio.
 - **El Encaje reconoce el sector como lo escribe Google Maps** («Agencia inmobiliaria» ya cuenta para «inmobiliaria»), y aplicar un mercado deja también los cargos de quien decide (Colombia: gerente, propietario, representante legal…).
