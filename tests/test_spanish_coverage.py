@@ -43,6 +43,7 @@ FIXTURE_TEXT = {
     "Do you work in Bogotá?", "Someone asked about Example Realty.", "Sounds interesting, tell me more",
     "Hola Ana, I saw your site has no online booking. Pat", "Interested: 1", "Jueves 4 pm",
     "Casa Ejemplo", "Agencia inmobiliaria", "Agencia inmobiliaria · Bogotá", "Bogotá", "inmobiliaria · Bogotá, Colombia",
+    "SaaS", "Marketing Agency", "VP Marketing", "Head of Growth", "CMO", "Director of Marketing", "United States",
     "Google Analytics", "Not interested? Just let me know and I won't email you again.",
 }
 

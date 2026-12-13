@@ -28,3 +28,13 @@ verticals:
       - "finca raiz"
       - "agencia inmobiliaria"
       - "corredores de propiedades"
+    titles:
+      - "Gerente"
+      - "Gerente general"
+      - "Gerente comercial"
+      - "Propietario"
+      - "Dueño"
+      - "Director"
+      - "Fundador"
+      - "Representante legal"
+      - "Administrador"

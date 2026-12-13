@@ -21,3 +21,13 @@ verticals:
       - "corredora de propiedades"
       - "corredor de propiedades"
       - "agencia inmobiliaria"
+    titles:
+      - "Gerente"
+      - "Gerente general"
+      - "Gerente comercial"
+      - "Propietario"
+      - "Dueño"
+      - "Director"
+      - "Fundador"
+      - "Representante legal"
+      - "Administrador"

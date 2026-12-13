@@ -21,3 +21,10 @@ verticals:
       - "real estate brokerage"
       - "realtor"
       - "property management"
+    titles:
+      - "Owner"
+      - "Broker"
+      - "Managing Broker"
+      - "Principal"
+      - "Founder"
+      - "Director"

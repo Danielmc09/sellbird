@@ -21,3 +21,13 @@ verticals:
       - "bienes raíces"
       - "agencia inmobiliaria"
       - "corredor inmobiliario"
+    titles:
+      - "Gerente"
+      - "Gerente general"
+      - "Gerente comercial"
+      - "Propietario"
+      - "Dueño"
+      - "Director"
+      - "Fundador"
+      - "Representante legal"
+      - "Administrador"
