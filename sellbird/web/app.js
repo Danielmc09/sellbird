@@ -3086,6 +3086,24 @@ function reachChips(c) {
 
 let _idealClient = null;
 // Who the Fit score is measured against, so it is never a mystery.
+// Starting points for "who you sell to". They only fill the form: nothing changes until you press Save.
+const ICP_TEMPLATES = [
+  {label: 'Real estate', industries: ['inmobiliaria', 'agencia inmobiliaria'], titles: ['Gerente', 'Propietario', 'Director', 'Representante legal']},
+  {label: 'Clinics', industries: ['clínica', 'consultorio', 'odontología'], titles: ['Gerente', 'Director', 'Administrador', 'Propietario']},
+  {label: 'Shops', industries: ['tienda', 'comercio', 'boutique'], titles: ['Propietario', 'Gerente', 'Administrador']},
+  {label: 'Marketing agencies', industries: ['agencia de marketing', 'agencia de publicidad'], titles: ['Fundador', 'Director', 'Gerente comercial']},
+  {label: 'Restaurants', industries: ['restaurante', 'cafetería'], titles: ['Propietario', 'Gerente', 'Administrador']},
+  {label: 'Professional services', industries: ['abogados', 'contadores', 'consultoría'], titles: ['Socio', 'Director', 'Gerente', 'Fundador']},
+];
+
+function applyIcpTemplate(i) {
+  const t = ICP_TEMPLATES[i];
+  if (!t) return;
+  document.getElementById('co-i-industries').value = t.industries.join('\n');
+  document.getElementById('co-i-titles').value = t.titles.join('\n');
+  showToast('Template filled in. Press Save to use it.', 'info');
+}
+
 function idealClientCard() {
   const c = _idealClient;
   if (!c) return '';
@@ -6644,6 +6662,8 @@ async function loadCompany() {
 
   <section class="card company-card" aria-labelledby="co-icp-h">
     <div class="company-card-head"><h3 id="co-icp-h">Who you sell to</h3></div>
+    <div class="ideal-templates"><span class="muted">Start from a template</span> ${ICP_TEMPLATES.map((t, i) =>
+      `<button type="button" class="btn btn-sm btn-secondary" onclick="applyIcpTemplate(${i})">${t.label}</button>`).join(' ')}</div>
     <div class="company-grid">
       <div class="form-group"><label class="form-label" for="co-i-industries">Industries <span class="hint">one per line</span></label>
         <textarea class="form-input" id="co-i-industries" rows="4">${ce(lines(icp.industries))}</textarea></div>

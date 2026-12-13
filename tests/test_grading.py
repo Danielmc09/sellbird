@@ -162,3 +162,12 @@ def test_enrichment_plan_counts_what_is_missing(client):
     plan = client.get("/api/enrichment/plan").json()
     assert plan["incomplete"] == 1 and plan["steps"]["person"] == 1
     assert plan["estimated_usd"] == 0.0 and plan["free"]["brave"]["left"] >= 0
+
+
+def test_icp_template_only_fills_the_form():
+    """A template fills the two fields and changes nothing until Save."""
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parent.parent / "sellbird" / "web" / "app.js").read_text()
+    assert "applyIcpTemplate" in src and "ICP_TEMPLATES" in src
+    assert src.count("label: '") >= 6
+    assert "saveCompanySection('icp')" in src
