@@ -483,3 +483,12 @@ Object.assign(window.I18N_ES, {
   "You move to the next step: say who your ideal customer is.": "Pasas al siguiente paso: decir quién es tu cliente ideal.",
   "You move to sorting: the best fits come first.": "Pasas a ordenar: los de mejor encaje primero.",
 });
+
+// The first step of the path: name your company.
+Object.assign(window.I18N_ES, {
+  'Name your company': 'Nombrar tu empresa',
+  'Sellbird signs every email with it and will not start without it.': 'Sellbird firma cada correo con él y no arranca sin él.',
+  'Type the name of your company, the one people will see under every email. You only do this once.': 'Escribe el nombre de tu empresa, el que verán las personas debajo de cada correo. Solo lo haces una vez.',
+  'Without it Sellbird cannot start, so it would stop you later at the Start button.': 'Sin él Sellbird no puede arrancar y te frenaría después, en el botón Iniciar.',
+  'You move to the next step: connect your tools.': 'Pasas al siguiente paso: conectar tus herramientas.',
+});

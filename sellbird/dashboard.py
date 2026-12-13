@@ -826,6 +826,7 @@ async def enrichment_plan():
     missing = lambda label: sum(1 for r in rows if label in (r.get("completeness_missing") or []))  # noqa: E731
     incomplete = sum(1 for r in rows if not r.get("complete"))
     return {
+        "needs_company": not _company_named(config),
         "total": len(rows), "incomplete": incomplete,
         "steps": {"site": missing("Website read"), "person": missing("Person named"),
                   "email": missing("Verified email")},
@@ -4696,6 +4697,12 @@ def _require_approval_now() -> bool:
         return True
 
 
+def _company_named(config) -> bool:
+    """Has the company name been filled in? The template's "Your Company" means no."""
+    name = (getattr(getattr(config, "persona", None), "company", "") or "").strip()
+    return bool(name) and name.lower() != "your company"
+
+
 @app.get("/api/journey")
 async def get_journey():
     """The eight steps of working a market and which one you are on."""
@@ -4718,15 +4725,17 @@ async def get_journey():
     email_done = any(c.get("id") == "email_provider" and c.get("done")
                      for c in (setup.get("checks", []) if isinstance(setup, dict) else []))
     ideal_set = False
+    company_named = True
     try:
         from sellbird.config import load_config
+        company_named = _company_named(load_config())
         icp = load_config().icp
         # Still the template's "SaaS / marketing" customer means it was never filled in.
         ideal_set = bool(icp.industries) and {i.lower() for i in icp.industries} != {"saas", "marketing agency"}
     except Exception as e:
         logger.warning(f"Journey: ideal customer unreadable: {e}")
     stats = {
-        "ideal_set": ideal_set,
+        "ideal_set": ideal_set, "company_named": company_named,
         "tools_connected": on("APIFY_TOKEN"),
         "companies": await count("SELECT COUNT(*) AS n FROM companies"),
         "unprofiled": await state.count_companies_needing_profile(),

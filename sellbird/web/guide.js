@@ -9,6 +9,7 @@ window.GUIDE = {
   ],
   // Resumen del ciclo completo, en palabras simples.
   cycle: [
+    ['Nombras tu empresa', 'Escribes el nombre de tu empresa: es el que ven las personas debajo de cada correo y Sellbird no arranca sin él.'],
     ['Defines tu cliente ideal', 'Dices a quién le vendes: el sector y el cargo de quien decide. Con eso se mide cada empresa. Si eliges un país, se llena solo.'],
     ['Buscas negocios', 'La herramienta encuentra inmobiliarias (o lo que busques) en Google Maps y guarda su sitio web, teléfono y datos. Un país y sus ciudades definen idioma, trato y reglas.'],
     ['Completa los datos', 'Lee el sitio de cada negocio y, si no sale nadie, busca al dueño en internet y su correo, usando primero lo gratis y sin repetir lo ya hecho.'],

@@ -10,6 +10,7 @@ minor versions can still change behaviour.
 ### Fixed
 
 - **El Calendario ya no mezcla inglés**: el título de la semana dice «7 dic al 13 de 2026» (antes «7 de dic to 13, 2026») y las horas siguen el idioma del panel, no el del navegador.
+- **El nombre de la empresa ya no te frena**: es el paso 1 de la ruta guiada (con su campo ahí mismo) y, si falta, el botón «Enriquecer» lo pide en la misma tarjeta.
 - **Embudo y métricas** (SPEC 11) en Seguimiento: personas encontradas → contactadas → respondieron → reunión → ganadas, con tasas, por canal, por avatar y costo por respuesta.
 - **«Hoy te toca»** en Hoy: a quién contactar hoy (responder, WhatsApp, llamada) según lo que ya pasó, con «Marcar hecho» y «Después».
 - **Plantillas de cliente ideal** en «Tu empresa» y **ruta guiada de 8 pasos**.
