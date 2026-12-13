@@ -3107,6 +3107,14 @@ function pollGrading() {
   }, 3000);
 }
 
+function discardedCard(rows) {
+  if (!rows || !rows.length) return '';
+  return '<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>Set aside by the score</h3>' +
+    '<span class="meta">Review them: nobody is dropped silently</span></div><table><tbody>' +
+    rows.map(r => '<tr><td>' + escHtml(r.name) + '</td><td class="muted">' + escHtml(r.title) + '</td><td class="muted">' +
+      escHtml(r.reason) + '</td></tr>').join('') + '</tbody></table></div>';
+}
+
 function gradeCard(g) {
   if (!g) return '';
   let html = '<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>AI grade</h3>';
@@ -3263,7 +3271,7 @@ async function showCompanyContacts(index) {
     api('/api/companies/' + encodeURIComponent(company.id) + '/profile'),
   ]);
   let html = '<button class="btn btn-ghost btn-sm" onclick="loadCompanies()" style="margin-bottom:12px">' +
-    '&larr; All companies</button>' + companyInfoCard(company, profile) + gradeCard(profile && profile.grade) +
+    '&larr; All companies</button>' + companyInfoCard(company, profile) + gradeCard(profile && profile.grade) + discardedCard(profile && profile.discarded) +
     '<div class="card flush"><div class="card-head"><h3>Contacts</h3>' +
     '<span class="meta">' + escHtml([company.industry, company.location].filter(Boolean).join(' · ')) + '</span></div>';
   if (!data || !data.length) {

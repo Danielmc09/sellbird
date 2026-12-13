@@ -1243,6 +1243,7 @@ Object.assign(window.I18N_ES, {
   'It says "no data" when something is missing.': 'Dice «sin datos» cuando algo falta.',
   'Each run grades ten companies at most, within your Claude plan.': 'Cada vez se califican diez empresas como máximo, dentro de tu plan de Claude.',
   'Grade with evidence': 'Calificar con evidencia',
+  'Set aside by the score': 'Apartadas por el puntaje', 'Review them: nobody is dropped silently': 'Revísalas: nadie se descarta en silencio',
   'AI grade': 'Nota de la IA', 'Missing data': 'Datos que faltan', 'Evidence used': 'Evidencia usada',
   'Grading finished.': 'Terminó la calificación.',
   'Could not start grading.': 'No se pudo empezar a calificar.',

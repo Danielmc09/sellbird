@@ -1341,7 +1341,10 @@ async def get_company_profile(company_id: str):
         "SELECT * FROM company_grades WHERE company_id = ? ORDER BY rowid DESC LIMIT 1", (company_id,))
     return {"company": rows[0], "register": register, "observations": observations,
             "steps": await steps_for(query_db, company_id),
-            "grade": grade_view(grades[0] if grades else None)}
+            "grade": grade_view(grades[0] if grades else None),
+            "discarded": await query_db(
+                "SELECT name, title, score, reason, created_at FROM discarded_contacts "
+                "WHERE company_id = ? ORDER BY rowid DESC LIMIT 20", (company_id,))}
 
 
 @app.get("/api/companies/{company_id}/contacts")

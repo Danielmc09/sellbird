@@ -131,3 +131,27 @@ def test_estimate_run_and_profile(client, monkeypatch):
     assert prof["grade"]["score"] == 70 and prof["grade"]["reasons"][0]["sources"] == ["E1"]
     assert client.get("/api/grading/estimate").json()["pending"] == 0
     assert client.get("/api/companies").json()[0]["grade_score"] == 70
+
+
+def test_scoring_keeps_the_people_it_sets_aside(tmp_path):
+    """A contact scoring under 30 is no longer dropped without a trace."""
+    from types import SimpleNamespace
+
+    from sellbird.agents.scout import Scout
+    from sellbird.models.prospect import Prospect
+
+    async def go():
+        s = StateManager(str(tmp_path / "t.db"))
+        await s.init_db()
+        scout = Scout.__new__(Scout)
+        scout.brain = FakeBrain([[{"index": 1, "score": 10, "personalization": "x"}]])
+        scout.state = s
+        scout.config = SimpleNamespace(
+            product=SimpleNamespace(description="D"),
+            icp=SimpleNamespace(industries=["x"], titles=["y"], company_size="z"))
+        kept = await scout._score_contacts([Prospect(first_name="Al", last_name="Ejemplo", title="Pasante",
+                                                      company="Co Ejemplo", company_id="c9")])
+        rows = await sqlite_query(tmp_path / "t.db")("SELECT name, score, reason FROM discarded_contacts")
+        return kept, rows
+    kept, rows = _asyncio.run(go())
+    assert kept == [] and rows[0]["name"] == "Al Ejemplo" and rows[0]["score"] == 10 and "30" in rows[0]["reason"]
