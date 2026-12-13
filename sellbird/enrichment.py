@@ -174,3 +174,63 @@ async def apify_allowed(state, config, estimated_usd: float) -> str:
         return ""
     return (f"This search would cost about ${estimated_usd:.2f} and the free Apify allowance has "
             f"${left:.2f} left this month. Raise the daily limit in Set up to pay for the rest.")
+
+
+# ── The Enrich button: one press, an answer you can read ──
+
+MANUAL_BATCHES = 4   # Scout looks at 10 companies per pass: up to 40 per press
+
+
+def manual_notes(env, config, unprofiled: int, to_search: int, engine_running: bool,
+                 quiet_now: bool) -> list[dict]:
+    """What the person should know before the button runs: what is missing and
+    where to set it. Each note is {"level": "bloqueo"|"aviso"|"info", "text": ...}.
+    Pure, so it can be tested without a network."""
+    from sellbird.collectors import brave
+    notes: list[dict] = []
+    if not unprofiled and not to_search:
+        notes.append({"level": "info", "text": "No hay nada pendiente que se pueda hacer solo con las herramientas "
+                      "gratis: las empresas sin sitio web o ya revisadas hace poco no se vuelven a buscar hoy."})
+    if to_search and not brave.configured(env):
+        notes.append({"level": "aviso", "text": "Falta BRAVE_API_KEY: sin ella no se buscan dueños fuera del sitio de la "
+                      "empresa. Agrégala en Configuración → Claves (o en crm.env) y reinicia."})
+    if to_search and not any(getattr(env, k, "") for k in
+                             ("reoon_api_key", "zerobounce_api_key", "hunter_api_key")):
+        notes.append({"level": "aviso", "text": "Falta una clave para verificar correos (REOON_API_KEY, ZEROBOUNCE_API_KEY "
+                      "o HUNTER_API_KEY): los correos encontrados quedan como «sin verificar» y no se envían."})
+    if quiet_now:
+        notes.append({"level": "info", "text": "Es horario tranquilo: el motor automático duerme, pero este botón "
+                      "trabaja igual ahora mismo."})
+    return notes
+
+
+async def run_manual(state, config, env, report: dict, batches: int = MANUAL_BATCHES) -> None:
+    """Everything free the button can do now, without waiting for the engine's
+    cycle: read the sites, then look for the person at each company that has no
+    contact yet. ``report`` is updated as it goes so the panel can show progress."""
+    from sellbird.agents.scout import Scout
+    from sellbird.brain import Brain
+    from sellbird.pipeline import run_profile_stage
+
+    report.update({"stage": "sites", "sites_read": 0, "companies_searched": 0, "people_found": 0})
+    try:
+        if await state.count_companies_needing_profile():
+            done, _obs, _ = await run_profile_stage(state, limit=200, config=config)
+            report["sites_read"] = done
+        report["stage"] = "people"
+        scout = Scout(Brain(state, config.brain), state, config, env)
+        scout._queries_this_cycle = 0
+        scout._seen_prospect_keys, scout._seen_domains = set(), set()
+        scout._site_reads, scout._site_evidence, scout._own_domains = {}, {}, {}
+        scout._challenged = set()
+        for _ in range(batches):
+            pending = await state.companies_needing_prospects(limit=10, stale_days=1)
+            if not pending:
+                break
+            report["companies_searched"] += len(pending)
+            report["people_found"] += await scout._prospect_via_known_companies()
+        report["stage"] = "done"
+    except Exception as e:  # the panel must show a reason, never silence
+        logger.exception("manual enrichment failed")
+        report["stage"] = "failed"
+        report["error"] = f"{type(e).__name__}: {e}"[:300]
