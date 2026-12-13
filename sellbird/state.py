@@ -733,6 +733,14 @@ MIGRATIONS: list[str] = [
       cost_usd REAL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
     CREATE INDEX IF NOT EXISTS idx_enrichment_company ON enrichment_steps(company_id, created_at);
     """,
+    # ── v28: grades built only from collected evidence (sellbird.grading) ──
+    """
+    CREATE TABLE IF NOT EXISTS company_grades (id TEXT PRIMARY KEY, company_id TEXT NOT NULL,
+      score INTEGER, status TEXT DEFAULT 'ok', note TEXT DEFAULT '',
+      reasons_json TEXT DEFAULT '[]', missing_json TEXT DEFAULT '[]', evidence_json TEXT DEFAULT '[]',
+      model TEXT DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+    CREATE INDEX IF NOT EXISTS idx_grades_company ON company_grades(company_id, created_at);
+    """,
 ]
 
 # The deal on a person (set_deal) and the agent's request log.
@@ -3656,6 +3664,16 @@ class StateManager:
             await db.execute(
                 "INSERT INTO enrichment_steps (id, company_id, tool, result, fields, cost_usd) "
                 "VALUES (?, ?, ?, ?, ?, ?)", (_new_id(), company_id, tool, result, fields, cost_usd))
+            await db.commit()
+
+    async def add_company_grade(self, company_id: str, score, reasons: list, evidence: list,
+                                missing: list, status: str, note: str, model: str):
+        async with self._connect() as db:
+            await db.execute(
+                "INSERT INTO company_grades (id, company_id, score, status, note, reasons_json, "
+                "missing_json, evidence_json, model) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (_new_id(), company_id, score, status, note, json.dumps(reasons, ensure_ascii=False),
+                 json.dumps(missing, ensure_ascii=False), json.dumps(evidence, ensure_ascii=False), model))
             await db.commit()
 
     # ── Analytics ──

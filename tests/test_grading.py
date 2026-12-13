@@ -1,0 +1,91 @@
+"""SPEC 09: a grade rests only on collected evidence, each reason with its source."""
+import asyncio
+
+from sellbird.config import load_config
+from sellbird.grading import build_evidence, grade_company, load_inputs, validate
+from sellbird.register import sqlite_query
+from sellbird.state import StateManager
+
+EVID = [
+    {"id": "E1", "field": "Sector", "value": "inmobiliaria", "source": "apify", "when": "", "confidence": None},
+    {"id": "E2", "field": "Reseñas", "value": "4.6 con 120 reseñas", "source": "maps", "when": "", "confidence": 1},
+    {"id": "E3", "field": "Persona", "value": "Ana Ejemplo · Gerente", "source": "sitio", "when": "", "confidence": 1},
+]
+
+
+def ok(**kw):
+    base = {"score": 70, "reasons": [{"text": "Es una inmobiliaria.", "sources": ["E1"]}], "missing": []}
+    base.update(kw)
+    return base
+
+
+def test_valid_answer_passes():
+    g, why = validate(ok(), EVID)
+    assert g and g["score"] == 70 and not why
+
+
+def test_reason_without_source_is_rejected():
+    assert validate(ok(reasons=[{"text": "Parece buena.", "sources": []}]), EVID)[0] is None
+    assert validate(ok(reasons=[{"text": "Parece buena."}]), EVID)[0] is None
+
+
+def test_reason_citing_missing_evidence_is_rejected():
+    g, why = validate(ok(reasons=[{"text": "Bien.", "sources": ["E9"]}]), EVID)
+    assert g is None and "no existe" in why
+
+
+def test_invented_figure_is_rejected_but_a_real_one_passes():
+    bad = ok(reasons=[{"text": "Tiene 300 reseñas.", "sources": ["E2"]}])
+    assert validate(bad, EVID)[0] is None
+    good = ok(reasons=[{"text": "Tiene 120 reseñas.", "sources": ["E2"]}])
+    assert validate(good, EVID)[0]
+
+
+def test_garbage_is_rejected():
+    for bad in (None, [], {"score": "x"}, {"score": 5, "reasons": []}):
+        assert validate(bad, EVID)[0] is None
+
+
+class FakeBrain:
+    def __init__(self, answers):
+        self.answers, self.calls = list(answers), 0
+
+    async def think_json(self, *a, **k):
+        self.calls += 1
+        return self.answers.pop(0) if self.answers else None
+
+
+def test_grade_company_keeps_evidence_and_never_invents(tmp_path):
+    asyncio.run(_grade(tmp_path))
+
+
+async def _grade(tmp_path):
+    db = tmp_path / "t.db"
+    s = StateManager(str(db))
+    await s.init_db()
+    async with s._connect() as c:
+        await c.execute("INSERT INTO companies (id, name, domain, industry, location, source) "
+                        "VALUES ('c1','Casa Ejemplo','example.com','inmobiliaria','Bogotá','apify')")
+        await c.commit()
+    q = sqlite_query(db)
+    cfg = load_config()
+    async with s._connect() as c:
+        await c.execute("INSERT INTO companies (id, name) VALUES ('c0','Sin datos')")
+        await c.commit()
+    # too little data: no model call at all
+    brain = FakeBrain([])
+    r = await grade_company(brain, s, q, cfg, "c0")
+    assert r["ok"] is False and brain.calls == 0
+    ev = build_evidence(*(await load_inputs(q, "c1")))
+    assert all(e["source"] for e in ev)
+    # a model that cites nothing twice stays ungraded
+    brain = FakeBrain([ok(reasons=[{"text": "Me parece buena.", "sources": []}])] * 2)
+    r = await grade_company(brain, s, q, cfg, "c1")
+    assert r["ok"] is False and brain.calls <= 2
+    rows = await q("SELECT status, score FROM company_grades WHERE company_id='c1' ORDER BY rowid DESC")
+    assert rows[0]["status"] == "sin_calificar" and rows[0]["score"] is None
+    # a grounded answer is saved with the evidence used
+    brain = FakeBrain([ok(reasons=[{"text": "Es una inmobiliaria en Bogotá.", "sources": ["E1", "E2"]}])])
+    r = await grade_company(brain, s, q, cfg, "c1")
+    rows = await q("SELECT status, score, evidence_json FROM company_grades ORDER BY rowid DESC")
+    assert r["ok"] and rows[0]["status"] == "ok" and "E1" in rows[0]["evidence_json"]
