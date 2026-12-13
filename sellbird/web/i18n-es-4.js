@@ -1,5 +1,18 @@
 // Spanish, part 4: messages, cards and notices that the server sends to the dashboard.
 Object.assign(window.I18N_ES, {
+  "Suggest with AI": "Sugerir con IA",
+  "Suggest again": "Sugerir de nuevo",
+  "Thinking...": "Pensando...",
+  "Apply": "Aplicar",
+  "Source:": "Fuente:",
+  "WhatsApp message": "Mensaje de WhatsApp",
+  "Sellbird proposes values for the fields below from what it already collected about this person and their company. Nothing is saved or sent until you apply a proposal and press Save.": "Sellbird propone valores para los campos de abajo a partir de lo que ya recolectó de esta persona y su empresa. No se guarda ni se envía nada hasta que apliques una propuesta y pulses Guardar.",
+  "Could not get suggestions. Try again.": "No se pudieron obtener sugerencias. Inténtalo de nuevo.",
+  "That field is not on screen for this person.": "Ese campo no está en pantalla para esta persona.",
+  "That option does not exist here.": "Esa opción no existe aquí.",
+  "Applied. Press Save to keep it.": "Aplicado. Pulsa Guardar para conservarlo.",
+  "Applied. Read it, then write it yourself from your phone.": "Aplicado. Léelo y escríbelo tú mismo desde tu teléfono.",
+  "Your product description is missing, so this message does not say what you offer. Write it in Your company, What you sell.": "Falta la descripción de tu producto, así que este mensaje no dice qué ofreces. Escríbela en Tu empresa, Lo que vendes.",
   "Saved. New emails use it from the next draft.": "Guardado. Los correos nuevos lo usan desde el próximo borrador.",
   "Wait. Sellbird is working. This page updates by itself.": "Espera. Sellbird está trabajando. Esta página se actualiza sola.",
   "Add your Microsoft 365 client and tenant IDs in Sending and keys, then sign in under Set up, Inboxes (or run 'sellbird microsoft auth').": "Agrega tus ID de cliente y de tenant de Microsoft 365 en Envío y claves y luego inicia sesión en Configuración, Buzones (o ejecuta 'sellbird microsoft auth').",

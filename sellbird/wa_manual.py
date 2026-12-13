@@ -12,6 +12,7 @@ import re
 from urllib.parse import quote
 
 from sellbird.config import SellbirdConfig
+from sellbird.examples import real
 
 MAX_DRAFT = 700
 
@@ -31,7 +32,8 @@ def draft(config: SellbirdConfig, first_name: str = "") -> str:
     name = (first_name or "").strip()
     who = persona.name.strip() or persona.company.strip()
     company = persona.company.strip()
-    pitch = " ".join((product.description or product.name or "").split())
+    # The template's sample sentence is not a product description: leave it out.
+    pitch = real(product.description) or real(product.name)
     if len(pitch) > 160:
         pitch = pitch[:157].rsplit(" ", 1)[0] + "…"
     if pitch and pitch[-1] not in ".!?…":
@@ -83,10 +85,11 @@ async def prepare(state, config: SellbirdConfig, prospect_id: str) -> dict | Non
     elif person.get("status") == "opted_out" or record.get("suppressed"):
         blocked = "Pidió que no le escribieran más."
     text = draft(config, person.get("first_name") or "")
+    product_missing = not real(config.product.description)
     sent = [json.loads(a["details_json"] or "{}") | {"at": a["created_at"]}
             for a in await _manual_rows(state, prospect_id)]
     return {"success": True, "number": number, "draft": text, "link": link(number, text) if number and not blocked else "",
-            "blocked": blocked, "sent": sent}
+            "blocked": blocked, "sent": sent, "product_missing": product_missing}
 
 
 async def _manual_rows(state, prospect_id: str) -> list[dict]:
