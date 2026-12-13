@@ -1,4 +1,4 @@
-"""The eight steps of working a market, in order, and which one you are on.
+"""The nine steps of working a market, in order, and which one you are on.
 
 Read only: every step's state comes from numbers Sellbird already keeps. The
 current step is the first one not done, so there is never more than one.
@@ -9,6 +9,9 @@ from __future__ import annotations
 # (id, label, what it is, where it opens, what the button says)
 # HELP holds, per step, the plain answer to "what is this and what do I do?".
 STEPS = [
+    ("name", "Name your company",
+     "Sellbird signs every email with it and will not start without it.",
+     "company", "Open Your company"),
     ("connect", "Connect your tools",
      "Add your Apify and Nimbleway keys so Sellbird can find and read businesses.",
      "settings", "Open Sending and keys"),
@@ -36,6 +39,7 @@ STEPS = [
 ]
 
 HELP = {
+    "name": "Type the name of your company, the one people will see under every email. You only do this once.",
     "ideal": "Open Your company and fill in who you sell to: the sector and the job titles of the person who decides. "
              "Choosing a country under Find businesses fills them in for you.",
     "connect": "Apify is the service that finds businesses on Google Maps. Create a free account, open "
@@ -52,6 +56,7 @@ HELP = {
 }
 
 WHY = {
+    "name": "Without it Sellbird cannot start, so it would stop you later at the Start button.",
     "ideal": "Without it the fit score measures every company against someone else's customer.",
     "connect": "Without this key Sellbird cannot look for businesses for you. It is the only thing you need to start.",
     "find": "This is the raw material: a list of real businesses with phone, website and city.",
@@ -62,6 +67,7 @@ WHY = {
     "replies": "This is where conversations and meetings show up.",
 }
 AFTER = {
+    "name": "You move to the next step: connect your tools.",
     "ideal": "You move to the next step: pick a country and city and search for businesses.",
     "connect": "You move to the next step: say who your ideal customer is.",
     "find": "Sellbird searches and reads each website. It takes a few minutes and you move on to step 3 by itself.",
@@ -78,6 +84,7 @@ def journey(stats: dict) -> list[dict]:
     n = lambda k: int(stats.get(k) or 0)  # noqa: E731
     companies = n("companies")
     done = {
+        "name": bool(stats.get("company_named")),
         "connect": bool(stats.get("tools_connected")) or companies > 0,
         "ideal": bool(stats.get("ideal_set")),
         "find": companies > 0,

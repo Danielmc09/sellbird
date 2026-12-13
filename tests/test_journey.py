@@ -1,4 +1,4 @@
-"""The eight-step path: one current step, in order, from numbers Sellbird keeps."""
+"""The nine-step path: one current step, in order, from numbers Sellbird keeps."""
 
 from sellbird.journey import journey
 
@@ -15,25 +15,25 @@ def test_empty_start_is_step_one():
 
 
 def test_companies_found_but_not_read_is_review():
-    st = _states({"companies": 5, "unprofiled": 2, "ideal_set": True})
+    st = _states({"companies": 5, "unprofiled": 2, "company_named": True, "ideal_set": True})
     assert st["connect"] == st["find"] == st["ideal"] == "done"
     assert st["review"] == "current"
 
 
 def test_pending_drafts_make_approve_current():
-    st = _states({"companies": 5, "unprofiled": 0, "ideal_set": True, "prospects": 4,
+    st = _states({"companies": 5, "unprofiled": 0, "company_named": True, "ideal_set": True, "prospects": 4,
                   "outbox_pending": 2})
     assert st["qualify"] == "done" and st["approve"] == "current"
 
 
 def test_everything_done_has_no_current_step():
-    st = _states({"companies": 5, "unprofiled": 0, "ideal_set": True, "prospects": 4,
+    st = _states({"companies": 5, "unprofiled": 0, "company_named": True, "ideal_set": True, "prospects": 4,
                   "outbox_approved": 1, "sent": 3, "conversations": 1})
     assert set(st.values()) == {"done"}
 
 
 def test_send_step_says_connect_an_inbox_first():
-    steps = journey({"companies": 5, "unprofiled": 0, "ideal_set": True, "prospects": 4,
+    steps = journey({"companies": 5, "unprofiled": 0, "company_named": True, "ideal_set": True, "prospects": 4,
                      "outbox_approved": 2})
     send = next(s for s in steps if s["id"] == "send")
     assert send["state"] == "current" and "Connect an inbox first" in send["text"]
@@ -65,6 +65,12 @@ def test_every_journey_text_has_a_spanish_line():
 
 
 def test_ideal_customer_comes_before_the_search():
-    steps = journey({"tools_connected": True})
-    assert [s["id"] for s in steps][:3] == ["connect", "ideal", "find"]
-    assert steps[1]["state"] == "current"
+    steps = journey({"company_named": True, "tools_connected": True})
+    assert [s["id"] for s in steps][:4] == ["name", "connect", "ideal", "find"]
+    assert steps[2]["state"] == "current"
+
+
+def test_unnamed_company_is_the_first_step_and_blocks_nothing_else_from_showing():
+    steps = journey({"companies": 5, "ideal_set": True})
+    assert steps[0]["id"] == "name" and steps[0]["state"] == "current"
+    assert _states({"company_named": True})["name"] == "done"

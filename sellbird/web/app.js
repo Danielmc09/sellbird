@@ -1337,6 +1337,22 @@ function closeWizard(later) {
 
 function wizGo(tab) { closeWizard(false); goTab(tab); }
 
+// The company name signs every email and Sellbird won't start without it: asked once, right here.
+async function saveCompanyName(inputId) {
+  const el = document.getElementById(inputId);
+  const name = el ? el.value.trim() : '';
+  if (!name) { showToast('Write the name of your company.', 'error'); if (el) el.focus(); return false; }
+  const r = await api('/api/company', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                       body: JSON.stringify({section: 'persona', fields: {company: name}})});
+  if (r && r.success) return true;
+  showToast((r && r.message) || 'Couldn\'t save.', 'error');
+  return false;
+}
+
+async function wizSaveName() {
+  if (await saveCompanyName('wiz-company')) { showToast('Saved.', 'success'); loadJourney(); }
+}
+
 function renderWizard() {
   const steps = _journeySteps;
   const body = document.getElementById('wiz-body');
@@ -1356,7 +1372,10 @@ function renderWizard() {
   }
   const s = steps[cur];
   let main;
-  if (s.id === 'connect' || s.id === 'find') main = journeyPanel(s);
+  if (s.id === 'name') main = '<div class="form-group"><label class="form-label" for="wiz-company">Company name</label>' +
+    '<input class="form-input" id="wiz-company" maxlength="120" autocomplete="organization" onkeydown="if(event.key===\'Enter\')wizSaveName()"></div>' +
+    '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizSaveName()">Save and continue</button></div>';
+  else if (s.id === 'connect' || s.id === 'find') main = journeyPanel(s);
   else main = '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizGo(\'' + s.tab + '\')">' + escHtml(s.action) + '</button></div>';
   body.innerHTML = '<div class="wiz-card">' +
     '<p class="wiz-kicker">Step ' + (cur + 1) + ' of ' + steps.length + '</p>' +
@@ -1367,6 +1386,7 @@ function renderWizard() {
     '<div><dt>What happens next</dt><dd>' + escHtml(s.after || '') + '</dd></div></dl>' +
     '<div class="wiz-main">' + main + '</div></div>';
   Object.keys(typed).forEach(id => { const i = document.getElementById(id); if (i) i.value = typed[id]; });
+  if (s.id === 'name') { const i = document.getElementById('wiz-company'); if (i) i.focus(); }
   if (s.id === 'find') {
     journeyFillMarkets();
     api('/api/discover/providers').then(d => { if (d && d.running) journeyWatch(); });
@@ -1751,13 +1771,16 @@ async function renderEnrichCard() {
     '<div class="row"><div class="grow"><p class="t">' + Number(p.incomplete) + ' <span>companies are incomplete</span></p>' +
     '<p class="s">Still needed: site read ' + Number(p.steps.site) + ', person ' + Number(p.steps.person) +
     ', verified email ' + Number(p.steps.email) + '.</p></div>' +
-    '<button class="btn btn-primary btn-sm rowbtn" onclick="runEnrich(this)">Enrich</button></div>' +
+    '<button class="btn btn-primary btn-sm rowbtn" onclick="runEnrich(this)">' + (p.needs_company ? 'Save and enrich' : 'Enrich') + '</button></div>' +
+    (p.needs_company ? '<div class="row"><div class="grow"><p class="t">Company name</p><p class="s">Sellbird needs it to start. It signs your emails.</p></div>' +
+      '<input class="form-input" id="enrich-company" maxlength="120" style="max-width:260px"></div>' : '') +
     '<div class="row"><div class="grow"><p class="t">Estimated cost</p><p class="s">Only the free allowances are used while the daily cap is 0.</p></div>' +
     '<b>' + Number(p.estimated_usd).toFixed(2) + ' USD</b></div>' +
     left('brave', 'Brave Search') + left('nimble', 'Nimbleway') + left('apify', 'Apify (USD)') + '</div>';
 }
 
 async function runEnrich(btn) {
+  if (document.getElementById('enrich-company') && !(await saveCompanyName('enrich-company'))) return;
   btn.disabled = true;
   const prof = await api('/api/profile/run', {method: 'POST'});
   if (prof && prof.success && prof.pending && !_discoverPoll) _discoverPoll = setInterval(loadDiscoverProviders, 4000);

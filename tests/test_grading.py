@@ -171,3 +171,16 @@ def test_icp_template_only_fills_the_form():
     assert "applyIcpTemplate" in src and "ICP_TEMPLATES" in src
     assert src.count("label: '") >= 6
     assert "saveCompanySection('icp')" in src
+
+
+def test_plan_says_when_the_company_name_is_missing(client, monkeypatch):
+    """Enrich must not die on 'your company has no name': the plan tells the panel to ask for it."""
+    import sellbird.config as config_mod
+    real = config_mod.load_config()
+    real.persona.company = "Your Company"
+    monkeypatch.setattr(config_mod, "load_config", lambda *a, **k: real)
+    assert client.get("/api/enrichment/plan").json()["needs_company"] is True
+    real.persona.company = "Casa Ejemplo SAS"
+    assert client.get("/api/enrichment/plan").json()["needs_company"] is False
+    import sellbird.dashboard as dash
+    assert dash._company_named(real) and not dash._company_named(type("C", (), {"persona": None})())
