@@ -1334,6 +1334,46 @@ function closeWizard(later) {
   if (later) { _wizardSeen = true; try { localStorage.setItem(WIZ_KEY, '1'); } catch { /* private mode */ } }
 }
 
+function wizChecklist(s) {
+  if (!s.checklist || !s.checklist.length) return '';
+  return '<ul class="wiz-check">' + s.checklist.map(c => {
+    const ok = c.total > 0 && c.done >= c.total;
+    return '<li class="' + (ok ? 'ok' : '') + '"><span aria-hidden="true">' + (ok ? '✓' : '○') + '</span> ' +
+      escHtml(c.label) + ' <b>' + Number(c.done) + ' de ' + Number(c.total) + '</b></li>';
+  }).join('') + '</ul>';
+}
+
+async function wizSkip(step) {
+  const r = await api('/api/journey/skip', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                            body: JSON.stringify({step})});
+  if (!r || !r.success) { showToast((r && r.message) || 'No se pudo saltar este paso.', 'error'); return; }
+  loadJourney();
+}
+
+// The one button of "Completar los datos": what it will do, how many companies,
+// which free allowance it uses.
+async function renderWizEnrich() {
+  const el = document.getElementById('wiz-enrich');
+  if (!el) return;
+  const p = await api('/api/enrichment/plan');
+  if (!document.getElementById('wiz-enrich')) return;
+  if (!p || p.error) { el.innerHTML = '<p class="muted">No se pudo leer el plan. Recarga con Ctrl+Shift+R.</p>'; return; }
+  const f = p.free || {};
+  const left = k => f[k] ? Number(f[k].left) + ' de ' + Number(f[k].free) : null;
+  const allow = [['Brave', 'brave'], ['Nimbleway', 'nimble']].map(([l, k]) => left(k) ? l + ' ' + left(k) : '').filter(Boolean).join(' · ');
+  const what = Number(p.steps.site) + ' sitios por leer y ' + Number(p.steps.person) + ' empresas sin dueño. ' +
+    'Usa solo cupos gratis' + (allow ? ' (quedan este mes: ' + allow + ')' : '') + ', costo 0 USD. ' +
+    'Tarda unos minutos: puedes dejar esta página abierta; al terminar, el paso se marca solo.';
+  el.innerHTML = '<p class="wiz-plan">' + escHtml(what) + '</p>' +
+    (p.needs_company ? '<div class="form-group"><label class="form-label" for="wiz-enrich-company">Nombre de la empresa</label>' +
+      '<input class="form-input" id="wiz-enrich-company" maxlength="120"></div>' : '') +
+    '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="runEnrich(this, \'wiz-enrich-company\')">' +
+    (p.needs_company ? 'Guardar y enriquecer' : 'Enriquecer') + '</button></div>' +
+    '<div data-enrich-status></div>';
+  drawEnrichStatus();
+  if (p.running && !_enrichPoll) _enrichPoll = setInterval(pollEnrich, 3000);
+}
+
 function wizGo(tab) { closeWizard(false); goTab(tab); }
 
 // The company name signs every email and Sellbird won't start without it: asked once, right here.
@@ -1375,17 +1415,24 @@ function renderWizard() {
     '<input class="form-input" id="wiz-company" maxlength="120" autocomplete="organization" onkeydown="if(event.key===\'Enter\')wizSaveName()"></div>' +
     '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizSaveName()">Save and continue</button></div>';
   else if (s.id === 'connect' || s.id === 'find') main = journeyPanel(s);
+  else if (s.id === 'review') main = '<div id="wiz-enrich">Cargando…</div>';
   else main = '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizGo(\'' + s.tab + '\')">' + escHtml(s.action) + '</button></div>';
   body.innerHTML = '<div class="wiz-card">' +
     '<p class="wiz-kicker">Step ' + (cur + 1) + ' of ' + steps.length + '</p>' +
     '<h1 id="wiz-title">' + escHtml(s.label) + '</h1>' +
     '<p class="wiz-lead">' + escHtml(s.text) + '</p>' +
+    '<div class="wiz-now"><p><b>Qué hacer ahora</b> ' + escHtml(s.todo || '') + '</p>' +
+    '<p class="muted"><b>Cuándo termina</b> ' + escHtml((s.done_when || '').replace(/^Termina c/, 'C')) + '</p></div>' +
+    wizChecklist(s) +
     '<dl class="wiz-facts"><div><dt>What it is</dt><dd>' + escHtml(s.help || '') + '</dd></div>' +
     '<div><dt>Why it matters</dt><dd>' + escHtml(s.why || '') + '</dd></div>' +
     '<div><dt>What happens next</dt><dd>' + escHtml(s.after || '') + '</dd></div></dl>' +
-    '<div class="wiz-main">' + main + '</div></div>';
+    '<div class="wiz-main">' + main + '</div>' +
+    (s.skippable ? '<p class="wiz-skip"><button type="button" class="btn btn-ghost btn-sm" onclick="wizSkip(\'' + s.id +
+      '\')">Saltar este paso</button> <span class="muted">Puedes volver a él cuando quieras.</span></p>' : '') + '</div>';
   Object.keys(typed).forEach(id => { const i = document.getElementById(id); if (i) i.value = typed[id]; });
   if (s.id === 'name') { const i = document.getElementById('wiz-company'); if (i) i.focus(); }
+  if (s.id === 'review') renderWizEnrich();
   if (s.id === 'find') {
     journeyFillMarkets();
     api('/api/discover/providers').then(d => { if (d && d.running) journeyWatch(); });
@@ -1775,7 +1822,7 @@ async function renderEnrichCard() {
       '<input class="form-input" id="enrich-company" maxlength="120" style="max-width:260px"></div>' : '') +
     '<div class="row"><div class="grow"><p class="t">Estimated cost</p><p class="s">Only the free allowances are used while the daily cap is 0.</p></div>' +
     '<b>' + Number(p.estimated_usd).toFixed(2) + ' USD</b></div>' +
-    left('brave', 'Brave Search') + left('nimble', 'Nimbleway') + left('apify', 'Apify (USD)') + '<div id="enrich-status"></div></div>';
+    left('brave', 'Brave Search') + left('nimble', 'Nimbleway') + left('apify', 'Apify (USD)') + '<div id="enrich-status" data-enrich-status></div></div>';
   drawEnrichStatus();
 }
 
@@ -1785,9 +1832,11 @@ let _enrichShown = null;   // last answer of the Enrich button, kept across redr
 function esc2(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
 
 function drawEnrichStatus() {
-  const el = document.getElementById('enrich-status');
-  if (!el) return;
   const r = _enrichShown;
+  document.querySelectorAll('[data-enrich-status]').forEach(el => drawEnrichInto(el, r));
+}
+
+function drawEnrichInto(el, r) {
   if (!r) { el.innerHTML = ''; return; }
   let h = '<div class="row"><div class="grow"><p class="t">' + esc2(r.title) + '</p>' +
     (r.line ? '<p class="s">' + esc2(r.line) + '</p>' : '') + '</div></div>';
@@ -1817,11 +1866,14 @@ async function pollEnrich() {
   if ((done || failed || !st.running) && _enrichPoll) {
     clearInterval(_enrichPoll); _enrichPoll = null;
     renderEnrichCard();
+    loadJourney();
+    if (document.getElementById('companies-list')) loadCompanies();
   }
 }
 
-async function runEnrich(btn) {
-  if (document.getElementById('enrich-company') && !(await saveCompanyName('enrich-company'))) return;
+async function runEnrich(btn, companyId) {
+  const cid = companyId || 'enrich-company';
+  if (document.getElementById(cid) && !(await saveCompanyName(cid))) return;
   btn.disabled = true;
   _enrichShown = {kind: 'ok', title: 'Iniciando…', line: '', notes: []};
   drawEnrichStatus();
@@ -3281,21 +3333,30 @@ function idealClientCard() {
 // ── Grades from collected evidence only (SPEC 09) ──
 let _gradeEst = null, _gradeTimer = null;
 
-function gradeNotice() {
+// Only one notice at a time on Empresas: busy/failed grading first, then what
+// is left to enrich, then what is left to grade.
+function gradeNotice(part) {
   const e = _gradeEst;
   if (!e || e.error) return '';
   const st = e.status || {};
-  if (st.running) {
-    return '<div class="notice wait" id="grade-notice"><b>Grading</b> ' + Number(st.done) + ' <span>of</span> ' +
-      Number(st.total) + '<span>…</span></div>';
+  if (part !== 'pending') {
+    if (st.running) {
+      return '<div class="notice wait" id="grade-notice"><b>Grading</b> ' + Number(st.done) + ' <span>of</span> ' +
+        Number(st.total) + '<span>…</span></div>';
+    }
+    if (st.message) {
+      return '<div class="notice wait" id="grade-error"><b>' + escHtml(st.message) + '</b>' +
+        '<div class="screen-help-go"><button type="button" class="btn btn-sm btn-secondary" onclick="runGrading()">' +
+        'Grade with evidence</button></div></div>';
+    }
+    if (part === 'busy') return '';
   }
-  const failMsg = (st && st.message) ? '<div class="notice wait" id="grade-error"><b>' + escHtml(st.message) + '</b></div>' : '';
-  if (!e.pending) return failMsg;
-  return failMsg + '<div class="notice wait" id="grade-notice"><b>' + Number(e.pending) + '</b> ' +
+  if (!e.pending) return '';
+  return '<div class="notice wait" id="grade-notice"><b>' + Number(e.pending) + '</b> ' +
     '<span>companies have no AI grade yet.</span> ' +
     'The AI only reads the data already collected, and each reason shows its source. ' +
     'It says "no data" when something is missing. Each run grades ten companies at most, within your Claude plan.' +
-    '<div class="screen-help-go"><button type="button" class="btn btn-sm btn-secondary" onclick="runGrading()">' +
+    '<div class="screen-help-go"><button type="button" class="btn btn-sm btn-primary" onclick="runGrading()">' +
     'Grade with evidence</button></div></div>';
 }
 
@@ -3320,7 +3381,7 @@ function pollGrading() {
       return;
     }
     const n = document.getElementById('grade-notice');
-    if (n) n.outerHTML = gradeNotice();
+    if (n) n.outerHTML = gradeNotice('busy');
   }, 3000);
 }
 
@@ -3368,14 +3429,17 @@ function renderCompaniesPage(page) {
   const start = _companiesPage * COMPANIES_PER_PAGE;
   const waiting = data.filter(c => c.register_status === 'Not processed yet');
   const unread = waiting.filter(c => /^Found by search/.test(c.register_why || '')).length;
-  let html = idealClientCard() + gradeNotice();
-  html += !waiting.length ? '' : '<div class="notice wait" id="companies-next"><b>' + waiting.length +
-    (waiting.length === 1 ? ' company is not processed yet' : ' companies are not processed yet') + '.</b> ' +
-    (unread ? unread + ' still need their website read (free). ' : '') +
-    'Then Sellbird looks for the owner and a verified email, which makes the fit score go up.' +
-    '<div class="screen-help-go">' +
-    (unread ? '<button type="button" class="btn btn-sm btn-primary" onclick="goTab(\'discover\')">Read their sites</button>' : '') +
-    '<button type="button" class="btn btn-sm btn-secondary" onclick="goTab(\'controls\')">Turn the engine on</button></div></div>';
+  let html = idealClientCard();
+  const busy = gradeNotice('busy');
+  if (busy) html += busy;
+  else if (waiting.length) {
+    html += '<div class="notice wait" id="companies-next"><b>' + waiting.length +
+      (waiting.length === 1 ? ' company still needs completing' : ' companies still need completing') + '.</b> ' +
+      (unread ? unread + ' still need their website read (free). ' : '') +
+      'One button reads their sites and looks for the owner with the free tools (0 USD).' +
+      '<div class="screen-help-go"><button type="button" class="btn btn-sm btn-primary" onclick="runEnrich(this)">Enrich</button></div>' +
+      '<div data-enrich-status></div></div>';
+  } else html += gradeNotice('pending');
   html += '<div class="table-card"><table class="nowrap"><thead><tr><th>Company</th>' +
     '<th title="Company fit, 0-100: sector 20, decision maker 30, reachability 25, buying signal 25. Hover a score for why.">Fit (0-100)</th>' +
     '<th title="Hover a status for why the company was or wasn\'t contacted">Status</th>' +

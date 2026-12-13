@@ -2233,3 +2233,15 @@ dialog.modal::backdrop{background:rgba(0,0,0,.3) !important;backdrop-filter:blur
 .todo-who .cell-main, .todo-who .cell-sub { overflow-wrap: break-word; word-break: normal; }
 .todo-what { flex: 2 1 220px; min-width: 180px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .todo-btns { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Guided path: the one thing to do now, when it ends, and the mini-checklist. */
+.wiz-now { margin: 0 0 18px; padding: 14px 18px; border-radius: var(--r-md, 10px); border: 1px solid var(--line); background: var(--bg, #fff); }
+.wiz-now p { margin: 0 0 6px; }
+.wiz-now p:last-child { margin: 0; }
+.wiz-now b { display: block; font: 600 12.5px/1.2 var(--sans); color: var(--accent); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+.wiz-check { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 6px; }
+.wiz-check li { display: flex; gap: 8px; align-items: baseline; color: var(--fg2); }
+.wiz-check li.ok { color: var(--fg); }
+.wiz-check li b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.wiz-plan { margin: 0 0 12px; color: var(--fg2); }
+.wiz-skip { margin: 18px 0 0; }

@@ -78,6 +78,43 @@ AFTER = {
     "replies": "You answer, book the meeting and close the conversation.",
 }
 
+# For each step, in plain Spanish: the ONE thing to do now, and the exact
+# condition that makes the step "done". The panel shows both on every step.
+TODO = {
+    "name": "Escribe el nombre de tu empresa y pulsa «Guardar y continuar».",
+    "connect": "Pega tu clave (token) de Apify y pulsa «Guardar y continuar».",
+    "ideal": "Abre Tu empresa, escribe el sector y el cargo de quien decide, y guarda.",
+    "find": "Elige el país y la ciudad, mira el costo estimado y pulsa «Buscar 20 negocios (prueba)».",
+    "review": "Pulsa «Enriquecer». Sellbird lee los sitios y busca al dueño con las herramientas gratis; no gasta dinero.",
+    "qualify": "Abre Empresas: ya salen ordenadas por Encaje, de mayor a menor. Empieza por las primeras.",
+    "approve": "Abre la bandeja, lee cada correo y pulsa Aprobar u Omitir.",
+    "send": "Conecta el buzón desde el que saldrán los correos.",
+    "replies": "Abre Respuestas y contesta usando el borrador que Sellbird propone.",
+}
+DONE_WHEN = {
+    "name": "Termina cuando el nombre queda guardado.",
+    "connect": "Termina cuando la clave de Apify queda guardada.",
+    "ideal": "Termina cuando el sector de tu cliente ideal deja de ser el de ejemplo.",
+    "find": "Termina cuando hay al menos una empresa encontrada.",
+    "review": "Termina cuando no queda ningún sitio sin leer ni empresa sin buscarle dueño. "
+              "Si una herramienta no tiene clave y no avanza, puedes saltar este paso.",
+    "qualify": "Termina cuando Sellbird ya tiene al menos una persona a quien escribirle. "
+               "Si ya revisaste la lista, puedes saltar este paso.",
+    "approve": "Termina cuando no queda ningún correo esperando y al menos uno está aprobado.",
+    "send": "Termina cuando sale el primer correo.",
+    "replies": "Termina cuando llega la primera respuesta.",
+}
+# Steps a person may skip on purpose (the others are needed for the rest to work).
+SKIPPABLE = {"ideal", "find", "review", "qualify"}
+
+# The mini-checklist of "Completar los datos": (label, the register's missing-label).
+CHECKLIST = [
+    ("Sitios leídos", "Website read"),
+    ("Dueño encontrado", "Person named"),
+    ("Correo verificado de contacto", "Verified email"),
+    ("WhatsApp o teléfono", "Phone or WhatsApp"),
+]
+
 
 def journey(stats: dict) -> list[dict]:
     """Steps with ``state`` done / current / todo and a count to show."""
@@ -88,7 +125,7 @@ def journey(stats: dict) -> list[dict]:
         "connect": bool(stats.get("tools_connected")) or companies > 0,
         "ideal": bool(stats.get("ideal_set")),
         "find": companies > 0,
-        "review": companies > 0 and n("unprofiled") == 0,
+        "review": companies > 0 and n("unprofiled") == 0 and n("people_pending") == 0,
         "qualify": n("prospects") > 0,
         "approve": (n("outbox_approved") + n("sent")) > 0 and n("outbox_pending") == 0,
         "send": n("sent") > 0,
@@ -99,14 +136,28 @@ def journey(stats: dict) -> list[dict]:
         "qualify": n("prospects"), "approve": n("outbox_pending"),
         "send": n("sent"), "replies": n("conversations"),
     }
-    out, current_set = [], False
+    skipped = set(stats.get("skipped") or []) & SKIPPABLE
+    enrich = stats.get("enrich") or {}
+    total = int(enrich.get("total") or 0)
+    out, current_set, blocked = [], False, False
     for step_id, label, text, tab, action in STEPS:
-        state = "done" if done[step_id] else "todo"
+        # A step counts as done only when every earlier one is: the path never
+        # shows a later step finished before the one you are on.
+        is_done = (done[step_id] or step_id in skipped) and not blocked
+        if not is_done:
+            blocked = True
+        state = "done" if is_done else "todo"
         if state == "todo" and not current_set:
             state, current_set = "current", True
         out.append({"id": step_id, "label": label, "text": text, "tab": tab,
                     "action": action, "state": state, "count": counts.get(step_id),
-                    "help": HELP[step_id], "why": WHY[step_id], "after": AFTER[step_id]})
+                    "help": HELP[step_id], "why": WHY[step_id], "after": AFTER[step_id],
+                    "todo": TODO[step_id], "done_when": DONE_WHEN[step_id],
+                    "skippable": step_id in SKIPPABLE, "skipped": step_id in skipped})
+        if step_id == "review" and total:
+            missing = enrich.get("missing") or {}
+            out[-1]["checklist"] = [{"label": lbl, "done": max(0, total - int(missing.get(key) or 0)),
+                                     "total": total} for lbl, key in CHECKLIST]
     # Sending needs an inbox: say so on the send step when none is connected.
     for s in out:
         if s["id"] == "send" and s["state"] != "done" and not stats.get("email_connected"):

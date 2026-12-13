@@ -4810,6 +4810,32 @@ def _company_named(config) -> bool:
     return bool(name) and name.lower() != "your company"
 
 
+JOURNEY_SKIP_KEY = "journey_skipped_steps"
+
+
+@app.post("/api/journey/skip")
+async def skip_journey_step(request: Request):
+    """Skip a step on purpose (only the ones that are not needed for the rest to work)."""
+    from sellbird.journey import SKIPPABLE
+    try:
+        step = str((await request.json())["step"])
+    except (ValueError, KeyError, TypeError):
+        return _refuse("Falta el paso que quieres saltar.", 400)
+    if step not in SKIPPABLE:
+        return _refuse("Ese paso no se puede saltar: hace falta para seguir.", 400)
+    state = _state()
+    await state.init_db()
+    try:
+        cur = json.loads(await state.get_setting(JOURNEY_SKIP_KEY) or "[]")
+    except Exception:
+        cur = []
+    if step not in cur:
+        cur.append(step)
+    await state.set_setting(JOURNEY_SKIP_KEY, json.dumps(cur))
+    await state.log_action("journey_skip", "dashboard", {"step": step})
+    return {"success": True}
+
+
 @app.get("/api/journey")
 async def get_journey():
     """The eight steps of working a market and which one you are on."""
@@ -4841,7 +4867,24 @@ async def get_journey():
         ideal_set = bool(icp.industries) and {i.lower() for i in icp.industries} != {"saas", "marketing agency"}
     except Exception as e:
         logger.warning(f"Journey: ideal customer unreadable: {e}")
+    enrich: dict = {}
+    try:
+        from sellbird.config import load_config as _lc
+        from sellbird.journey import CHECKLIST
+        from sellbird.register import build_register
+        rows = await build_register(query_db, _lc())
+        keys = [k for _label, k in CHECKLIST]
+        enrich = {"total": len(rows), "missing": {
+            k: sum(1 for r in rows if k in (r.get("completeness_missing") or [])) for k in keys}}
+    except Exception as e:
+        logger.warning(f"Journey: checklist unavailable: {e}")
+    try:
+        skipped = json.loads(await state.get_setting(JOURNEY_SKIP_KEY) or "[]")
+    except Exception:
+        skipped = []
     stats = {
+        "skipped": skipped, "enrich": enrich,
+        "people_pending": len(await state.companies_needing_prospects(limit=500, stale_days=1)),
         "ideal_set": ideal_set, "company_named": company_named,
         "tools_connected": on("APIFY_TOKEN"),
         "companies": await count("SELECT COUNT(*) AS n FROM companies"),
