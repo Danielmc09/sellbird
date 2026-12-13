@@ -1186,3 +1186,51 @@ if (!window.I18N_ES['Company name']) window.I18N_ES['Company name'] = 'Nombre de
 Object.assign(window.I18N_ES, {
   'This is the outside agent you talk to (Claude Code or Claude desktop). The Claude that Sellbird thinks with is separate and is not shown here.': 'Este es el agente externo con el que tú hablas (Claude Code o Claude de escritorio). El Claude con el que Sellbird piensa es aparte y no se muestra aquí.',
 });
+
+// ── Your ideal customer card (Companies) ──
+Object.assign(window.I18N_ES, {
+  'Your ideal customer': 'Tu cliente ideal',
+  'Change': 'Cambiar',
+  'The fit score compares every company with this. Change it and all companies are scored again at once, with no new search.': 'El Encaje compara cada empresa con esto. Si lo cambias, todas las empresas se puntúan de nuevo al instante, sin hacer otra búsqueda.',
+  'Job titles': 'Cargos',
+  'Where': 'Dónde',
+  'Not set': 'Sin definir',
+});
+
+// ── Activity log ("Lo que hizo Claude"): every sentence actionText can write ──
+Object.assign(window.I18N_ES, {
+  'You turned a social playbook on': 'Activaste una guía de redes sociales',
+  'You turned a social playbook off': 'Apagaste una guía de redes sociales',
+  'You drafted a social post · it waits for you': 'Redactaste una publicación · espera por ti',
+  'Your agent drafted a social post · it waits for you': 'Tu agente redactó una publicación · espera por ti',
+  'You drafted a text': 'Redactaste un texto',
+  'Your agent drafted a text': 'Tu agente redactó un texto',
+  'You connected Sellbird to an agent': 'Conectaste Sellbird a un agente',
+});
+(function () {
+  const T = (x) => (window.translateText ? window.translateText(x) : x);
+  const plural = (n, one, many) => n + ' ' + (Number(n) === 1 ? one : many);
+  window.I18N_ES_PATTERNS.push(
+    [/^You connected Sellbird to (.+)$/, (m) => 'Conectaste Sellbird a ' + T(m[1])],
+    [/^You took Sellbird out of (.+)$/, (m) => 'Quitaste a Sellbird de ' + T(m[1])],
+    [/^Email to (.*) bounced$/, (m) => 'El correo a ' + m[1] + ' rebotó'],
+    [/^You noted a contact · (.*) · (.*)$/, (m) => 'Anotaste un contacto · ' + T(m[1]) + ' · ' + T(m[2])],
+    [/^Sent email (\d+) to ?(.*)$/, (m) => 'Correo ' + m[1] + ' enviado a ' + m[2]],
+    [/^Flagged (.*) for you( · .*)?$/, (m) => 'Marcó a ' + m[1] + ' para ti' + (m[2] || '')],
+    [/^Checked for mentions · (\d+) new (one|ones) from (\d+) (search|searches)( · (\d+) sources? failed)?$/,
+      (m) => 'Buscó menciones · ' + m[1] + (m[1] === '1' ? ' nueva' : ' nuevas') + ' en ' + m[3] + (m[3] === '1' ? ' búsqueda' : ' búsquedas') +
+        (m[6] ? ' · ' + m[6] + (m[6] === '1' ? ' fuente falló' : ' fuentes fallaron') : '')],
+    [/^(.*) opted out$/, (m) => (m[1] || 'Alguien') + ' pidió la baja'],
+    [/^Found (\d+) new contacts?$/, (m) => 'Encontró ' + m[1] + (m[1] === '1' ? ' contacto nuevo' : ' contactos nuevos')],
+    [/^Answered (.*)$/, (m) => 'Respondió a ' + m[1]],
+    [/^(.*) wrote again after opting out · no reply sent$/, (m) => (m[1] || 'Alguien') + ' escribió otra vez tras pedir la baja · no se envió respuesta'],
+    [/^Drafted a reply to (.*)$/, (m) => 'Redactó una respuesta para ' + m[1]],
+    [/^Sent “(.*)” to Instantly · (\d+) leads?$/, (m) => 'Envió «' + m[1] + '» a Instantly · ' + m[2] + (m[2] === '1' ? ' contacto' : ' contactos')],
+    [/^Queued (\d+) emails? from “(.*)”$/, (m) => 'Puso en cola ' + m[1] + (m[1] === '1' ? ' correo' : ' correos') + ' de «' + m[2] + '»'],
+    [/^Wrote “(.*)” for (\d+) contacts?$/, (m) => 'Redactó «' + m[1] + '» para ' + m[2] + (m[2] === '1' ? ' contacto' : ' contactos')],
+    [/^(You|Your agent|) ?[Mm]oved (.*?) to ?(.*)$/, (m) => (m[1] === 'You' ? 'Moviste a ' : m[1] === 'Your agent' ? 'Tu agente movió a ' : 'Movió a ') + T(m[2]) + (m[3] ? ' a ' + T(m[3]) : ' a otra etapa')],
+  );
+})();
+window.I18N_ES_PATTERNS.push(
+  [/^Couldn’t write for some contacts in “(.*)”$/, (m) => 'No se pudo redactar para algunos contactos en «' + m[1] + '»'],
+);

@@ -9,10 +9,13 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **El Encaje reconoce el sector como lo escribe Google Maps** («Agencia inmobiliaria» ya cuenta para «inmobiliaria»), y aplicar un mercado deja también los cargos de quien decide (Colombia: gerente, propietario, representante legal…).
+- **Registro «Lo que hizo Claude» en español**, con una prueba que revisa todas sus frases.
 - **Iniciar el motor desde el panel, sin terminal.** El panel decía «ejecuta `sellbird setup` en una terminal» y no había dónde escribir el nombre de la empresa. Ahora Tu empresa → De parte de quién tiene «Nombre de la empresa», y el aviso dice qué falta (claves o nombre). El chip «Agente externo sin conectar» aclara que no es el Claude con el que piensa Sellbird.
 
 ### Added
 
+- **Recuadro «Tu cliente ideal»** arriba de Empresas: sector, cargos y lugar con los que se calcula el Encaje, con un botón para cambiarlos. Al cambiarlos, todas las empresas se puntúan de nuevo sin otra búsqueda.
 - **Nuevo aspecto del panel, estilo Ajustes del Sistema.** Barra lateral a la izquierda, tarjetas agrupadas de esquinas suaves, pestañas y filtros como control segmentado, ventanas con desenfoque y un solo azul. Solo cambia el aspecto: ningún texto ni función. En un panel estrecho vuelve a la barra de abajo. Funciona en claro y oscuro. `tests/test_visual_style.py` recorre todas las pantallas y falla si alguna vuelve al aspecto viejo.
 - **Solo capas gratuitas (SPEC 08, fase 2).** El límite diario de gasto es 0 por defecto: Apify, Nimbleway y Brave se detienen al agotar su cupo gratis del mes y el panel muestra cuánto queda. Solo se gasta dinero si subes el límite a propósito. Ver `docs/enrichment.md`.
 - **Ciclo de enriquecimiento, fase 1 (SPEC 08).** Cada empresa muestra su *Completitud* (0-100, qué falta), una ficha de "Qué se hizo" con cada herramienta que pasó por ella, y un límite diario de gasto en herramientas de pago (por defecto 0: solo capas gratuitas, editable en Configuración). No cambia lo que Sellbird hace todavía. Ver `docs/enrichment.md`.

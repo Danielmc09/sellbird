@@ -2220,3 +2220,7 @@ dialog.modal::backdrop{background:rgba(0,0,0,.3) !important;backdrop-filter:blur
 .modal-foot{background:var(--surface) !important}
 .empty .title{font-weight:600}
 .toast{border-radius:999px !important}
+.ideal-card{margin-bottom:16px}
+.ideal-body{padding:4px 18px 16px}
+.ideal-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 8px;margin-top:8px}
+.ideal-row b{min-width:92px;font-weight:600}

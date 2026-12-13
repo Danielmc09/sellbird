@@ -28,6 +28,26 @@ EMAIL_POINTS = {"verified": 25, "risky": 12, "guess": 5}
 DEAD_STATUSES = {"lost", "opted_out"}
 
 
+def sector_matches(industry: str, icp) -> str:
+    """The icp term (an industry or one of its search variants) that this
+    company's industry says, or "". Compared lower-case and without accents,
+    and by containment, because Google Maps writes "Agencia inmobiliaria" where
+    the profile says "inmobiliaria"."""
+    from sellbird.collectors.people import fold_accents
+    have = fold_accents(industry or "").lower().strip()
+    if not have:
+        return ""
+    terms = list(getattr(icp, "industries", None) or [])
+    for variants in (getattr(icp, "keyword_variants", None) or {}).values():
+        terms.extend(variants or [])
+    for term in terms:
+        want = fold_accents(term or "").lower().strip()
+        if want and (want == have or re.search(rf"(?<!\w){re.escape(want)}(?!\w)", have)
+                     or re.search(rf"(?<!\w){re.escape(have)}(?!\w)", want)):
+            return term
+    return ""
+
+
 def _hiring_terms(icp) -> list[str]:
     return [t.strip().lower() for t in (getattr(icp, "hiring_signals", None) or []) if t.strip()]
 
@@ -65,8 +85,7 @@ def company_fit(company: dict, prospects: list[dict], observations: list[dict],
 
     score, reasons = 0, []
 
-    industries = {i.strip().lower() for i in (icp.industries or [])}
-    if (company.get("industry") or "").strip().lower() in industries:
+    if sector_matches(company.get("industry") or "", icp):
         score += SECTOR
         reasons.append(f"sector: {company['industry']}")
 

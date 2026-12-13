@@ -31,6 +31,7 @@ RULES = {"habeas_data", "lfpdppp", "ley_29733", "ley_19628", "ley_25326",
 class Vertical(BaseModel):
     industry: str
     variants: list[str] = []
+    titles: list[str] = []   # who decides at this kind of business; becomes icp.titles
 
 
 class SendWindow(BaseModel):
@@ -142,12 +143,17 @@ def apply_market(code: str, vertical: str = "", cities: list[str] | None = None)
         section.setdefault("channels", {}).setdefault("email", {})["send_window"] = {
             "start": w.start, "end": w.end, "weekdays_only": True,
             "saturday_end": w.saturday_end, "holidays": w.holidays}
+    titles = list(market.verticals[vertical or next(iter(market.verticals))].titles)
+    if titles:
+        section["icp"]["titles"] = titles
     current = Path(_find_config_file())
     base = yaml.safe_load(current.read_text(encoding="utf-8-sig")) or {}
     merged = _merge(base, section)
     # Replace, don't blend: a market's cities and terms stand alone.
     merged["icp"]["geography"] = chosen
     merged["icp"]["keyword_variants"] = {industry: variants}
+    if titles:
+        merged["icp"]["titles"] = titles
     try:
         SellbirdConfig(**merged)
     except Exception as e:

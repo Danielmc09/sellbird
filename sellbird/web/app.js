@@ -3022,6 +3022,8 @@ async function loadCompanies() {
   const data = await api('/api/companies');
   if (!data) { el.innerHTML = offlineState(); return; }
   _companies = data;
+  const co = await api('/api/company');
+  _idealClient = (co && co.icp) || null;
   if (!data.length) {
     el.innerHTML = emptyState(icon('companies'), 'No companies yet',
       'Confirm your <b>Signals</b>, then <b>Find businesses</b>, both under Set up. ' +
@@ -3043,6 +3045,21 @@ function reachChips(c) {
   return out;
 }
 
+let _idealClient = null;
+// Who the Fit score is measured against, so it is never a mystery.
+function idealClientCard() {
+  const c = _idealClient;
+  if (!c) return '';
+  const tags = list => (list || []).slice(0, 8).map(x => '<span class="tag">' + escHtml(x) + '</span>').join(' ') ||
+    '<span class="muted">Not set</span>';
+  return '<div class="card ideal-card"><div class="card-head"><h3>Your ideal customer</h3>' +
+    '<button type="button" class="btn btn-sm btn-secondary" onclick="goTab(\'company\')">Change</button></div>' +
+    '<div class="ideal-body"><p class="muted">The fit score compares every company with this. Change it and all companies are scored again at once, with no new search.</p>' +
+    '<div class="ideal-row"><b>Sector</b> ' + tags(c.industries) + '</div>' +
+    '<div class="ideal-row"><b>Job titles</b> ' + tags(c.titles) + '</div>' +
+    '<div class="ideal-row"><b>Where</b> ' + tags(c.geography) + '</div></div></div>';
+}
+
 function renderCompaniesPage(page) {
   const el = document.getElementById('companies-list');
   const data = _companies;
@@ -3051,7 +3068,8 @@ function renderCompaniesPage(page) {
   const start = _companiesPage * COMPANIES_PER_PAGE;
   const waiting = data.filter(c => c.register_status === 'Not processed yet');
   const unread = waiting.filter(c => /^Found by search/.test(c.register_why || '')).length;
-  let html = !waiting.length ? '' : '<div class="notice wait" id="companies-next"><b>' + waiting.length +
+  let html = idealClientCard();
+  html += !waiting.length ? '' : '<div class="notice wait" id="companies-next"><b>' + waiting.length +
     (waiting.length === 1 ? ' company is not processed yet' : ' companies are not processed yet') + '.</b> ' +
     (unread ? unread + ' still need their website read (free). ' : '') +
     'Then Sellbird looks for the owner and a verified email, which makes the fit score go up.' +
