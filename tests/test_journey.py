@@ -74,3 +74,36 @@ def test_unnamed_company_is_the_first_step_and_blocks_nothing_else_from_showing(
     steps = journey({"companies": 5, "ideal_set": True})
     assert steps[0]["id"] == "name" and steps[0]["state"] == "current"
     assert _states({"company_named": True})["name"] == "done"
+
+
+def test_a_later_step_is_never_done_before_the_current_one():
+    """Sorting by fit must not show as done while "Complete the data" is still open."""
+    steps = journey({"company_named": True, "ideal_set": True, "tools_connected": True, "companies": 40,
+                     "unprofiled": 3, "prospects": 5})
+    states = {s["id"]: s["state"] for s in steps}
+    assert states["review"] == "current" and states["qualify"] == "todo"
+
+
+def test_every_step_has_one_action_and_a_finish_condition():
+    for s in journey({}):
+        assert s["todo"] and s["done_when"].startswith("Termina")
+
+
+def test_review_is_done_only_when_nothing_is_left_to_read_or_search():
+    base = {"company_named": True, "ideal_set": True, "tools_connected": True, "companies": 5}
+    assert _states({**base, "people_pending": 2})["review"] == "current"
+    assert _states({**base})["review"] == "done"
+
+
+def test_review_shows_a_mini_checklist_with_progress():
+    steps = journey({"company_named": True, "ideal_set": True, "companies": 10, "unprofiled": 4,
+                     "enrich": {"total": 10, "missing": {"Website read": 4, "Person named": 10}}})
+    review = next(s for s in steps if s["id"] == "review")
+    got = {c["label"]: (c["done"], c["total"]) for c in review["checklist"]}
+    assert got["Sitios leídos"] == (6, 10) and got["Dueño encontrado"] == (0, 10)
+
+
+def test_a_skipped_step_counts_as_done_but_only_if_it_may_be_skipped():
+    base = {"company_named": True, "ideal_set": True, "tools_connected": True, "companies": 5, "unprofiled": 2}
+    assert _states({**base, "skipped": ["review"]})["review"] == "done"
+    assert _states({**base, "skipped": ["name"]})["review"] == "current"

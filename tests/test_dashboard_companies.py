@@ -148,7 +148,9 @@ def test_journey_endpoint_has_nine_steps_and_one_current(client, monkeypatch):
     assert [s["id"] for s in steps] == ["name", "connect", "ideal", "find", "review", "qualify",
                                          "approve", "send", "replies"]
     assert [s["state"] for s in steps].count("current") == 1
-    assert steps[3]["state"] == "done"  # the fixture has companies
+    # A later step is never done while an earlier one is still open.
+    states = [s["state"] for s in steps]
+    assert "done" not in states[states.index("current"):]
 
 
 def test_markets_endpoint_lists_countries_with_cost(client, monkeypatch):

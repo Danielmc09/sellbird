@@ -202,6 +202,10 @@ def _hint(outage: str) -> str:
                 "revisa con `... exec crm sellbird status --check` y vuelve a intentar.")
     if "no se encontró" in o or "no está listo" in o:
         return "Reconstruye la imagen con `up -d --build`; el comando claude debe estar instalado."
+    if "falló tras" in o:
+        return ("Casi siempre es que Claude no está conectado en este panel. Conéctalo una sola vez con "
+                "`docker compose -f docker-compose.crm.yml exec -it crm claude`, revisa con "
+                "`... exec crm sellbird status --check` y pulsa de nuevo.")
     if "tardó" in o:
         return "Vuelve a intentarlo en unos minutos."
     if "límite" in o or "limit" in o:

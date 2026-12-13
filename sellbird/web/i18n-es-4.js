@@ -1059,7 +1059,10 @@ Object.assign(window.I18N_ES, {
   "Fit (0-100)": "Encaje (0-100)",
   "Company fit, 0-100: sector 20, decision maker 30, reachability 25, buying signal 25. Hover a score for why.": "Encaje de la empresa, de 0 a 100: sector 20, decisor 30, facilidad de contacto 25, señal de compra 25. Pasa el cursor sobre la nota para ver por qué.",
   "Then Sellbird looks for the owner and a verified email, which makes the fit score go up.": "Después Sellbird busca al dueño y un correo verificado, y así sube la nota de encaje.",
-  "Turn the engine on": "Encender el motor", "1 company is not processed yet.": "1 empresa aún sin procesar.",
+  "Turn the engine on": "Encender el motor",
+  "1 company still needs completing.": "1 empresa falta por completar.",
+  "{n} companies still need completing.": "{n} empresas faltan por completar.",
+  "One button reads their sites and looks for the owner with the free tools (0 USD).": "Un solo botón lee sus sitios y busca al dueño con las herramientas gratis (0 USD).", "1 company is not processed yet.": "1 empresa aún sin procesar.",
   "{n} companies are not processed yet.": "{n} empresas aún sin procesar.",
 });
 window.I18N_ES_PATTERNS.push([/^(\d+) still need their website read \(free\)\.$/, (m) => m[1] + ' aún necesitan que se lea su sitio web (gratis).']);
