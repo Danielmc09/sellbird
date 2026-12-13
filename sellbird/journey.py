@@ -1,4 +1,4 @@
-"""The seven steps of working a market, in order, and which one you are on.
+"""The eight steps of working a market, in order, and which one you are on.
 
 Read only: every step's state comes from numbers Sellbird already keeps. The
 current step is the first one not done, so there is never more than one.
@@ -12,15 +12,18 @@ STEPS = [
     ("connect", "Connect your tools",
      "Add your Apify and Nimbleway keys so Sellbird can find and read businesses.",
      "settings", "Open Sending and keys"),
+    ("ideal", "Define your ideal customer",
+     "Tell Sellbird who you sell to: sector and job titles. Every company's fit score is measured against it.",
+     "company", "Open Your company"),
     ("find", "Find companies",
      "Pick the market and run a search. It shows the cost first.",
      "discover", "Find businesses"),
-    ("review", "Review the data",
-     "Sellbird reads each website for phones, WhatsApp, emails and Instagram.",
+    ("review", "Complete the data",
+     "Sellbird reads each website and looks for the owner, a verified email and WhatsApp, using the free tools one after another.",
      "companies", "Open Companies"),
-    ("qualify", "Qualify",
-     "Confirm the signals that make a good prospect, so each company gets a fit score.",
-     "signals", "Review signals"),
+    ("qualify", "Sort by fit",
+     "Companies come out sorted by fit score. Start with the best ones; Claude then qualifies each person it finds.",
+     "companies", "See the best fit"),
     ("approve", "Approve drafts",
      "Read each email Sellbird wrote, then approve or reject it.",
      "outbox", "Open the Outbox"),
@@ -33,19 +36,23 @@ STEPS = [
 ]
 
 HELP = {
+    "ideal": "Open Your company and fill in who you sell to: the sector and the job titles of the person who decides. "
+             "Choosing a country under Find businesses fills them in for you.",
     "connect": "Apify is the service that finds businesses on Google Maps. Create a free account, open "
                "Settings, Integrations, copy your API token and paste it here. Nimbleway is optional.",
     "find": "Pick a country and Sellbird searches its cities. The first run is a small test of 20 places "
             "so you can see the data before spending more.",
-    "review": "Look at the list: name, phone, WhatsApp, email and Instagram. If it looks right, go on.",
-    "qualify": "Signals are facts about each business (has WhatsApp, has a website). Turn on the free ones "
-               "and every company gets a fit score from 0 to 100.",
+    "review": "Sellbird reads each website and, if nobody is named there, searches the web for the owner. "
+              "Each company shows how complete its file is.",
+    "qualify": "The fit score (0 to 100) is a fixed rule: sector, decision maker, reachability and buying signal. "
+               "It sorts the list for free. Claude gives a second score to each person it finds, and writes the emails.",
     "approve": "Sellbird writes one email per person. Nothing goes out until you approve it.",
     "send": "Connect the mailbox the emails go out from. Sellbird respects daily limits and opt-outs.",
     "replies": "When someone answers, it shows up here with a suggested reply for you to approve.",
 }
 
 WHY = {
+    "ideal": "Without it the fit score measures every company against someone else's customer.",
     "connect": "Without this key Sellbird cannot look for businesses for you. It is the only thing you need to start.",
     "find": "This is the raw material: a list of real businesses with phone, website and city.",
     "review": "This is how you check the data is good before spending time or money writing to anyone.",
@@ -55,9 +62,10 @@ WHY = {
     "replies": "This is where conversations and meetings show up.",
 }
 AFTER = {
-    "connect": "You move to step 2: pick a country and city and search for businesses.",
+    "ideal": "You move to the next step: pick a country and city and search for businesses.",
+    "connect": "You move to the next step: say who your ideal customer is.",
     "find": "Sellbird searches and reads each website. It takes a few minutes and you move on to step 3 by itself.",
-    "review": "You move to qualifying: choosing which signals make a good prospect.",
+    "review": "You move to sorting: the best fits come first.",
     "qualify": "Sellbird writes one draft per person and leaves them ready for you to approve.",
     "approve": "Approved emails are scheduled; you still need to connect the inbox so they can go out.",
     "send": "Emails go out within your daily limit and stop if someone replies.",
@@ -71,9 +79,10 @@ def journey(stats: dict) -> list[dict]:
     companies = n("companies")
     done = {
         "connect": bool(stats.get("tools_connected")) or companies > 0,
+        "ideal": bool(stats.get("ideal_set")),
         "find": companies > 0,
         "review": companies > 0 and n("unprofiled") == 0,
-        "qualify": n("signals_confirmed") > 0 and n("prospects") > 0,
+        "qualify": n("prospects") > 0,
         "approve": (n("outbox_approved") + n("sent")) > 0 and n("outbox_pending") == 0,
         "send": n("sent") > 0,
         "replies": n("conversations") > 0,
