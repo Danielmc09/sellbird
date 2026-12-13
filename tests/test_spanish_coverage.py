@@ -271,3 +271,19 @@ def test_what_the_server_sends_has_spanish_lines_too(panel):
                 found.setdefault(t, []).append(endpoint)
     assert not found, "Server text without a Spanish line:\n" + "\n".join(
         f"  {t[:160]!r}  ({', '.join(w)})" for t, w in sorted(found.items()))
+
+
+def test_calendar_dates_and_hours_are_spanish(panel):
+    """The week title used to read '7 de dic to 13, 2026' and the hours followed the browser, not the panel."""
+    browser, make_url = panel
+    page = browser.new_page(viewport={"width": 1300, "height": 900}, locale="en-US")
+    page.add_init_script("localStorage.setItem('sellbird-lang','es'); localStorage.setItem('sellbird-guide-later','1')")
+    page.goto(make_url())
+    page.wait_for_function("window.hasSpanish && document.querySelector('.section')", timeout=15000)
+    page.evaluate("showTab('calendar')")
+    page.wait_for_selector(".cal-title", timeout=10000)
+    title = page.inner_text(".cal-title")
+    assert " to " not in title and " al " in title, title
+    hours = page.evaluate("[...document.querySelectorAll('#calendar-body *')].map(e => e.children.length ? '' : e.textContent).join(' ')")
+    assert " AM" not in hours and " PM" not in hours, hours[:200]
+    page.close()
