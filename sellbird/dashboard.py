@@ -835,6 +835,66 @@ async def enrichment_plan():
     }
 
 
+_enrich_task = None
+_enrich_report: dict = {}
+
+
+async def _enrich_unprofiled_and_pending(state):
+    to_search = len(await state.companies_needing_prospects(limit=500, stale_days=1))
+    return await state.count_companies_needing_profile(), to_search
+
+
+@app.post("/api/enrichment/run")
+async def enrichment_run():
+    """The Enrich button. Always answers with what it did or why it could not:
+    never a silent no-op. Starts the free work in the background (read sites,
+    look for the person) and returns at once; progress is in /api/enrichment/status."""
+    global _enrich_task, _enrich_report
+    from sellbird import enrichment
+    from sellbird.config import load_config, load_env
+    try:
+        config = load_config()
+        env = load_env()
+        state = _state()
+        await state.init_db()
+    except Exception as e:
+        logger.warning(f"Enrich: cannot start: {e}")
+        return {"success": False, "message": "No se pudo leer la configuración: " + str(e)[:200]}
+    if not _company_named(config):
+        return {"success": False, "needs_company": True,
+                "message": "Falta el nombre de tu empresa. Escríbelo en el campo «Nombre de la empresa» "
+                           "o en Configuración → Tu empresa, y vuelve a pulsar Enriquecer."}
+    if _enrich_task and not _enrich_task.done():
+        return {"success": False, "message": "Ya hay un enriquecimiento en marcha. Mira el avance abajo."}
+    if _discovery_task and not _discovery_task.done():
+        return {"success": False, "message": "Hay una búsqueda de negocios en marcha. Espera a que termine."}
+    unprofiled, to_search = await _enrich_unprofiled_and_pending(state)
+    try:
+        from sellbird.main import in_quiet_hours
+        quiet = bool(in_quiet_hours(config))
+    except Exception:
+        quiet = False
+    notes = enrichment.manual_notes(env, config, unprofiled, to_search,
+                                    _check_sellbird_pid() is not None, quiet)
+    if not unprofiled and not to_search:
+        _enrich_report = {"stage": "nothing", "notes": notes}
+        return {"success": False, "message": notes[0]["text"], "notes": notes}
+    _enrich_report = {"stage": "starting", "notes": notes, "queued_sites": unprofiled,
+                      "queued_companies": min(to_search, 10 * enrichment.MANUAL_BATCHES)}
+    _enrich_task = asyncio.create_task(enrichment.run_manual(state, config, env, _enrich_report))
+    await state.log_action("enrich_manual", "dashboard", {"sites": unprofiled, "companies": to_search})
+    return {"success": True, "sites": unprofiled, "companies": _enrich_report["queued_companies"],
+            "notes": notes,
+            "message": f"Iniciado: {unprofiled} sitios por leer y {_enrich_report['queued_companies']} empresas "
+                       "por buscar. Mira el avance abajo."}
+
+
+@app.get("/api/enrichment/status")
+async def enrichment_status():
+    """Progress of the last press of Enrich."""
+    return {"running": bool(_enrich_task and not _enrich_task.done()), "report": _enrich_report}
+
+
 @app.get("/api/enrichment/settings")
 async def get_enrichment_settings():
     """The daily spending cap of the enrichment cycle and the avatar fields it collects."""

@@ -1776,24 +1776,75 @@ async function renderEnrichCard() {
       '<input class="form-input" id="enrich-company" maxlength="120" style="max-width:260px"></div>' : '') +
     '<div class="row"><div class="grow"><p class="t">Estimated cost</p><p class="s">Only the free allowances are used while the daily cap is 0.</p></div>' +
     '<b>' + Number(p.estimated_usd).toFixed(2) + ' USD</b></div>' +
-    left('brave', 'Brave Search') + left('nimble', 'Nimbleway') + left('apify', 'Apify (USD)') + '</div>';
+    left('brave', 'Brave Search') + left('nimble', 'Nimbleway') + left('apify', 'Apify (USD)') + '<div id="enrich-status"></div></div>';
+  drawEnrichStatus();
+}
+
+let _enrichPoll = null;
+let _enrichShown = null;   // last answer of the Enrich button, kept across redraws
+
+function esc2(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+
+function drawEnrichStatus() {
+  const el = document.getElementById('enrich-status');
+  if (!el) return;
+  const r = _enrichShown;
+  if (!r) { el.innerHTML = ''; return; }
+  let h = '<div class="row"><div class="grow"><p class="t">' + esc2(r.title) + '</p>' +
+    (r.line ? '<p class="s">' + esc2(r.line) + '</p>' : '') + '</div></div>';
+  (r.notes || []).forEach(n => { h += '<div class="row"><div class="grow"><p class="s">' +
+    (n.level === 'aviso' ? '⚠ ' : '') + esc2(n.text) + '</p></div></div>'; });
+  el.innerHTML = h;
+}
+
+async function pollEnrich() {
+  const st = await api('/api/enrichment/status');
+  const rep = st && st.report;
+  if (!rep) return;
+  const parts = [];
+  if (rep.stage === 'sites') parts.push('Leyendo sitios web…');
+  if (rep.stage === 'people') parts.push('Buscando dueños y contactos…');
+  if (rep.sites_read != null) parts.push(rep.sites_read + ' sitios leídos');
+  if (rep.companies_searched != null) parts.push(rep.companies_searched + ' empresas revisadas');
+  if (rep.people_found != null) parts.push(rep.people_found + ' personas encontradas');
+  const done = rep.stage === 'done', failed = rep.stage === 'failed';
+  _enrichShown = {
+    kind: failed ? 'error' : 'ok',
+    title: failed ? 'El enriquecimiento falló' : done ? 'Enriquecimiento terminado' : 'Enriqueciendo…',
+    line: failed ? (rep.error || 'Error desconocido.') : parts.join(' · '),
+    notes: rep.notes || [],
+  };
+  drawEnrichStatus();
+  if ((done || failed || !st.running) && _enrichPoll) {
+    clearInterval(_enrichPoll); _enrichPoll = null;
+    renderEnrichCard();
+  }
 }
 
 async function runEnrich(btn) {
   if (document.getElementById('enrich-company') && !(await saveCompanyName('enrich-company'))) return;
   btn.disabled = true;
-  const prof = await api('/api/profile/run', {method: 'POST'});
-  if (prof && prof.success && prof.pending && !_discoverPoll) _discoverPoll = setInterval(loadDiscoverProviders, 4000);
-  const st = await api('/api/sellbird/status');
-  let engine = 'on';
-  if (st && !st.running) {
-    const r = await api('/api/sellbird/start', {method: 'POST'});
-    engine = r && r.success ? 'started' : ((r && r.message) || 'failed');
-  }
-  showToast(engine === 'failed' || (engine !== 'on' && engine !== 'started') ? engine
-    : 'Enriching: reading sites now, then owners and emails with the engine.', engine === 'on' || engine === 'started' ? 'success' : 'error');
+  _enrichShown = {kind: 'ok', title: 'Iniciando…', line: '', notes: []};
+  drawEnrichStatus();
+  const r = await api('/api/enrichment/run', {method: 'POST'});
   btn.disabled = false;
-  loadDiscoverProviders();
+  if (!r) {
+    _enrichShown = {kind: 'error', title: 'No se pudo contactar el panel',
+      line: 'La petición no llegó. Recarga con Ctrl+Shift+R; si sigue igual, reconstruye con docker compose -f docker-compose.crm.yml up -d --build.', notes: []};
+    drawEnrichStatus();
+    showToast('No se pudo iniciar el enriquecimiento.', 'error');
+    return;
+  }
+  if (!r.success) {
+    _enrichShown = {kind: 'error', title: 'No se pudo enriquecer ahora', line: r.message || 'Motivo desconocido.', notes: r.notes || []};
+    drawEnrichStatus();
+    showToast(r.message || 'No se pudo iniciar.', 'error');
+    return;
+  }
+  showToast(r.message, 'success');
+  _enrichShown = {kind: 'ok', title: 'Iniciado', line: r.message, notes: r.notes || []};
+  drawEnrichStatus();
+  if (!_enrichPoll) _enrichPoll = setInterval(pollEnrich, 3000);
 }
 
 // Companies found but not looked at: reading their sites is free and
