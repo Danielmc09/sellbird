@@ -1002,9 +1002,13 @@ async def save_env_settings(request: Request):
                 return {"success": False, "message": "Could not write .env file."}
             # The sign-in clients take effect now, so the Inboxes tab can sign in
             # without a restart (load_dotenv never overwrites a value already set).
-            for key in ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "M365_CLIENT_ID", "M365_TENANT_ID"):
-                if key in updates:
-                    os.environ[key] = updates[key]
+            # Every saved key is live now, so a warning about a missing key goes
+            # away the moment it is saved. An emptied key is removed too.
+            for key, value in updates.items():
+                if value:
+                    os.environ[key] = value
+                else:
+                    os.environ.pop(key, None)
     return {"success": True}
 
 

@@ -1267,7 +1267,16 @@ def load_brain_config(config_path: str | None = None) -> BrainConfig:
 
 
 def load_env() -> EnvConfig:
-    """Load environment variables from .env file."""
+    """Load environment variables from the .env the dashboard writes (in
+    SELLBIRD_HOME), then from any .env found the usual way.
+
+    The dashboard's saved keys are the single source of truth: a non-empty value
+    there wins over an empty one inherited from Docker's env_file (crm.env lists
+    keys with nothing after the "="), and it is seen without a restart."""
+    from dotenv import dotenv_values
+    for k, v in dotenv_values(PROJECT_ROOT / ".env").items():
+        if v and v.strip():
+            os.environ[k] = v.strip()
     load_dotenv()
     env = EnvConfig(
         instantly_api_key=os.getenv("INSTANTLY_API_KEY", "").strip(),
