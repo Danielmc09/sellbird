@@ -1253,6 +1253,9 @@ Object.assign(window.I18N_ES, {
   'Shops': 'Tiendas', 'Marketing agencies': 'Agencias de marketing', 'Restaurants': 'Restaurantes',
   'Professional services': 'Servicios profesionales',
   'Template filled in. Press Save to use it.': 'Plantilla cargada. Pulsa Guardar para usarla.',
+  "Today's to-do": 'Hoy te toca', 'Reply': 'Responder', 'Mark done': 'Marcar hecho', 'Later': 'Después',
+  'Marked as done.': 'Marcado como hecho.', 'Could not save.': 'No se pudo guardar.',
+  'Open them': 'Abrir',
   'AI grade': 'Nota de la IA', 'Missing data': 'Datos que faltan', 'Evidence used': 'Evidencia usada',
   'Grading finished.': 'Terminó la calificación.',
   'Could not start grading.': 'No se pudo empezar a calificar.',
@@ -1261,4 +1264,15 @@ Object.assign(window.I18N_ES, {
 window.I18N_ES_PATTERNS.push(
   [/^Still needed: site read (\d+), person (\d+), verified email (\d+)\.$/,
    (m) => 'Aún falta: sitio leído ' + m[1] + ', persona ' + m[2] + ', correo verificado ' + m[3] + '.'],
+);
+
+// Lines the server already writes in Spanish (the to-do list): they stand as they are.
+Object.assign(window.I18N_ES, {
+  'Primer contacto': 'Primer contacto', 'Responder': 'Responder', 'Llamar': 'Llamar',
+  'Escribir por WhatsApp': 'Escribir por WhatsApp', 'Sin nombre': 'Sin nombre',
+  'Aún no lo has contactado y no hay correo verificado': 'Aún no lo has contactado y no hay correo verificado',
+});
+window.I18N_ES_PATTERNS.push(
+  [/^Sin respuesta al correo hace (\d+) días$/, (m) => 'Sin respuesta al correo hace ' + m[1] + ' días'],
+  [/^Respondió y aún no le contestas(?: \((.*)\))?$/, (m) => m[0]],
 );

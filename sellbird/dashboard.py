@@ -754,6 +754,47 @@ async def test_brave(request: Request):
             "searches_today": used + 1, "daily_cap": config.brave.max_daily_searches}
 
 
+@app.get("/api/today/todo")
+async def today_todo():
+    """«Hoy te toca»: who to contact today and by which channel. Sends nothing."""
+    from sellbird.config import load_config
+    from sellbird.today_list import SNOOZE_KEY, todo
+    state = _state()
+    await state.init_db()
+    try:
+        snoozed = json.loads(await state.get_setting(SNOOZE_KEY) or "{}")
+    except ValueError:
+        snoozed = {}
+    try:
+        items = await todo(query_db, load_config(), snoozed)
+    except Exception as e:
+        logger.warning(f"Today list unavailable: {e}")
+        return JSONResponse({"error": "no se pudo armar la lista"}, status_code=500)
+    return {"items": items}
+
+
+@app.post("/api/today/snooze")
+async def today_snooze(request: Request):
+    """Take a person off today's list until tomorrow. {"prospect_id": "..."}"""
+    from datetime import datetime, timedelta, timezone
+    from sellbird.today_list import SNOOZE_KEY
+    body = await _json_body(request)
+    pid = str(body.get("prospect_id") or "")[:64]
+    if not pid:
+        return _refuse("Falta la persona.", 400)
+    state = _state()
+    await state.init_db()
+    try:
+        snoozed = json.loads(await state.get_setting(SNOOZE_KEY) or "{}")
+    except ValueError:
+        snoozed = {}
+    now = datetime.now(timezone.utc)
+    snoozed = {k: v for k, v in snoozed.items() if v > now.isoformat()}
+    snoozed[pid] = (now + timedelta(days=1)).isoformat()
+    await state.set_setting(SNOOZE_KEY, json.dumps(snoozed))
+    return {"success": True}
+
+
 @app.get("/api/enrichment/plan")
 async def enrichment_plan():
     """What one press of "Enrich" would do: companies per missing step, what it costs

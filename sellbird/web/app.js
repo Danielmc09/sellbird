@@ -817,6 +817,7 @@ function loadCurrentTab() {
 // ── Today: what needs a human ──
 
 async function loadToday() {
+  loadTodayTodo();
   const data = await api('/api/today');
   const el = document.getElementById('today-queue');
   if (!data) { el.innerHTML = offlineState(); return; }
@@ -1052,6 +1053,46 @@ async function todayAnswer(data, needs) {
 }
 
 // What the agent did, mixed with what you did: every line from a record.
+// «Hoy te toca»: who to contact today and by which channel. Nothing is sent from here.
+const TODO_ACTION_LOG = {whatsapp: 'whatsapp_personal', call: 'call'};
+
+async function loadTodayTodo() {
+  const sec = document.getElementById('today-todo-sec');
+  const el = document.getElementById('today-todo');
+  if (!sec || !el) return;
+  const r = await api('/api/today/todo');
+  const items = (r && r.items) || [];
+  sec.hidden = !items.length;
+  const count = document.getElementById('today-todo-count');
+  if (count) count.textContent = items.length ? items.length : '';
+  if (!items.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="card flush"><table><tbody>' + items.map(i =>
+    '<tr><td><div class="cell-stack"><span class="cell-main">' + escHtml(i.name) + '</span><span class="cell-sub">' +
+      escHtml([i.title, i.company].filter(Boolean).join(' · ')) + '</span></div></td>' +
+    '<td><span class="tag">' + escHtml(i.action) + '</span></td>' +
+    '<td class="muted">' + escHtml(i.why) + '</td>' +
+    '<td class="num" style="white-space:nowrap">' +
+    (i.channel === 'email' ? '<button type="button" class="btn btn-primary btn-sm" onclick="goTab(\'conversations\')">Reply</button> '
+      : '<button type="button" class="btn btn-primary btn-sm" onclick="openPerson(' + jsq(i.prospect_id) + ')">Open them</button> ') +
+    (TODO_ACTION_LOG[i.channel] ? '<button type="button" class="btn btn-secondary btn-sm" onclick="todoDone(' + jsq(i.prospect_id) + ',' + jsq(i.channel) + ')">Mark done</button> ' : '') +
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="todoSnooze(' + jsq(i.prospect_id) + ')">Later</button></td></tr>'
+  ).join('') + '</tbody></table></div>';
+}
+
+async function todoDone(id, channel) {
+  const r = await api('/api/prospects/' + encodeURIComponent(id) + '/contact-log', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({channel: TODO_ACTION_LOG[channel] || 'other', outcome: 'no_reply'})});
+  showToast(r && r.success ? 'Marked as done.' : ((r && r.message) || 'Could not save.'), r && r.success ? 'success' : 'error');
+  loadTodayTodo();
+}
+
+async function todoSnooze(id) {
+  await api('/api/today/snooze', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                  body: JSON.stringify({prospect_id: id})});
+  loadTodayTodo();
+}
+
 async function loadTodayActivity() {
   const el = document.getElementById('today-activity');
   if (!el) return;
