@@ -567,6 +567,7 @@ const SCREENS = {
   mentions:      {place: 'inbound', pill: 'Mentions', count: 'nav-mentions'},
   mentionsetup:  {place: 'inbound', parent: 'mentions'},
   prospects:     {place: 'people', pill: 'People'},
+  board:         {place: 'people', pill: 'Board'},
   companies:     {place: 'people', pill: 'Companies'},
   person:        {place: 'people', parent: 'prospects'},
   numbers:       {place: 'numbers', pill: 'Overview'},
@@ -650,6 +651,7 @@ function renderScreenNav(id) {
   const head = document.querySelector('#' + id + ' .section-head, #' + id + ' .person-head');
   if (head && !s.parent && s.pill) head.after(el);
   else if (head) head.before(el);
+  else if (!head) document.getElementById(id).prepend(el);   // a page drawn later (a person) still gets its way back
   // The help for this screen sits right under its heading, closed until asked for.
   let help = document.getElementById('screen-help');
   if (!help) {
@@ -802,6 +804,7 @@ function loadCurrentTab() {
     case 'discover': loadDiscoverProviders(); break;
     case 'companies': if (!companyDrill) loadCompanies(); break;
     case 'prospects': loadProspects(); break;
+    case 'board': loadBoard(); break;
     case 'campaigns': loadCampaigns(); break;
     case 'outbox': loadOutbox(); break;
     case 'conversations': loadConversations(); break;
@@ -3704,39 +3707,38 @@ async function markMeeting(i) {
   loadProspects();
 }
 
-// One person as a row: who they are, where they stand, what you can do.
+// One person as a table row: name, company, role, stage, last move, next step.
+// Moving a stage and sending feedback live on the person's page, not on every row.
 function contactRow(p, i) {
   const name = [p.first_name, p.last_name].filter(Boolean).map(escHtml).join(' ') || escHtml(p.email);
-  const role = [p.title, p.company].filter(Boolean).map(escHtml).join(', ');
-  const reach = [escHtml(p.email) + emailTag(p), p.phone ? escHtml(p.phone) +
+  const named = [p.first_name, p.last_name].some(Boolean);
+  const reach = [named ? escHtml(p.email) + emailTag(p) : emailTag(p), p.phone ? escHtml(p.phone) +
     (p.phone_verified ? ' <span class="verified" title="Phone verified">&#10003;</span>' : '') : '']
     .filter(x => x.trim()).join(' · ');
-  const meta = [sourceLabel(p.source), p.score || p.score === 0 ? 'score ' + escHtml(String(p.score)) : '',
-    relTime(p.created_at)].filter(Boolean).join(' · ');
+  const stage = stageOf(p);
   const optOut = p.status === 'opted_out' || p.opt_out_undone || _optOut.id === p.id
-    ? '<button class="btn btn-ghost btn-sm" onclick="toggleOptOut(' + i + ')" ' +
+    ? ' <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();toggleOptOut(' + i + ')" ' +
       'aria-expanded="' + (_optOut.id === p.id) + '" title="What made Sellbird stop emailing them">' +
       (p.status === 'opted_out' ? 'Why?' : 'Opt-out history') + '</button>' : '';
-  return '<div class="row rowlink">' +
-    '<span class="who" aria-hidden="true">' + initials(p.first_name, p.last_name) + '</span>' +
-    '<div class="grow"><p class="t">' + personLink(p.id, name) + '</p>' +
-      (role ? '<p class="s">' + role + '</p>' : '') +
-      (reach ? '<p class="s">' + reach + '</p>' : '') +
-      (p.next_step ? '<p class="s">Next: ' + escHtml(p.next_step) + '</p>' : '') +
-      '<p class="time">' + meta + '</p></div>' +
-    '<span class="tag' + (STAGE_TONES[stageOf(p)] ? ' ' + STAGE_TONES[stageOf(p)] : '') + '" title="Stage">' +
-      escHtml(stageNames()[stageOf(p)]) + '</span>' +
-    '<span class="tag" title="Where they came from">' + escHtml(sourceName(sourceOf(p))) + '</span>' +
-    badge(p.status) +
-    '<div class="row-acts">' + optOut +
-      (p.status === 'opted_out' ? '' :
-        '<select class="form-input stage-move" aria-label="Move ' + name + ' to a stage" onchange="setStage(' + i + ',this.value)">' +
-        '<option value="">Move to</option>' + Object.keys(stageNames()).filter(k => k !== stageOf(p)).map(k =>
-          '<option value="' + k + '">' + escHtml(stageNames()[k]) + '</option>').join('') + '</select>') +
-      '<button class="btn btn-ghost btn-sm" onclick="fbProspect(' + i + ')" ' +
-      'title="Tell Sellbird something before it writes to this person">Feedback</button></div>' +
-    '</div>' +
-    (_optOut.id === p.id ? '<div class="row-detail">' + optOutPanel(p) + '</div>' : '');
+  // The stage is the status for a new person; show a status only when it adds something.
+  const status = p.status && p.status !== 'new' ? ' ' + badge(p.status) : '';
+  const moved = relTime(p.stage_changed_at || p.updated_at || p.created_at);
+  return '<tr class="prow" onclick="openPersonRow(event,' + jsq(p.id) + ')">' +
+    '<td class="pc-name"><span class="who" aria-hidden="true">' + initials(p.first_name, p.last_name) + '</span>' +
+      '<div class="pc-who"><p class="t">' + personLink(p.id, name) + '</p>' + (reach ? '<p class="s">' + reach + '</p>' : '') + '</div></td>' +
+    '<td>' + (p.company ? escHtml(p.company) : '<span class="muted">—</span>') + '</td>' +
+    '<td>' + (p.title ? escHtml(p.title) : '<span class="muted">—</span>') + '</td>' +
+    '<td><span class="tag' + (STAGE_TONES[stage] ? ' ' + STAGE_TONES[stage] : '') + '" title="Stage">' +
+      escHtml(stageNames()[stage]) + '</span>' + status + optOut + '</td>' +
+    '<td class="muted">' + moved + '</td>' +
+    '<td>' + (p.next_step ? escHtml(p.next_step) : '<span class="muted">No next step</span>') + '</td></tr>' +
+    (_optOut.id === p.id ? '<tr class="pdetail"><td colspan="6"><div class="row-detail">' + optOutPanel(p) + '</div></td></tr>' : '');
+}
+
+// A click anywhere on a row opens the person, unless it landed on a control.
+function openPersonRow(ev, id) {
+  if (ev.target.closest('a,button,select,input')) return;
+  openPerson(id);
 }
 
 const CONTACTS_SHOWN = 200;   // rows drawn at once; search narrows the rest
@@ -3767,10 +3769,76 @@ function renderContacts() {
       'Nothing matches that search and filter.') + '</div>';
     return;
   }
-  rowsEl.innerHTML = '<div class="w">' + rows.slice(0, CONTACTS_SHOWN).map(([p, i]) => contactRow(p, i)).join('') +
+  rowsEl.innerHTML = '<div class="w"><div class="ptable-wrap"><table class="ptable"><thead><tr><th scope="col">Name</th>' +
+    '<th scope="col">Company</th><th scope="col">Role</th><th scope="col">Stage</th><th scope="col">Last move</th>' +
+    '<th scope="col">Next step</th></tr></thead><tbody>' +
+    rows.slice(0, CONTACTS_SHOWN).map(([p, i]) => contactRow(p, i)).join('') + '</tbody></table></div>' +
     '<p class="w-f">' + (rows.length > CONTACTS_SHOWN ? 'Showing the first ' + CONTACTS_SHOWN + ' of ' : '') +
     rows.length + ' of ' + _prospects.length + ' people' +
     (rows.length > CONTACTS_SHOWN ? '. Search to narrow it down.' : '') + '</p></div>';
+}
+
+// The board: the same people, one column per stage. Dragging a card changes its
+// stage the way the person's page does; it sends nothing.
+const BOARD_SHOWN = 12;   // cards per column before "and N more"
+let _boardDrag = '';
+
+async function loadBoard() {
+  const el = document.getElementById('board-cols');
+  if (!el) return;
+  const [data, pipe] = await Promise.all([api('/api/prospects'), api('/api/pipeline')]);
+  if (!data) { el.innerHTML = offlineState(); return; }
+  _prospects = Array.isArray(data) ? data : [];
+  if (pipe && !pipe.error) _pipeline = pipe;
+  if (!_prospects.length) {
+    el.innerHTML = '<div class="w">' + emptyState(icon('contacts'), 'No one here yet',
+      'Sellbird hasn\'t found any prospects. Once it\'s running, the Scout agent searches the web for people matching your ideal customer profile in <b>sellbird.yaml</b>.') + '</div>';
+    return;
+  }
+  const names = stageNames();
+  el.innerHTML = '<div class="board" role="list">' + Object.keys(names).map(k => {
+    const inCol = _prospects.map((p, i) => [p, i]).filter(([p]) => stageOf(p) === k);
+    return '<div class="bcol" role="listitem" data-stage="' + k + '" ondragover="boardOver(event)" ondragleave="boardLeave(event)" ' +
+      'ondrop="boardDrop(event,' + jsq(k) + ')"><h2 class="bhead"><span>' + escHtml(names[k]) + '</span><b>' + inCol.length + '</b></h2>' +
+      inCol.slice(0, BOARD_SHOWN).map(([p]) => boardCard(p)).join('') +
+      (inCol.length > BOARD_SHOWN ? '<p class="s muted">+ ' + (inCol.length - BOARD_SHOWN) + ' more. Open the list to see them.</p>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+
+function boardCard(p) {
+  const name = [p.first_name, p.last_name].filter(Boolean).map(escHtml).join(' ') || escHtml(p.email);
+  const role = [p.title, p.company].filter(Boolean).map(escHtml).join(', ');
+  const locked = p.status === 'opted_out';
+  return '<div class="bcard" ' + (locked ? '' : 'draggable="true" ondragstart="boardStart(event,' + jsq(p.id) + ')" ondragend="boardEnd()" ') +
+    'onclick="openPersonRow(event,' + jsq(p.id) + ')">' +
+    '<p class="t">' + personLink(p.id, name) + '</p>' + (role ? '<p class="s">' + role + '</p>' : '') +
+    '<p class="s">' + (p.next_step ? escHtml(p.next_step) : '<span class="muted">No next step</span>') + '</p>' +
+    (locked ? '<p class="s">' + badge(p.status) + '</p>' : '') + '</div>';
+}
+
+function boardStart(ev, id) {
+  _boardDrag = id;
+  try { ev.dataTransfer.setData('text/plain', id); ev.dataTransfer.effectAllowed = 'move'; } catch { /* old browser */ }
+  ev.currentTarget.classList.add('dragging');
+}
+function boardEnd() {
+  _boardDrag = '';
+  document.querySelectorAll('.bcard.dragging, .bcol.over').forEach(x => x.classList.remove('dragging', 'over'));
+}
+function boardOver(ev) {
+  if (!_boardDrag) return;
+  ev.preventDefault();
+  ev.currentTarget.classList.add('over');
+}
+function boardLeave(ev) { ev.currentTarget.classList.remove('over'); }
+async function boardDrop(ev, stage) {
+  ev.preventDefault();
+  const id = _boardDrag;
+  boardEnd();
+  const i = _prospects.findIndex(p => p.id === id);
+  if (i < 0 || stageOf(_prospects[i]) === stage) return;
+  await setStage(i, stage);
+  loadBoard();
 }
 
 // Why someone is opted out, and undoing it. Sellbird never moves anyone off
@@ -6159,6 +6227,7 @@ async function setAgentAccess(access) {
 let _person = null;
 
 function openPerson(id) {
+  if (String(id || '') !== _personId) _pOpen = {};
   _personId = String(id || '');
   _person = null;
   showTab('person');
@@ -6264,41 +6333,74 @@ function personHtml(d) {
     r(m.starts_at ? formatDate(m.starts_at) : 'Time not given', escHtml(m.note || '') || 'Recorded ' + relTime(m.created_at), 'Meeting', 'acc')).join('');
 
   const optedOut = p.status === 'opted_out';
-  return '<div class="person-head"><span class="who big" aria-hidden="true">' + initials(p.first_name, p.last_name) + '</span>' +
+  // Folded sections remember whether you opened them, across the page's refreshes.
+  const fold = (key, title, inner, open) => '<details class="pfold" data-k="' + key + '" ontoggle="_pOpen[this.dataset.k]=this.open"' +
+    ((key in _pOpen ? _pOpen[key] : open) ? ' open' : '') + '><summary>' + title + '</summary><div class="pfold-body">' + inner + '</div></details>';
+  const kv = (label, val) => '<div class="kv"><span>' + label + '</span><span>' + val + '</span></div>';
+  const stageTag = '<span class="tag' + (STAGE_TONES[stage] ? ' ' + STAGE_TONES[stage] : '') + '">' + escHtml(stageNames()[stage]) + '</span>';
+  const status = p.status && p.status !== 'new' ? badge(p.status) : '';
+  const contact = kv('Email', p.email ? escHtml(p.email) + emailTag(p) : '<span class="muted">—</span>') +
+    kv('Phone', p.phone ? escHtml(p.phone) : '<span class="muted">—</span>') +
+    kv('Source', escHtml(sourceName(sourceOf(p))));
+  const deal = '<div class="form-row"><div class="form-group"><label class="form-label" for="pd-stage">Stage</label>' +
+      '<select class="form-input" id="pd-stage"' + (optedOut ? ' disabled' : '') + ' onchange="personStage(this.value)">' +
+      Object.keys(stageNames()).map(k => '<option value="' + k + '"' + (k === stage ? ' selected' : '') + '>' + escHtml(stageNames()[k]) + '</option>').join('') +
+      '</select></div>' +
+    '<div class="form-group"><label class="form-label" for="pd-value">Worth</label>' +
+      '<input class="form-input" id="pd-value" inputmode="numeric" autocomplete="off" placeholder="0" value="' + (p.deal_value ? escHtml(String(p.deal_value)) : '') + '"></div></div>' +
+    '<div class="form-group"><label class="form-label" for="pd-next">Next step</label>' +
+      '<input class="form-input" id="pd-next" maxlength="300" placeholder="Send the quote by Friday" value="' + escHtml(p.next_step || '') + '"></div>' +
+    '<div class="form-group"><label class="form-label" for="pd-notes">Notes</label>' +
+      '<textarea class="form-input" id="pd-notes" rows="3" maxlength="4000">' + escHtml(p.deal_notes || '') + '</textarea></div>' +
+    '<div class="btn-group" style="margin-top:0"><button class="btn btn-primary btn-sm" onclick="savePersonDeal()">Save</button>' +
+      (optedOut ? '' : '<button class="btn btn-secondary btn-sm" onclick="personMeeting()">A meeting is booked</button>') + '</div>' +
+    '<p class="form-hint">Your agent keeps this up to date too. Moving a stage sends nothing. A booked meeting stops their follow-ups.</p>';
+  const calls = consentRow('sms', 'Texts') + consentRow('call', 'Calls') +
+    (d.phone_blocked ? r('Do not contact', d.phone_blocked === 'opted_out' ? 'They replied STOP.' : 'Added by hand.', 'Blocked', 'bad') : '') +
+    '<p class="w-f">A yes is recorded under Set up, Texting and consent.</p>';
+  return '<div class="person-head pcard"><span class="who big" aria-hidden="true">' + initials(p.first_name, p.last_name) + '</span>' +
       '<div class="grow"><h1 tabindex="-1">' + escHtml(name) + '</h1>' +
-      '<p>' + escHtml([p.title, p.company].filter(Boolean).join(', ')) + '</p>' +
-      '<p class="reach">' + [p.email ? escHtml(p.email) + emailTag(p) : '', p.phone ? escHtml(p.phone) : ''].filter(Boolean).join(' · ') + '</p></div>' +
-      '<div class="tags"><span class="tag' + (STAGE_TONES[stage] ? ' ' + STAGE_TONES[stage] : '') + '">' + escHtml(stageNames()[stage]) + '</span>' +
-      '<span class="tag">' + escHtml(sourceName(sourceOf(p))) + '</span>' + badge(p.status) + '</div></div>' +
+      '<p>' + escHtml([p.title, p.company].filter(Boolean).join(', ')) + '</p></div>' +
+      '<div class="tags">' + stageTag + status + '</div>' +
+      '<div class="p-acts"><button type="button" class="btn btn-primary btn-sm" onclick="personGo(\'wa\')">Write on WhatsApp</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="personGo(\'iv\')">Note this contact</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" onclick="fbPerson()" title="Tell Sellbird something before it writes to this person">Feedback</button></div></div>' +
     (d.suppressed ? '<div class="banner bad">' + icon('alert') + '<div><b>Never emailed</b><p>' +
       escHtml(own(NEVER_WORDS, d.suppressed) || d.suppressed) + '. See Set up, Opt-outs and bounces.</p></div></div>' : '') +
-    '<div class="secs">' +
-    '<section class="sec"><h2>Suggest with AI</h2><div class="w pad" id="sug-body"></div>' +
-    '<h2>The deal</h2><div class="w pad">' +
-      '<div class="form-row"><div class="form-group"><label class="form-label" for="pd-stage">Stage</label>' +
-        '<select class="form-input" id="pd-stage"' + (optedOut ? ' disabled' : '') + ' onchange="personStage(this.value)">' +
-        Object.keys(stageNames()).map(k => '<option value="' + k + '"' + (k === stage ? ' selected' : '') + '>' + escHtml(stageNames()[k]) + '</option>').join('') +
-        '</select></div>' +
-      '<div class="form-group"><label class="form-label" for="pd-value">Worth</label>' +
-        '<input class="form-input" id="pd-value" inputmode="numeric" autocomplete="off" placeholder="0" value="' + (p.deal_value ? escHtml(String(p.deal_value)) : '') + '"></div></div>' +
-      '<div class="form-group"><label class="form-label" for="pd-next">Next step</label>' +
-        '<input class="form-input" id="pd-next" maxlength="300" placeholder="Send the quote by Friday" value="' + escHtml(p.next_step || '') + '"></div>' +
-      '<div class="form-group"><label class="form-label" for="pd-notes">Notes</label>' +
-        '<textarea class="form-input" id="pd-notes" rows="3" maxlength="4000">' + escHtml(p.deal_notes || '') + '</textarea></div>' +
-      '<div class="btn-group" style="margin-top:0"><button class="btn btn-primary btn-sm" onclick="savePersonDeal()">Save</button>' +
-        (optedOut ? '' : '<button class="btn btn-secondary btn-sm" onclick="personMeeting()">A meeting is booked</button>') + '</div>' +
-      '<p class="form-hint">Your agent keeps this up to date too. Moving a stage sends nothing. A booked meeting stops their follow-ups.</p></div>' +
-      '<h2>Calls and texts</h2><div class="w">' + consentRow('sms', 'Texts') + consentRow('call', 'Calls') +
-        (d.phone_blocked ? r('Do not contact', d.phone_blocked === 'opted_out' ? 'They replied STOP.' : 'Added by hand.', 'Blocked', 'bad') : '') +
-        '<p class="w-f">A yes is recorded under Set up, Texting and consent.</p></div>' +
-      '<h2>Interview</h2><div class="w pad" id="iv-person"><p class="muted">Loading…</p></div>' +
-      '<h2>WhatsApp</h2><div class="w pad" id="wa-manual"><p class="muted">Loading…</p></div>' +
-      '<h2>Stage history</h2><div class="w">' + (meetings + history || none('Nothing yet', 'They were found and have not moved since.')) + '</div></section>' +
-    '<section class="sec"><h2>Emails and replies</h2><div class="w pad"><div class="thread">' +
+    '<div class="ficha3">' +
+    '<div class="fcol"><div class="w">' + fold('contact', 'Contact', contact, true) +
+      fold('iv', 'Interview', '<div id="iv-person"><p class="muted">Loading…</p></div>', false) +
+      fold('calls', 'Calls and texts', calls, false) + '</div></div>' +
+    '<div class="fcol"><div class="w pad nextcard"><p class="eyebrow">Next step</p><p class="t">' +
+      (p.next_step ? escHtml(p.next_step) : '<span class="muted">No next step yet</span>') + '</p>' +
+      '<button type="button" class="btn btn-secondary btn-sm" onclick="personGo(\'deal\',\'pd-next\')">Change</button></div>' +
+      '<section class="sec"><h2>Emails and replies</h2><div class="w pad"><div class="thread">' +
       (thread || '<p class="muted">Nothing has been written to them yet.</p>') + '</div></div>' +
       (texts ? '<h2>Texts</h2><div class="w pad"><div class="thread">' + texts + '</div></div>' : '') +
+      '<h2>Stage history</h2><div class="w">' + (meetings + history || none('Nothing yet', 'They were found and have not moved since.')) + '</div>' +
       (p.personalization_notes ? '<h2>What Sellbird found</h2><div class="w pad"><p class="notes">' + escHtml(p.personalization_notes) + '</p></div>' : '') +
-    '</section></div>';
+    '</section></div>' +
+    '<div class="fcol"><div class="w">' + fold('sug', 'Suggest with AI', '<div id="sug-body"></div>', false) +
+      fold('deal', 'The deal', deal, true) +
+      fold('wa', 'WhatsApp', '<div id="wa-manual"><p class="muted">Loading…</p></div>', false) + '</div></div>' +
+    '</div>';
+}
+
+let _pOpen = {};   // which folded sections of the person page are open
+
+// Open one section of the person page, scroll to it and, when asked, focus a field.
+function personGo(key, focusId) {
+  _pOpen[key] = true;
+  const d = document.querySelector('#person-body details[data-k="' + key + '"]');
+  if (!d) return;
+  d.open = true;
+  d.scrollIntoView({block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  const f = focusId && document.getElementById(focusId);
+  if (f) f.focus({preventScroll: true});
+}
+
+function fbPerson() {
+  if (_personId) submitFeedback('contact', _personId, 'Anything Sellbird should know before writing to this person?');
 }
 
 // Suggest with AI: proposals from collected data, each with its source. Nothing is saved or sent.
@@ -6911,6 +7013,7 @@ setInterval(() => {
     case 'numbers': loadNumbers(); break;
     case 'companies': if (!companyDrill) loadCompanies(); break;
     case 'prospects': loadProspects(); break;
+    case 'board': loadBoard(); break;
     case 'campaigns': loadCampaigns(); break;
     case 'conversations': loadConversations(); break;
     case 'activity': loadActivity(); break;

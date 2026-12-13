@@ -429,12 +429,19 @@
   <div id="companies-list"></div>
 </div>
 
+<!-- Board: the same people, one column per stage -->
+<div id="board" class="section">
+  <div class="section-head">
+    <div><h1 tabindex="-1">People</h1><p>Drag a card to another column to change a person's stage. Moving a stage sends nothing.</p></div>
+  </div>
+  <div id="board-cols"></div>
+</div>
+
 <!-- Contacts -->
 <div id="prospects" class="section">
   <div class="section-head">
     <div><h1 tabindex="-1">People</h1><p>Everyone Sellbird has found, how sure it is of their address, and where each one stands.</p></div>
     <div class="page-actions">
-      <button class="btn btn-secondary btn-sm" id="people-to-companies" onclick="goTab('companies')">Companies</button>
       <a class="lookfor" id="people-signals" href="#signals" onclick="goTab('signals');return false"><span>Looking for</span><svg class="icon chev" aria-hidden="true"><use href="#i-chevron"/></svg></a>
       <button class="btn btn-secondary btn-sm" onclick="downloadCsv('/api/export/prospects.csv', 'prospects.csv', this)"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export deliverable</button>
       <button class="btn btn-ghost btn-sm" onclick="downloadCsv('/api/export/prospects.csv?all=true', 'prospects-all.csv', this)">Export all</button>
