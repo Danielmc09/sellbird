@@ -13,6 +13,10 @@ minor versions can still change behaviour.
 - **Registro «Lo que hizo Claude» en español**, con una prueba que revisa todas sus frases.
 - **Iniciar el motor desde el panel, sin terminal.** El panel decía «ejecuta `sellbird setup` en una terminal» y no había dónde escribir el nombre de la empresa. Ahora Tu empresa → De parte de quién tiene «Nombre de la empresa», y el aviso dice qué falta (claves o nombre). El chip «Agente externo sin conectar» aclara que no es el Claude con el que piensa Sellbird.
 
+### Changed
+
+- **«Tu camino» más corto y real (8 pasos):** conectar, definir tu cliente ideal, buscar, completar los datos, ordenar por Encaje, aprobar, enviar, respuestas. «Calificar» ya no pide confirmar señales para tener Encaje, que es una regla fija y gratis. La Guía explica dónde interviene la IA: califica a cada persona y redacta los correos.
+
 ### Added
 
 - **Recuadro «Tu cliente ideal»** arriba de Empresas: sector, cargos y lugar con los que se calcula el Encaje, con un botón para cambiarlos. Al cambiarlos, todas las empresas se puntúan de nuevo sin otra búsqueda.

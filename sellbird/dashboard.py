@@ -4543,7 +4543,7 @@ def _require_approval_now() -> bool:
 
 @app.get("/api/journey")
 async def get_journey():
-    """The seven steps of working a market and which one you are on."""
+    """The eight steps of working a market and which one you are on."""
     from sellbird.journey import journey
     state = _state()
     await state.init_db()
@@ -4562,7 +4562,16 @@ async def get_journey():
     setup = await get_setup_status()
     email_done = any(c.get("id") == "email_provider" and c.get("done")
                      for c in (setup.get("checks", []) if isinstance(setup, dict) else []))
+    ideal_set = False
+    try:
+        from sellbird.config import load_config
+        icp = load_config().icp
+        # Still the template's "SaaS / marketing" customer means it was never filled in.
+        ideal_set = bool(icp.industries) and {i.lower() for i in icp.industries} != {"saas", "marketing agency"}
+    except Exception as e:
+        logger.warning(f"Journey: ideal customer unreadable: {e}")
     stats = {
+        "ideal_set": ideal_set,
         "tools_connected": on("APIFY_TOKEN"),
         "companies": await count("SELECT COUNT(*) AS n FROM companies"),
         "unprofiled": await state.count_companies_needing_profile(),
