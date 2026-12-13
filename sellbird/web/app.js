@@ -3239,8 +3239,9 @@ function gradeNotice() {
     return '<div class="notice wait" id="grade-notice"><b>Grading</b> ' + Number(st.done) + ' <span>of</span> ' +
       Number(st.total) + '<span>…</span></div>';
   }
-  if (!e.pending) return '';
-  return '<div class="notice wait" id="grade-notice"><b>' + Number(e.pending) + '</b> ' +
+  const failMsg = (st && st.message) ? '<div class="notice wait" id="grade-error"><b>' + escHtml(st.message) + '</b></div>' : '';
+  if (!e.pending) return failMsg;
+  return failMsg + '<div class="notice wait" id="grade-notice"><b>' + Number(e.pending) + '</b> ' +
     '<span>companies have no AI grade yet.</span> ' +
     'The AI only reads the data already collected, and each reason shows its source. ' +
     'It says "no data" when something is missing. Each run grades ten companies at most, within your Claude plan.' +
@@ -3264,7 +3265,7 @@ function pollGrading() {
     const st = (_gradeEst && _gradeEst.status) || {};
     if (!st.running) {
       clearInterval(_gradeTimer); _gradeTimer = null;
-      showToast('Grading finished.', 'success');
+      showToast(st.message || 'Grading finished.', st.message ? 'error' : 'success');
       if (document.getElementById('companies-list') && !companyDrill) loadCompanies();
       return;
     }
