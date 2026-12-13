@@ -1140,6 +1140,22 @@ async def save_company_route(request: Request):
     return {"success": True, "message": "Saved. New emails use it from the next draft."}
 
 
+@app.post("/api/quiet-hours")
+async def save_quiet_hours(request: Request):
+    """Change the hours the engine sleeps (usage.quiet_hours start/end, HH:MM)."""
+    from sellbird.offer import save_quiet_hours as _save
+    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    try:
+        saved = _save(_offer_config_file(), str((body or {}).get("start") or ""),
+                      str((body or {}).get("end") or ""))
+    except ValueError as e:
+        return JSONResponse({"success": False, "message": f"Not saved: {e}."}, status_code=400)
+    except Exception as e:
+        return JSONResponse({"success": False, "message": f"Couldn't save: {e}"}, status_code=500)
+    return {"success": True, "quiet": saved,
+            "message": "Saved. The engine uses the new hours on its next cycle."}
+
+
 @app.post("/api/offer/propose")
 async def propose_offer(request: Request):
     """Your agent's proposed offer, waiting for you to use or dismiss it on
@@ -1504,8 +1520,18 @@ async def get_sellbird_status():
         paused = await state.get_setting("sending_paused") or ""
     except Exception:
         paused = ""
+    quiet = {}
+    try:
+        from sellbird.config import load_config
+        from sellbird.main import in_quiet_hours
+        cfg = load_config()
+        qh = cfg.usage.quiet_hours
+        quiet = {"active": bool(in_quiet_hours(cfg)), "start": qh.start, "end": qh.end,
+                 "timezone": qh.timezone}
+    except Exception:
+        quiet = {}
     return {"running": pid is not None, "pid": pid, "started_at": started,
-            "sending_paused": paused}
+            "sending_paused": paused, "quiet": quiet}
 
 
 @app.post("/api/sellbird/start")

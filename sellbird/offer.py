@@ -174,7 +174,8 @@ EDITABLE = {
     "icp": {"industries": list, "titles": list, "company_size": str, "geography": list},
     "offer": {"entry": str, "booking_url": str},
     # CAN-SPAM's two lines under every cold email.
-    "compliance": {"postal_address": str, "opt_out_line": str},
+    "compliance": {"postal_address": str, "opt_out_line": str, "source_notice": str,
+                   "data_policy_line": str},
     # The addresses your own site's form sends from (form_mail reads these).
     "inbound": {"form_senders": list},
 }
@@ -204,7 +205,9 @@ def company_view(config, root: Path, proposed: dict | None = None) -> dict:
                 "company_size": icp.company_size, "geography": list(icp.geography or [])},
         "offer": {**offer_view(config), "proposed": proposed or None},
         "compliance": {"postal_address": _compliance(config).postal_address,
-                       "opt_out_line": _compliance(config).opt_out_line},
+                       "opt_out_line": _compliance(config).opt_out_line,
+                       "source_notice": _compliance(config).source_notice,
+                       "data_policy_line": _compliance(config).data_policy_line},
         "knowledge": _skill_text(root, "product_knowledge"),
         "competitors": _skill_text(root, "competitive_intel"),
     }
@@ -256,3 +259,23 @@ def save_company(config_file: Path, section: str, fields: dict) -> dict:
     config_file.write_text(yaml.safe_dump(data, default_flow_style=False, sort_keys=False,
                                           allow_unicode=True), encoding="utf-8")
     return cleaned
+
+
+def save_quiet_hours(config_file: Path, start: str, end: str) -> dict:
+    """Write usage.quiet_hours start/end (HH:MM) to the config file, with a
+    .bak of it as it was. Keeps the time zone already there."""
+    import re
+    for label, v in (("start", start), ("end", end)):
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v.strip()):
+            raise ValueError(f"the {label} time must look like 22:00")
+    raw = read_user_text(config_file)
+    data = yaml.safe_load(raw) or {}
+    usage = data.setdefault("usage", {})
+    if not isinstance(usage, dict):
+        raise ValueError("usage isn't a section Sellbird can edit")
+    qh = usage.setdefault("quiet_hours", {})
+    qh.update({"start": start.strip(), "end": end.strip()})
+    config_file.with_name(config_file.name + ".bak").write_text(raw, encoding="utf-8")
+    config_file.write_text(yaml.safe_dump(data, default_flow_style=False, sort_keys=False,
+                                          allow_unicode=True), encoding="utf-8")
+    return {"start": qh["start"], "end": qh["end"], "timezone": qh.get("timezone")}

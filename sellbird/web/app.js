@@ -2422,6 +2422,13 @@ async function loadSellbirdStatus() {
   } else {
     meta.innerHTML = 'Sellbird wakes every few minutes, does what needs doing, and sleeps.';
   }
+  const qz = data.quiet || {};
+  if (running && qz.active) {
+    const t = window.translateText || ((x) => x);
+    meta.innerHTML += '<br><b>' + escHtml(t('The engine sleeps until')) + ' ' + escHtml(qz.end || '') + '</b> ' +
+      escHtml(t('because it is quiet hours.')) + ' ' + escHtml(t('Prospecting, writing and owner search wait; the panel buttons still work.')) +
+      ' <a href="#" onclick="goTab(\'setup\');return false">' + escHtml(t('Change the hours')) + '</a>';
+  }
 
   document.getElementById('btn-start').style.display = running ? 'none' : '';
   document.getElementById('btn-stop').style.display = running ? '' : 'none';
@@ -2447,15 +2454,55 @@ async function stopSellbird() {
   loadSellbirdStatus();
 }
 
+// The engine writes its log in English; in the Spanish panel each line is shown in Spanish.
+const LOG_LEVELS_ES = {INFO: 'INFO', WARNING: 'AVISO', ERROR: 'ERROR', DEBUG: 'DEPURACIÓN', CRITICAL: 'CRÍTICO'};
+const LOG_PATTERNS_ES = [
+  [/^Sellbird is online\.$/, () => 'Sellbird está en línea.'],
+  [/^Database initialized\.$/, () => 'Base de datos lista.'],
+  [/^Thinking with (.+?) \((.+?)\)\. Change brain\.provider in sellbird\.yaml to switch\.$/, (m) => 'Pensando con ' + m[1] + ' (' + m[2] + '). Para cambiar, edita brain.provider en sellbird.yaml.'],
+  [/^Thinking with (.+?)\.(?: .*)?$/, (m) => 'Pensando con ' + m[1] + '.'],
+  [/^Quiet hours\. Sleeping for (\d+) minutes\.$/, (m) => 'Horario tranquilo. El motor duerme ' + m[1] + ' minutos (solo se detienen las tareas automáticas; los botones del panel siguen funcionando).'],
+  [/^Quiet hours\. No cold email can go now; checking again in (\d+) minutes\.$/, (m) => 'Horario tranquilo. Ahora no puede salir ningún correo en frío; vuelvo a mirar en ' + m[1] + ' minutos.'],
+  [/^Quiet hours\. Read (\d+) company websites \((\d+) facts\); the rest waits for the day\.$/, (m) => 'Horario tranquilo. Leí ' + m[1] + ' sitios web de empresas (' + m[2] + ' datos); lo demás espera al día.'],
+  [/^Quiet hours\. Website reading failed: (.+)$/, (m) => 'Horario tranquilo. Falló la lectura de sitios web: ' + m[1]],
+  [/^Quiet hours: reading replies, then sending what's due.*$/, () => 'Horario tranquilo: leo respuestas y envío lo que toca en la ventana de cada destinatario.'],
+  [/^Checking pipeline state\.\.\.$/, () => 'Revisando el estado del embudo…'],
+  [/^Decision: (.+?) \((.*)\)$/, (m) => 'Decisión: ' + m[1] + ' (' + m[2] + ')'],
+  [/^Running (\d+) agents in parallel: (.*)$/, (m) => 'Ejecutando ' + m[1] + ' agentes en paralelo: ' + m[2]],
+  [/^Cycle complete\. Sleeping for (\d+) minutes\.$/, (m) => 'Ciclo terminado. Duerme ' + m[1] + ' minutos.'],
+  [/^Recovering\.\.\. sleeping (\d+)s before retry\.$/, (m) => 'Recuperándome… espero ' + m[1] + ' s antes de reintentar.'],
+  [/^Sellbird shutting down\..*$/, () => 'Sellbird se está apagando.'],
+  [/^Received (\w+)\. Finishing current work, then shutting down\.\.\.$/, (m) => 'Señal ' + m[1] + ' recibida. Termino lo que estoy haciendo y me apago…'],
+  [/^Second shutdown signal — exiting immediately\.$/, () => 'Segunda señal de apagado: salgo de inmediato.'],
+  [/^Goodbye\.$/, () => 'Hasta luego.'],
+  [/^Cannot start — configuration error:/, () => 'No puede arrancar: error de configuración:'],
+  [/^Texts: (.*)$/, (m) => 'Textos: ' + m[1]],
+  [/^WhatsApp: (.*)$/, (m) => 'WhatsApp: ' + m[1]],
+  [/^Mentions: (\d+) new from (\d+) searches\.(.*)$/, (m) => 'Menciones: ' + m[1] + ' nuevas de ' + m[2] + ' búsquedas.' + m[3]],
+  [/^Events: (\d+) delivered, (\d+) to retry\.$/, (m) => 'Eventos: ' + m[1] + ' entregados, ' + m[2] + ' por reintentar.'],
+  [/^Sellbird is paused: (.*)$/, (m) => 'Sellbird está en pausa: ' + m[1]],
+];
+function translateLogLine(line) {
+  if (!window.uiLocale || window.uiLocale() !== 'es-CO') return line;
+  const m = /^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(?:,\d+)? \[[^\]]*\] )?(INFO|WARNING|ERROR|DEBUG|CRITICAL): (.*)$/.exec(line);
+  if (!m) return line;
+  let msg = m[3];
+  for (const [re, fn] of LOG_PATTERNS_ES) {
+    const x = re.exec(msg);
+    if (x) { msg = fn(x); break; }
+  }
+  return (m[1] || '') + (LOG_LEVELS_ES[m[2]] || m[2]) + ': ' + msg;
+}
+
 async function loadLogs() {
   const data = await api('/api/sellbird/logs');
   const el = document.getElementById('log-viewer');
   if (data && data.lines && data.lines.length) {
     const stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
-    el.textContent = data.lines.join('\n');
+    el.textContent = data.lines.map(translateLogLine).join('\n');
     if (stick) el.scrollTop = el.scrollHeight;
   } else {
-    el.textContent = 'No logs yet. Start Sellbird to see activity.';
+    el.textContent = (window.uiLocale && window.uiLocale() === 'es-CO') ? 'Aún no hay registros. Enciende Sellbird para ver su actividad.' : 'No logs yet. Start Sellbird to see activity.';
   }
 }
 
@@ -5801,6 +5848,14 @@ async function loadLimits() {
   el.innerHTML = limitsHtml(d);
 }
 
+async function saveQuietHours() {
+  const start = (document.getElementById('qh-start') || {}).value, end = (document.getElementById('qh-end') || {}).value;
+  const r = await api('/api/quiet-hours', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                           body: JSON.stringify({start, end})});
+  if (r && r.success) { showToast(r.message, 'success'); loadLimits && loadLimits(); loadSellbirdStatus(); }
+  else showToast((r && r.message) || 'Couldn\'t save.', 'error');
+}
+
 function limitsHtml(d) {
   const r = (t, sub, tag, tone) => '<div class="row"><div class="grow"><p class="t">' + t + '</p><p class="s">' + sub + '</p></div>' +
     (tag ? '<span class="tag ' + (tone || '') + '">' + tag + '</span>' : '') + '</div>';
@@ -5833,7 +5888,10 @@ function limitsHtml(d) {
       r('Sending hours', w ? 'Their local time' + (w.weekdays_only ? ', weekdays only' : '') + '. <code>channels.email.send_window</code>'
                           : 'No window set. <code>channels.email.send_window</code>',
         w ? escHtml(w.start) + ' to ' + escHtml(w.end) : 'Any time') +
-      r('Quiet hours', 'Sellbird does nothing in these hours, ' + escHtml(q.timezone || '') + '. <code>usage.quiet_hours</code>',
+      r('Quiet hours', 'The engine sleeps in these hours: no prospecting, writing or owner search. Reading sites from the Enrich button always works. <code>usage.quiet_hours</code>' +
+        '<br><span class="quiet-edit"><label>Sleeps from <input type="time" id="qh-start" value="' + escHtml(q.start || '22:00') + '"></label> ' +
+        '<label>until the hour <input type="time" id="qh-end" value="' + escHtml(q.end || '07:00') + '"></label> ' +
+        '<button class="btn btn-secondary btn-sm" onclick="saveQuietHours()">Save hours</button> <code>' + escHtml(q.timezone || '') + '</code></span>',
         escHtml(q.start || '') + ' to ' + escHtml(q.end || '')) +
       r('Follow-ups', 'They stop on a reply, a booked meeting or an opt-out. <code>writer.sequence_length</code>',
         d.follow_ups ? escHtml(String(d.sequence_length)) + ' emails' : 'Off') +
@@ -6799,7 +6857,13 @@ async function loadCompany() {
     <div class="form-group"><label class="form-label" for="co-c-optout">Opt-out line</label>
       <input class="form-input" id="co-c-optout" value="${ce((data.compliance || {}).opt_out_line || '')}"></div>
     <p class="desc">US law (CAN-SPAM) asks for both in every cold email. Sellbird adds them under each one; never to replies.</p>
-    <div class="offer-actions"><button class="btn btn-primary btn-sm" onclick="saveCompanySection('compliance')">Save</button></div>
+    <div class="form-group"><label class="form-label" for="co-c-source">Where you found their address <span class="hint">one short sentence, shown under every cold email</span></label>
+      <input class="form-input" id="co-c-source" value="${ce((data.compliance || {}).source_notice || '')}" placeholder="I found your address on your company's website."></div>
+    <div class="form-group"><label class="form-label" for="co-c-policy">Who is responsible for the data <span class="hint">your company and the link to your data policy</span></label>
+      <input class="form-input" id="co-c-policy" value="${ce((data.compliance || {}).data_policy_line || '')}" placeholder="Controller: Example Co. Data policy: https://example.com/data"></div>
+    <p class="desc">Colombia (Ley 1581) and other data laws ask for these two lines. Press the button to fill in an example, then change it to your real company and link.</p>
+    <div class="offer-actions"><button class="btn btn-secondary btn-sm" onclick="fillComplianceExample()">Fill in an example</button>
+      <button class="btn btn-primary btn-sm" onclick="saveCompanySection('compliance')">Save</button></div>
     <div class="form-group" style="margin-top:16px"><label class="form-label" for="co-o-booking">Booking link <span class="hint">offered to people who want to meet</span></label>
       <input class="form-input" id="co-o-booking" type="url" value="${ce(o.booking_url || '')}" placeholder="https://cal.example.com/you/15min"></div>
     <div class="offer-actions"><button class="btn btn-primary btn-sm" onclick="saveCompanySection('offer')">Save link</button></div>
@@ -6843,6 +6907,15 @@ function addObjection() {
   box.insertAdjacentHTML('beforeend', objectionRow('', '', box.children.length));
 }
 
+function fillComplianceExample() {
+  const es = window.uiLocale && window.uiLocale() === 'es-CO';
+  const set = (id, val) => { const el = document.getElementById(id); if (el && !el.value.trim()) el.value = val; };
+  set('co-c-source', es ? 'Encontré tu correo en el sitio web de tu empresa.' : "I found your address on your company's website.");
+  set('co-c-policy', es ? 'Responsable: [tu empresa]. Política de tratamiento de datos: https://tu-sitio.com/datos'
+                        : 'Controller: [your company]. Data policy: https://your-site.com/data');
+  showToast(es ? 'Ejemplo puesto. Cámbialo por tu empresa y tu enlace real, y guarda.' : 'Example filled in. Put your real company and link, then save.', 'success');
+}
+
 async function saveCompanySection(section, objectionsOnly) {
   const v = id => document.getElementById(id).value;
   let fields;
@@ -6862,7 +6935,7 @@ async function saveCompanySection(section, objectionsOnly) {
   } else if (section === 'persona') {
     fields = {name: v('co-s-name'), role: v('co-s-role'), company: v('co-s-company'), tone: v('co-s-tone')};
   } else if (section === 'compliance') {
-    fields = {postal_address: v('co-c-address'), opt_out_line: v('co-c-optout')};
+    fields = {postal_address: v('co-c-address'), opt_out_line: v('co-c-optout'), source_notice: v('co-c-source'), data_policy_line: v('co-c-policy')};
   } else if (section === 'offer') {
     fields = {booking_url: v('co-o-booking').trim()};
     if (fields.booking_url && !/^https:\/\//i.test(fields.booking_url)) { showToast('A booking link starts with https://', 'error'); return; }
