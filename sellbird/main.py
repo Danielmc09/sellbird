@@ -102,6 +102,22 @@ def sends_through_quiet_hours(config: SellbirdConfig) -> bool:
                 and email.enabled and email.provider in NATIVE_PROVIDERS)
 
 
+async def _quiet_site_reading(state, config) -> None:
+    """In quiet hours Sellbird still reads company websites: it is free (no
+    model, no email, no search credits) and only fills in what the panel's
+    Enrich button would. Owner search, email finding and anything that uses
+    the model wait for the day."""
+    try:
+        pending = await state.count_companies_needing_profile()
+        if not pending:
+            return
+        done, obs, _ = await run_profile_stage(state, limit=50, config=config)
+        if done:
+            logger.info(f"Quiet hours. Read {done} company websites ({obs} facts); the rest waits for the day.")
+    except Exception as e:  # never let a night reading stop the sleep loop
+        logger.warning(f"Quiet hours. Website reading failed: {type(e).__name__}")
+
+
 def seconds_until_quiet_hours_end(config: SellbirdConfig) -> int:
     """Calculate seconds until quiet hours end."""
     qh = config.usage.quiet_hours
@@ -350,6 +366,7 @@ async def heartbeat(stop_event: asyncio.Event | None = None):
                 # of however long the missed timer would have run.
                 shutting_down = False
                 while in_quiet_hours(config):
+                    await _quiet_site_reading(state, config)
                     if await _interruptible_sleep(QUIET_HOURS_POLL_SECONDS, stop_event):
                         shutting_down = True
                         break
