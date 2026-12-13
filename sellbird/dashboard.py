@@ -1461,6 +1461,11 @@ async def grading_run(request: Request):
                 r = await grade_company(brain, state, query_db, config, cid)
                 _GRADING["ok" if r.get("ok") else "failed"] += 1
                 _GRADING["done"] += 1
+                if r.get("model_error"):
+                    # The model is down for everyone: stop instead of failing ten
+                    # times, and say why. Nothing was stored, so all can be retried.
+                    _GRADING["message"] = r.get("message", "")
+                    break
         except Exception as e:  # never leave the flag stuck on
             logger.warning(f"Grading batch failed: {e}")
             _GRADING["message"] = "La calificación se detuvo. Inténtalo de nuevo."

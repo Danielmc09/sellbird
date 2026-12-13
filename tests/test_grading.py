@@ -184,3 +184,57 @@ def test_plan_says_when_the_company_name_is_missing(client, monkeypatch):
     assert client.get("/api/enrichment/plan").json()["needs_company"] is False
     import sellbird.dashboard as dash
     assert dash._company_named(real) and not dash._company_named(type("C", (), {"persona": None})())
+
+
+# ── A model outage is not a verdict on the company ──
+class DeadBrain:
+    """think_json -> None with an empty reply, like a logged-out CLI."""
+    def __init__(self, failure="", empty=True):
+        self.last_failure, self.last_reply_empty, self.calls = failure, empty, 0
+
+    async def think_json(self, *a, **k):
+        self.calls += 1
+        return None
+
+
+def test_model_outage_is_reported_and_stores_no_grade(tmp_path):
+    asyncio.run(_outage(tmp_path))
+
+
+async def _outage(tmp_path):
+    db = tmp_path / "o.db"
+    s = StateManager(str(db))
+    await s.init_db()
+    async with s._connect() as c:
+        await c.execute("INSERT INTO companies (id, name, domain, industry, location, source) "
+                        "VALUES ('c1','Casa Ejemplo','example.com','inmobiliaria','Bogotá','apify')")
+        await c.commit()
+    q, cfg = sqlite_query(db), load_config()
+    brain = DeadBrain("Claude no tiene la sesión iniciada en este contenedor (not logged in)")
+    r = await grade_company(brain, s, q, cfg, "c1")
+    assert r["ok"] is False and r["model_error"] and "El modelo no respondió" in r["message"]
+    assert "claude" in r["message"] and brain.calls == 1  # login faults don't burn the retry
+    assert not await q("SELECT 1 FROM company_grades")  # stays pending, retryable
+    # a reply that is not JSON says so, and is also not stored as a grade
+    r = await grade_company(DeadBrain("", empty=False), s, q, cfg, "c1")
+    assert r["model_error"] and "JSON" in r["message"]
+    # a timeout is described as such
+    r = await grade_company(DeadBrain("el modelo tardó demasiado y se canceló"), s, q, cfg, "c1")
+    assert "tardó" in r["message"]
+
+
+def test_brain_records_why_it_gave_no_reply(tmp_path, monkeypatch):
+    from sellbird import claude_runtime
+    from sellbird.brain import Brain
+
+    async def go():
+        s = StateManager(str(tmp_path / "b.db"))
+        await s.init_db()
+        b = Brain(s)
+
+        def boom(env=None):
+            raise claude_runtime.ClaudeRuntimeError("Claude CLI not found on PATH.")
+        monkeypatch.setattr(claude_runtime, "check_cli", boom)
+        assert await b.think("hola") == ""
+        assert "no está listo" in b.last_failure
+    asyncio.run(go())

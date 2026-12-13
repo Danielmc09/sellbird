@@ -117,6 +117,9 @@ class Brain:
         # rate limit or timeout), as opposed to a reply that wasn't valid
         # JSON. Callers that count model failures must not count outages.
         self.last_reply_empty = False
+        # Why the last think() returned "" (a short, plain reason; "" when it
+        # answered). Lets callers tell an outage from "nothing to say".
+        self.last_failure = ""
         # Codex health (unused for Claude, whose behaviour is unchanged).
         self.unavailable = ""
         self._unavailable_at = 0.0
@@ -291,6 +294,7 @@ class Brain:
         ``agent``/``task`` label the call in the usage_events ledger so the
         dashboard can attribute tokens and cost to specific work.
         """
+        self.last_failure = ""
         if self.transport is not None:
             return await self._think_transport(prompt, expect_json=expect_json,
                                                timeout=timeout, agent=agent, task=task)
@@ -308,6 +312,7 @@ class Brain:
             executable = await asyncio.to_thread(claude_runtime.check_cli)
         except claude_runtime.ClaudeRuntimeError as e:
             logger.error(f"Claude call not sent: {e}")
+            self.last_failure = f"el comando de Claude no está listo: {str(e)[:200]}"
             await self._mark_unavailable(e)
             return ""
         if self.unavailable:
@@ -385,6 +390,8 @@ class Brain:
                     )
                     last_error = error
                     if any(p in error.lower() for p in _NON_RETRYABLE_PATTERNS):
+                        self.last_failure = ("Claude no tiene la sesión iniciada en este contenedor "
+                                             f"({error[:120]})")
                         logger.error(
                             "Non-retryable Claude error (auth). "
                             "Run 'claude login' and restart Sellbird."
@@ -422,6 +429,7 @@ class Brain:
                 logger.error(
                     "Claude CLI not found. Install it: https://code.claude.com/docs/en/setup"
                 )
+                self.last_failure = "no se encontró el comando claude en el contenedor"
                 return ""  # not retryable
             except asyncio.CancelledError:
                 # Shutting down — kill the child so it doesn't orphan
@@ -440,6 +448,9 @@ class Brain:
             f"Brain call failed after {max_retries + 1} attempts. "
             f"Last error: {str(last_error)[:200]}"
         )
+        self.last_failure = (
+            "el modelo tardó demasiado y se canceló" if last_error == "timeout"
+            else f"el modelo falló tras {max_retries + 1} intentos: {str(last_error)[:160] or 'sin detalle'}")
         return ""
 
     async def _think_codex(

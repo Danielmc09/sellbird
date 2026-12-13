@@ -156,19 +156,34 @@ async def grade_company(brain, state, query_db, config, company_id: str) -> dict
         return {"ok": False, "company_id": company_id, "message": why}
     icp = config.icp.model_dump() if hasattr(config.icp, "model_dump") else dict(config.icp)
     prompt = build_prompt(company, evidence, icp)
-    grade, why = None, "no hubo respuesta del modelo"
+    grade, why = None, ""
+    outage = ""  # the model gave no usable reply (a fault to retry), not a verdict
     for _ in range(2):  # one retry, then it stays ungraded
+        outage = ""
         try:
             result = await brain.think_json(prompt, session_id="sellbird-grade",
                                             agent="grader", task="grade_company")
         except Exception as e:  # an outage must not break the batch
             logger.warning("Grading errored for %s: %s", company_id, e)
-            result = None
+            result, outage = None, f"error al llamar al modelo ({type(e).__name__})"
+        if result is None and not outage:
+            if getattr(brain, "last_reply_empty", True):
+                outage = (getattr(brain, "last_failure", "") or getattr(brain, "paused_reason", "")
+                          or "el modelo no devolvió texto")
+            else:
+                outage = "el modelo respondió algo que no era JSON válido"
         if result is not None:
             grade, why = validate(result, evidence)
         if grade:
             break
+        if outage and "sesión" in outage:
+            break  # login problems repeat on every call: don't burn the retry
     model = getattr(getattr(brain, "config", None), "model", "") or ""
+    if not grade and outage and not why:
+        # A model fault is not a verdict on the company: nothing is stored as a
+        # grade, so it stays pending and can be retried.
+        msg = f"El modelo no respondió ({outage}). {_hint(outage)}"
+        return {"ok": False, "company_id": company_id, "model_error": True, "message": msg}
     if not grade:
         msg = f"No se calificó: {why}."
         await state.add_company_grade(company_id, None, [], evidence, [], "sin_calificar", msg, model)
@@ -176,6 +191,22 @@ async def grade_company(brain, state, query_db, config, company_id: str) -> dict
     await state.add_company_grade(company_id, grade["score"], grade["reasons"], evidence,
                                   grade["missing"], "ok", "", model)
     return {"ok": True, "company_id": company_id, **grade}
+
+
+def _hint(outage: str) -> str:
+    """What the person can do about a model fault, in plain Spanish."""
+    o = outage.lower()
+    if "sesión" in o:
+        return ("Conecta Claude una sola vez con "
+                "`docker compose -f docker-compose.crm.yml exec -it crm claude`, "
+                "revisa con `... exec crm sellbird status --check` y vuelve a intentar.")
+    if "no se encontró" in o or "no está listo" in o:
+        return "Reconstruye la imagen con `up -d --build`; el comando claude debe estar instalado."
+    if "tardó" in o:
+        return "Vuelve a intentarlo en unos minutos."
+    if "límite" in o or "limit" in o:
+        return "Se alcanzó el límite de tu plan de Claude; se reintenta más tarde."
+    return "No es falta de datos de la empresa: vuelve a intentarlo. Si se repite, revisa el registro del motor."
 
 
 def grade_view(row: dict | None) -> dict | None:
