@@ -181,6 +181,10 @@ async def find_owner(state, env, config, company_id: str, domain: str, name: str
         return []
     if await recently_searched(state, company_id):
         return []
+    from sellbird.enrichment import brave_allowed
+    if not await brave_allowed(state, config):
+        logger.info("Brave: this month's free searches are used up")
+        return []
     icp = getattr(config, "icp", None)
     country = getattr(icp, "country_code", "") or ""
     results = await search(env.brave_api_key.strip(), query_for(name, city), country)

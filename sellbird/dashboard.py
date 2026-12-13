@@ -764,6 +764,7 @@ async def get_enrichment_settings():
     await state.init_db()
     return {"daily_cap_usd": await enrichment.daily_cap_usd(state, config),
             "default_cap_usd": config.enrichment.max_daily_spend_usd,
+            "free": await enrichment.free_status(state, config),
             "avatar_fields": config.enrichment.avatar_fields}
 
 

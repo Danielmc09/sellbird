@@ -966,7 +966,14 @@ class EnrichmentConfig(BaseModel):
     """The enrichment cycle (sellbird.enrichment, SPEC 08). The daily cap is the
     most the paid tools may cost in total per day; the cycle stops when it is
     reached. Editable in the panel (Set up, Apify, Nimbleway, Brave Search)."""
-    max_daily_spend_usd: float = Field(default=2.0, ge=0, le=1000)
+    # 0 = free tiers only: each tool stops when its monthly free allowance is used.
+    max_daily_spend_usd: float = Field(default=0.0, ge=0, le=1000)
+    # Monthly free allowances. These are assumptions to check against each
+    # provider's current plan and edit; being low only makes Sellbird stop sooner.
+    free_monthly_brave_searches: int = Field(default=1000, ge=0)
+    free_monthly_nimble_requests: int = Field(default=100, ge=0)
+    free_monthly_apify_usd: float = Field(default=5.0, ge=0)
+    brave_cost_per_search_usd: float = Field(default=0.005, ge=0)
     # What to collect about each company besides contact data, for the avatar.
     avatar_fields: list[str] = ["company_size", "agent_count", "portals", "city"]
 

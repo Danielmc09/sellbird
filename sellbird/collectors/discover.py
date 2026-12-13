@@ -1871,6 +1871,13 @@ async def run_discovery(
         report.stopped = "not configured"
         return report
 
+    if provider_key.startswith("apify") and report.estimated_cost > 0:
+        from sellbird.enrichment import apify_allowed
+        reason = await apify_allowed(state, config, report.estimated_cost)
+        if reason:
+            report.errors.append(reason)
+            report.stopped = "over free allowance"
+            return report
     if report.estimated_cost > max_spend:
         report.errors.append(
             f"estimated ${report.estimated_cost:.2f} exceeds the ${max_spend:.2f} "

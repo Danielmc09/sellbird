@@ -40,6 +40,25 @@ def set_mode(mode: str) -> None:
     _mode = "always" if (mode or "").strip().lower() in ("always", "nimble") else "fallback"
 
 
+_month_limit: int | None = None
+
+
+def set_month_limit(limit: int | None) -> None:
+    """Stop calling Nimbleway after this many requests in a calendar month
+    (its free allowance). None means no limit (paid use allowed)."""
+    global _month_limit
+    _month_limit = limit
+
+
+def month_calls() -> int:
+    try:
+        data = json.loads(_usage_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0
+    prefix = date.today().isoformat()[:7]
+    return sum(d.get("calls", 0) for k, d in data.items() if k.startswith(prefix))
+
+
 def always() -> bool:
     return _mode == "always" and configured()
 
@@ -71,6 +90,7 @@ def usage() -> dict:
         data = {}
     today = data.get(date.today().isoformat(), {"calls": 0, "ok": 0})
     return {"today": today,
+            "month_calls": month_calls(),
             "total_calls": sum(d.get("calls", 0) for d in data.values()),
             "total_ok": sum(d.get("ok", 0) for d in data.values())}
 
@@ -83,6 +103,9 @@ async def fallback_html(url: str, *, client: httpx.AsyncClient | None = None) ->
     """The page's HTML as Nimbleway fetched it, or "" for any reason it can't."""
     key = os.environ.get("NIMBLE_API_KEY", "").strip()
     if not key:
+        return ""
+    if _month_limit is not None and month_calls() >= _month_limit:
+        logger.info("Nimbleway: this month's free requests are used up")
         return ""
     try:
         await assert_public_url(url)

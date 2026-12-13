@@ -1433,6 +1433,10 @@ async def profile_companies(state, companies: list[dict], config=None) -> tuple[
         set_region(getattr(getattr(config, "icp", None), "country_code", ""))
         from sellbird.integrations import nimble
         nimble.set_mode(getattr(getattr(config, "icp", None), "page_reader", "fallback"))
+        from sellbird.enrichment import daily_cap_usd
+        enr = getattr(config, "enrichment", None)
+        nimble.set_month_limit(None if (await daily_cap_usd(state, config)) > 0 or enr is None
+                               else enr.free_monthly_nimble_requests)
         async with ProfileCollector(state, confirmed, role_keywords=keywords) as collector:
             n = await collector.run(companies, run_id=run_id)
         await state.finish_run(run_id, records=n, cost_usd=0.0)

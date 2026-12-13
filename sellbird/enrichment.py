@@ -104,9 +104,73 @@ SETTING_CAP = "enrichment_daily_cap_usd"
 async def daily_cap_usd(state, config) -> float:
     """The most the paid tools may cost per day: what you set in the panel,
     else ``enrichment.max_daily_spend_usd`` from the config file."""
-    default = float(getattr(getattr(config, "enrichment", None), "max_daily_spend_usd", 2.0))
+    default = float(getattr(getattr(config, "enrichment", None), "max_daily_spend_usd", 0.0))
     raw = await state.get_setting(SETTING_CAP)
     try:
         return max(0.0, min(1000.0, float(raw))) if raw not in (None, "") else default
     except ValueError:
         return default
+
+
+async def _scalar(state, sql: str, params: tuple = ()) -> float:
+    async with state._connect() as db:
+        cur = await db.execute(sql, params)
+        row = await cur.fetchone()
+    return float(row[0] or 0) if row else 0.0
+
+
+async def free_status(state, config) -> dict:
+    """What each paid-by-the-use tool has used this month against its free
+    allowance, and what is left. Dollars are only spent above the allowance
+    and only when the daily cap is above zero."""
+    from sellbird.collectors import brave
+    from sellbird.integrations import nimble
+    cfg = getattr(config, "enrichment", None)
+    cap = await daily_cap_usd(state, config)
+    brave_used = int(await _scalar(
+        state, "SELECT COUNT(*) FROM actions WHERE action_type = ? AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')",
+        (brave.ACTION_TYPE,)))
+    apify_used = await _scalar(
+        state, "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE provider LIKE 'apify%' "
+        "AND strftime('%Y-%m', started_at) = strftime('%Y-%m', 'now')")
+    f_brave = int(getattr(cfg, "free_monthly_brave_searches", 1000))
+    f_nimble = int(getattr(cfg, "free_monthly_nimble_requests", 100))
+    f_apify = float(getattr(cfg, "free_monthly_apify_usd", 5.0))
+    n_used = nimble.usage().get("month_calls", 0)
+    return {
+        "daily_cap_usd": cap,
+        "brave": {"used": brave_used, "free": f_brave, "left": max(0, f_brave - brave_used), "unit": "searches"},
+        "nimble": {"used": n_used, "free": f_nimble, "left": max(0, f_nimble - n_used), "unit": "requests"},
+        "apify": {"used": round(apify_used, 2), "free": f_apify,
+                  "left": round(max(0.0, f_apify - apify_used), 2), "unit": "USD"},
+    }
+
+
+async def brave_allowed(state, config) -> bool:
+    """May one more Brave search run? Inside the free allowance always; above it
+    only while the day's paid spend is under the daily cap (0 means never)."""
+    st = (await free_status(state, config))["brave"]
+    if st["left"] > 0:
+        return True
+    cap = await daily_cap_usd(state, config)
+    price = float(getattr(getattr(config, "enrichment", None), "brave_cost_per_search_usd", 0.005))
+    if cap <= 0 or price <= 0:
+        return False
+    from sellbird.collectors import brave
+    today = await _scalar(state, "SELECT COUNT(*) FROM actions WHERE action_type = ? AND date(created_at) = date('now')",
+                          (brave.ACTION_TYPE,))
+    over_today = min(today, max(0, st["used"] - st["free"]) )
+    return (over_today + 1) * price <= cap
+
+
+async def apify_allowed(state, config, estimated_usd: float) -> str:
+    """"" when an Apify run of this estimated cost fits, else the reason it doesn't."""
+    st = (await free_status(state, config))
+    left = st["apify"]["left"]
+    if estimated_usd <= left:
+        return ""
+    cap = st["daily_cap_usd"]
+    if cap > 0 and estimated_usd - left <= cap:
+        return ""
+    return (f"This search would cost about ${estimated_usd:.2f} and the free Apify allowance has "
+            f"${left:.2f} left this month. Raise the daily limit in Set up to pay for the rest.")

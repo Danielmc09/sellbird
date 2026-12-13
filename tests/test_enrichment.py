@@ -56,14 +56,36 @@ async def _cap(tmp_path):
     s = StateManager(str(tmp_path / "t.db"))
     await s.init_db()
     cfg = type('C', (), {'enrichment': EnrichmentConfig()})()
-    assert await daily_cap_usd(s, cfg) == 2.0
+    assert await daily_cap_usd(s, cfg) == 0.0
     await s.set_setting("enrichment_daily_cap_usd", "5")
     assert await daily_cap_usd(s, cfg) == 5.0
 
 
 def test_cap_endpoint(client):
     r = client.get("/api/enrichment/settings")
-    assert r.status_code == 200 and r.json()["daily_cap_usd"] == 2.0
+    assert r.status_code == 200 and r.json()["daily_cap_usd"] == 0.0
     assert client.post("/api/enrichment/settings", json={"daily_cap_usd": 3}).json()["daily_cap_usd"] == 3
     assert client.post("/api/enrichment/settings", json={"daily_cap_usd": -1}).status_code == 400
     assert client.post("/api/enrichment/settings", json={"daily_cap_usd": "x"}).status_code == 400
+
+
+def test_brave_stops_at_free_allowance_unless_cap_is_raised(tmp_path):
+    asyncio.run(_brave(tmp_path))
+
+
+async def _brave(tmp_path):
+    from sellbird.config import EnrichmentConfig
+    from sellbird.enrichment import apify_allowed, brave_allowed, free_status
+    s = StateManager(str(tmp_path / "t.db"))
+    await s.init_db()
+    cfg = type("C", (), {"enrichment": EnrichmentConfig(free_monthly_brave_searches=2)})()
+    assert await brave_allowed(s, cfg)
+    for _ in range(2):
+        await s.log_action("brave_search", "scout", {"company_id": "x"})
+    assert (await free_status(s, cfg))["brave"]["left"] == 0
+    assert not await brave_allowed(s, cfg)
+    await s.set_setting("enrichment_daily_cap_usd", "1")
+    assert await brave_allowed(s, cfg)
+    await s.set_setting("enrichment_daily_cap_usd", "0")
+    assert "free Apify allowance" in await apify_allowed(s, cfg, 6.0)
+    assert await apify_allowed(s, cfg, 1.0) == ""
