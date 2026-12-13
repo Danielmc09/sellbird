@@ -2099,6 +2099,15 @@ async function loadTools() {
   if (!Array.isArray(tools)) return;
   const names = {sellbird: 'Sellbird', apify: 'Apify', nimble: 'Nimbleway', brave: 'Brave Search'};
   api('/api/enrichment/settings').then(d => {
+    const fr = document.getElementById('free-left');
+    if (fr && d && d.free) {
+      const q = (name, x, unit) => '<div><b>' + name + '</b>: ' + (unit === 'USD' ? '$' + x.left : x.left) + ' of ' +
+        (unit === 'USD' ? '$' + x.free : x.free) + ' free ' + (unit === 'USD' ? 'left this month' : unit + ' left this month') + '</div>';
+      fr.innerHTML = q('Apify', d.free.apify, 'USD') + q('Nimbleway', d.free.nimble, 'requests') +
+        q('Brave Search', d.free.brave, 'searches') +
+        '<div class="muted">' + (d.free.daily_cap_usd > 0 ? 'Above the free allowance Sellbird may spend up to $' + d.free.daily_cap_usd + ' a day.'
+          : 'Daily spending limit is $0: each tool stops when its free allowance is used up.') + '</div>';
+    }
     const f = document.getElementById('enrich-cap');
     if (f && d && typeof d.daily_cap_usd === 'number' && document.activeElement !== f) f.value = d.daily_cap_usd;
   });

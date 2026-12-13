@@ -1159,3 +1159,19 @@ Object.assign(window.I18N_ES, {
       (m) => m[1] + ' · ' + T(m[2]) + ': ' + T(m[3]) + (m[4] || '')],
   );
 })();
+
+// ── Free allowances (SPEC 08, phase 2) ──
+(function () {
+  const T = (x) => (window.translateText ? window.translateText(x) : x);
+  window.I18N_ES_PATTERNS.push(
+    [/^: (\$?[\d.]+) of (\$?[\d.]+) free (left|searches left|requests left) this month$/,
+      (m) => ': ' + m[1] + ' de ' + m[2] + ' ' + ({'left': 'gratis', 'searches left': 'búsquedas gratis', 'requests left': 'solicitudes gratis'})[m[3]] + ' disponibles este mes'],
+    [/^Above the free allowance Sellbird may spend up to \$([\d.]+) a day\.$/,
+      (m) => 'Por encima del cupo gratis, Sellbird puede gastar hasta $' + m[1] + ' al día.'],
+    [/^This search would cost about \$([\d.]+) and the free Apify allowance has \$([\d.]+) left this month\. Raise the daily limit in Set up to pay for the rest\.$/,
+      (m) => 'Esta búsqueda costaría unos $' + m[1] + ' y el cupo gratis de Apify tiene $' + m[2] + ' este mes. Sube el límite diario en Configuración para pagar el resto.'],
+  );
+})();
+Object.assign(window.I18N_ES, {
+  'Daily spending limit is $0: each tool stops when its free allowance is used up.': 'El límite diario de gasto es $0: cada herramienta se detiene cuando se agota su cupo gratis.',
+});
