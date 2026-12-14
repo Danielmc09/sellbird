@@ -1337,3 +1337,14 @@ Object.assign(window.I18N_ES, {
   "Controller: Example Co. Data policy: https://example.com/data": "Responsable: Mi Empresa S.A.S. Política de tratamiento de datos: https://mi-sitio.com/datos",
   "No logs yet. Start Sellbird to see activity.": "Aún no hay registros. Enciende Sellbird para ver su actividad.",
 });
+
+// People as a table, the board and the person's three-zone page.
+Object.assign(window.I18N_ES, {
+  "Board": "Tablero",
+  "Last move": "Último movimiento",
+  "No next step": "Sin próximo paso",
+  "No next step yet": "Aún sin próximo paso",
+  "Drag a card to another column to change a person's stage. Moving a stage sends nothing.": "Arrastra una tarjeta a otra columna para cambiar la etapa de la persona. Mover de etapa no envía nada.",
+});
+window.I18N_ES_PATTERNS.push(
+  [/^\+ (\d+) more\. Open the list to see them\.$/, (m) => '+ ' + m[1] + ' más. Abre la lista para verlas.']);

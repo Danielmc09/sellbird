@@ -107,7 +107,7 @@
       <div id="today-todo"></div>
     </section>
     <section class="sec" id="today-journey-sec" hidden>
-      <h2>Your path <span class="h-right"><button type="button" class="btn btn-ghost btn-sm" onclick="goTab('guide')">How it works</button> <button type="button" class="btn btn-ghost btn-sm" onclick="openWizard()">Open the guide</button> <span id="today-journey-count"></span></span></h2>
+      <h2>Your path <span class="h-right"><button type="button" class="btn btn-ghost btn-sm" onclick="goTab('companies')">Companies</button> <button type="button" class="btn btn-ghost btn-sm" onclick="goTab('guide')">How it works</button> <button type="button" class="btn btn-ghost btn-sm" onclick="openWizard()">Open the guide</button> <span id="today-journey-count"></span></span></h2>
       <div id="today-journey"></div>
     </section>
     <section class="sec" id="today-setup-sec" hidden>
@@ -427,6 +427,14 @@
   <div class="section-head"><div><h1 tabindex="-1">Companies</h1><p>Organizations Sellbird has researched, best fit first. Open one to see its people.</p></div>
     <div><button class="btn btn-secondary btn-sm" onclick="downloadCsv('/api/export/companies.csv', 'company-register.csv', this)"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export register</button></div></div>
   <div id="companies-list"></div>
+</div>
+
+<!-- Board: the same people, one column per stage -->
+<div id="board" class="section">
+  <div class="section-head">
+    <div><h1 tabindex="-1">People</h1><p>Drag a card to another column to change a person's stage. Moving a stage sends nothing.</p></div>
+  </div>
+  <div id="board-cols"></div>
 </div>
 
 <!-- Contacts -->
