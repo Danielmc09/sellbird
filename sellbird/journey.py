@@ -70,7 +70,7 @@ AFTER = {
     "name": "You move to the next step: connect your tools.",
     "ideal": "You move to the next step: pick a country and city and search for businesses.",
     "connect": "You move to the next step: say who your ideal customer is.",
-    "find": "Sellbird searches and reads each website. It takes a few minutes and you move on to step 3 by itself.",
+    "find": "Sellbird searches and reads each website. It takes a few minutes and you move on to step 5 by itself.",
     "review": "You move to sorting: the best fits come first.",
     "qualify": "Sellbird writes one draft per person and leaves them ready for you to approve.",
     "approve": "Approved emails are scheduled; you still need to connect the inbox so they can go out.",

@@ -5272,6 +5272,40 @@ async def set_signals_status(request: Request):
         return JSONResponse({"success": False, "message": str(e)}, status_code=500)
 
 
+@app.post("/api/signals/confirm-free")
+async def confirm_free_signals():
+    """Confirm every signal that costs nothing. Paid ones stay as they are."""
+    try:
+        from sellbird.signals import seed_signal_catalog
+
+        state = _state()
+        await state.init_db()
+        await seed_signal_catalog(state)
+        # Same rule as `sellbird signals --confirm free`: the cost note must
+        # START with free/included ("1 credit (free tiers available)" is not).
+        codes = [c["code"] for c in await state.get_signal_codes()
+                 if (c["cost_note"] or "").lower().startswith(("free", "included"))]
+        changed = 0
+        for code in codes:
+            if await state.set_signal_status(code, "confirmed"):
+                changed += 1
+        return {"success": True, "changed": changed}
+    except Exception as e:
+        return JSONResponse({"success": False, "message": str(e)}, status_code=500)
+
+
+@app.get("/api/journey/status")
+async def get_journey_status():
+    """What the guide needs to explain a stuck step: signals and the engine."""
+    state = _state()
+    await state.init_db()
+    rows = await query_db("SELECT COUNT(*) AS n FROM signal_codes WHERE status = 'confirmed'")
+    return {
+        "signals_confirmed": int(rows[0]["n"]) if rows else 0,
+        "engine_running": _check_sellbird_pid() is not None,
+    }
+
+
 COHORT_PAGE_SIZE = 50
 COHORT_MAX_PAGE_SIZE = 200
 

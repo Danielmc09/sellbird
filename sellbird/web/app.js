@@ -1184,6 +1184,7 @@ function journeyPanel(s) {
       '<select class="form-input" id="jn-market" onchange="journeyMarketChanged()"></select>' +
       '<label class="form-label" for="jn-city">City</label>' +
       '<select class="form-input" id="jn-city" onchange="journeyMarketChanged()"></select>' +
+      '<div id="jn-signals"></div>' +
       '<p class="muted step-note" id="jn-estimate">Loading countries...</p>' +
       '<div class="step-acts"><button type="button" class="btn btn-primary" id="jn-run" onclick="journeyRunTest()">Find 20 businesses (test)</button>' +
       '</div></div>';
@@ -1265,6 +1266,67 @@ async function journeyRunTest() {
   journeyWatch();
 }
 
+// What the last search did, in one plain sentence ("" when there is none).
+let _journeyLastMsg = null;
+function journeyReportText(r) {
+  if (!r || !r.provider) return null;
+  if (r.stopped === 'no confirmed signals') return {ok: false,
+    text: 'La búsqueda no empezó: aún no confirmaste ninguna señal. Pulsa «Confirmar señales gratis» y vuelve a buscar.'};
+  if (r.queries && !r.queries_succeeded) return {ok: false,
+    text: 'La búsqueda no pudo leer Apify (' + r.queries + ' intentos). Revisa que el token sea correcto y vuelve a intentar.'};
+  if (r.stopped) return {ok: false, text: 'La búsqueda se detuvo: ' + r.stopped + '.'};
+  const n = r.new_companies || 0, k = r.known_companies || 0;
+  return {ok: n + k > 0, text: n + k > 0
+    ? 'La búsqueda terminó: ' + n + ' empresas nuevas' + (k ? ' y ' + k + ' que ya tenías' : '') + '.'
+    : 'La búsqueda terminó sin encontrar empresas. Prueba con otra ciudad.'};
+}
+
+// Step 4: say what is missing before the button, and what the last search did after it.
+async function journeyFillStatus() {
+  const box = document.getElementById('jn-signals');
+  if (!box) return;
+  const st = await api('/api/journey/status');
+  const d = await api('/api/discover/providers');
+  let html = '';
+  if (st && !st.signals_confirmed) {
+    html += '<div class="rec"><p class="rec-line"><b>Antes de buscar:</b> Sellbird solo recolecta las señales que tú confirmas, ' +
+      'y todavía no confirmaste ninguna. Las gratis no cuestan nada.</p>' +
+      '<div class="btn-group"><button type="button" class="btn btn-secondary btn-sm" onclick="journeyConfirmFree()">Confirmar señales gratis</button></div></div>';
+  }
+  let msg = (d && !d.running) ? journeyReportText(d.last_report) : null;
+  // "Confirm signals first" is stale once they are confirmed.
+  if (msg && st && st.signals_confirmed && d.last_report.stopped === 'no confirmed signals') msg = null;
+  if (msg) html += '<p class="step-note" role="status"><b>Última búsqueda:</b> ' + escHtml(msg.text) + '</p>';
+  box.innerHTML = html;
+}
+
+async function journeyConfirmFree() {
+  const res = await api('/api/signals/confirm-free', {method: 'POST'});
+  if (res && res.success) { showToast('Señales gratis confirmadas (' + res.changed + ').', 'success'); loadSetupStatus(); }
+  else showToast((res && res.message) || 'No se pudieron confirmar las señales.', 'error');
+  journeyFillStatus();
+}
+
+// Step 7: when nothing is waiting, say why (stopped engine, Claude not signed in).
+async function journeyFillDrafts() {
+  const box = document.getElementById('jn-drafts');
+  if (!box) return;
+  const st = await api('/api/journey/status');
+  if (!st) return;
+  box.innerHTML = '<div class="rec"><p class="rec-line"><b>Motor:</b> ' + (st.engine_running ? 'en marcha' : 'detenido') + '. ' +
+    (st.engine_running
+      ? 'Si no aparecen borradores, revisa que Claude esté conectado: <code>docker compose -f docker-compose.crm.yml exec -it crm claude</code>.'
+      : 'Sellbird escribe los borradores solo cuando está en marcha y Claude está conectado.') + '</p>' +
+    (st.engine_running ? '' : '<div class="btn-group"><button type="button" class="btn btn-secondary btn-sm" onclick="journeyStartEngine()">Iniciar Sellbird</button></div>') +
+    '</div>';
+}
+
+async function journeyStartEngine() {
+  const res = await api('/api/sellbird/start', {method: 'POST'});
+  showToast((res && res.success) ? 'Sellbird en marcha.' : ((res && res.message) || 'No se pudo iniciar.'), (res && res.success) ? 'success' : 'error');
+  journeyFillDrafts();
+}
+
 // While a search runs, say so and look again every few seconds.
 function journeyWatch() {
   if (_journeyPoll) return;
@@ -1278,6 +1340,8 @@ function journeyWatch() {
       return;
     }
     clearInterval(_journeyPoll); _journeyPoll = null;
+    const msg = journeyReportText(d && d.last_report);
+    if (msg) { showToast(msg.text, msg.ok ? 'success' : 'error'); _journeyLastMsg = msg; }
     loadJourney(); loadSetupStatus();
   };
   _journeyPoll = setInterval(tick, 5000);
@@ -1416,7 +1480,8 @@ function renderWizard() {
     '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizSaveName()">Save and continue</button></div>';
   else if (s.id === 'connect' || s.id === 'find') main = journeyPanel(s);
   else if (s.id === 'review') main = '<div id="wiz-enrich">Cargando…</div>';
-  else main = '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizGo(\'' + s.tab + '\')">' + escHtml(s.action) + '</button></div>';
+  else main = (s.id === 'approve' ? '<div id="jn-drafts"></div>' : '') +
+    '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizGo(\'' + s.tab + '\')">' + escHtml(s.action) + '</button></div>';
   body.innerHTML = '<div class="wiz-card">' +
     '<p class="wiz-kicker">Step ' + (cur + 1) + ' of ' + steps.length + '</p>' +
     '<h1 id="wiz-title">' + escHtml(s.label) + '</h1>' +
@@ -1433,7 +1498,9 @@ function renderWizard() {
   Object.keys(typed).forEach(id => { const i = document.getElementById(id); if (i) i.value = typed[id]; });
   if (s.id === 'name') { const i = document.getElementById('wiz-company'); if (i) i.focus(); }
   if (s.id === 'review') renderWizEnrich();
+  if (s.id === 'approve') journeyFillDrafts();
   if (s.id === 'find') {
+    journeyFillStatus();
     journeyFillMarkets();
     api('/api/discover/providers').then(d => { if (d && d.running) journeyWatch(); });
   }
@@ -3087,7 +3154,7 @@ function renderDesk(items) {
       ? ' <span class="hint" style="margin-left:0">the first ' + items.length + ' of ' + _desk.total + '</span>' : '') +
     ' <span class="h-right">' + onlyYou() +
       (free && !_desk.paused ? '<button class="btn btn-primary btn-sm" onclick="outboxApproveAll()" ' +
-        'title="Emails Sellbird held are left for you to approve one by one">Approve all ' + free + '</button>' : '') +
+        'title="Emails Sellbird held are left for you to approve one by one">' + approveAllLabel(free) + '</button>' : '') +
     '</span></h2><div class="drafts">' + items.map(renderDraft).join('') + '</div>' +
     '<p class="w-f" style="margin:0;padding:10px 20px 12px;border-top:1px solid var(--line)">Keys: <kbd>J</kbd> <kbd>K</kbd> move, ' +
       '<kbd>A</kbd> approve, <kbd>E</kbd> edit, <kbd>R</kbd> skip.</p></section>';
@@ -3234,15 +3301,21 @@ function outboxCounts(pending) {
   outboxAnswer(pending);
   const approveAll = document.querySelector('#outbox-desk .sec > h2 .btn-primary');
   const free = approvable();
-  if (approveAll) { if (free) approveAll.textContent = 'Approve all ' + free; else approveAll.remove(); }
+  if (approveAll) { if (free) approveAll.textContent = approveAllLabel(free); else approveAll.remove(); }
 }
 
+function approveAllLabel(n) { return n === 1 ? 'Approve it' : 'Approve all ' + n; }
+
 function outboxAnswer(pending) {
-  setAnswer('outbox', pending ? toneBadge('warn', pending + ' waiting') : toneBadge('good', 'All approved'),
+  const stopped = !pending && _report && _report.engine_running === false;
+  setAnswer('outbox', pending ? toneBadge('warn', pending + ' waiting') :
+      stopped ? toneBadge('warn', 'No drafts yet') : toneBadge('good', 'All approved'),
     pending
       ? agentWho() + ' wrote ' + plural(pending, 'email', 'emails') + ' that ' + (pending === 1 ? 'is' : 'are') +
         ' waiting for you. Each one says why that person, so you can decide in a minute.'
-      : 'Nothing is waiting for you. ' + agentName() + ' adds drafts here as it writes them.',
+      : stopped
+        ? 'Aún no hay borradores: Sellbird está detenido, y es él quien los escribe. Inícialo en Configuración, Motor.'
+        : 'Nothing is waiting for you. ' + agentName() + ' adds drafts here as it writes them.',
     'Waiting for you');
 }
 
