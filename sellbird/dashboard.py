@@ -279,9 +279,11 @@ async def get_setup_status():
     checks.append({
         "id": "venv", "label": "Install Sellbird",
         # An installed app (pipx) has no checkout venv to make.
-        "done": (not is_checkout(PACKAGE_ROOT)) or (PACKAGE_ROOT / ".venv").is_dir(),
+        # Inside Docker everything is already installed: there is no venv to make.
+        "done": (not is_checkout(PACKAGE_ROOT)) or (PACKAGE_ROOT / ".venv").is_dir() or Path("/.dockerenv").exists(),
         "required": True,
-        "help": "Run: python3 -m venv .venv && source .venv/bin/activate && pip install -e .",
+        "help": "Everything runs in Docker, so there is nothing to install by hand. "
+                "Run: docker compose -f docker-compose.crm.yml up -d --build",
     })
 
     # 2. Env file
@@ -4838,6 +4840,26 @@ async def skip_journey_step(request: Request):
         cur.append(step)
     await state.set_setting(JOURNEY_SKIP_KEY, json.dumps(cur))
     await state.log_action("journey_skip", "dashboard", {"step": step})
+    return {"success": True}
+
+
+@app.post("/api/journey/unskip")
+async def unskip_journey_step(request: Request):
+    """Take a skipped step back: it is open again, and the guide asks for it."""
+    try:
+        step = str((await request.json())["step"])
+    except (ValueError, KeyError, TypeError):
+        return _refuse("Falta el paso que quieres reabrir.", 400)
+    state = _state()
+    await state.init_db()
+    try:
+        cur = json.loads(await state.get_setting(JOURNEY_SKIP_KEY) or "[]")
+    except Exception:
+        cur = []
+    if step in cur:
+        cur = [x for x in cur if x != step]
+        await state.set_setting(JOURNEY_SKIP_KEY, json.dumps(cur))
+        await state.log_action("journey_unskip", "dashboard", {"step": step})
     return {"success": True}
 
 

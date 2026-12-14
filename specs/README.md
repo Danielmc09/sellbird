@@ -12,6 +12,8 @@ Las specs originales (motor paralelo) están en `archive/` solo como historial.
 
 La 05 (onboarding de un solo camino) está hecha; la 06 (fuentes y registro de contactos para las entrevistas) es un borrador por validar.
 
+La 14 (navegación guiada y «Enviar mensaje» en tres pasos) está hecha.
+
 La 07 (guía «cómo funciona» dentro del panel) está hecha.
 
 La 08 (ciclo de enriquecimiento) está hecha salvo la fase 4 (campos de avatar). La 09 (calificación con evidencia) y la 11 (métricas del CRM) están hechas en lo básico. La 10 (redes sociales) es un borrador por aprobar. El inventario para renombrar la marca está en la 12 y espera el nombre.
