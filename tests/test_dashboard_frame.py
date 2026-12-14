@@ -60,7 +60,7 @@ def test_the_layout_sizes_to_its_own_frame():
     assert css.count("@container app (max-width") >= 8
     # Window-width rules are left only for the dialog, which lives outside the frame.
     window_rules = re.findall(r"@media \(max-width: \d+px\) \{ (\S+)", css)
-    assert set(window_rules) <= {".modal-stats", ".provider-picks"}
+    assert set(window_rules) <= {".modal-stats", ".provider-picks", ".sf-modal"}
     assert "#1D4ED8" not in css and "#244B62" in css   # Pale Harbor, not the old blue
 
 

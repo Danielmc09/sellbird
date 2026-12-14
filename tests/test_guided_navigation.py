@@ -75,7 +75,7 @@ def test_the_dock_restarts_a_place_and_a_person_is_never_where_it_returns_to():
 
 def test_the_person_page_has_its_own_back_button_and_the_three_step_flow():
     assert "Volver a Personas" in _fn("personHtml")
-    for name in ("Paso 1 · Revisa", "Paso 2 · ¿Por dónde", "Paso 3 · Envía por correo", "Paso 3 · Envía por WhatsApp",
+    for name in ("¿A quién le escribes?", "¿Por dónde le escribes?", "Envía por correo", "Envía por WhatsApp",
                  "Aprobar y enviar", "Ya lo envié"):
         assert name in APP, name
     # Nothing is sent from the flow itself: email goes through approval, WhatsApp is sent by the person.

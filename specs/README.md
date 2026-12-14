@@ -12,7 +12,7 @@ Las specs originales (motor paralelo) están en `archive/` solo como historial.
 
 La 05 (onboarding de un solo camino) está hecha; la 06 (fuentes y registro de contactos para las entrevistas) es un borrador por validar.
 
-La 14 (navegación guiada y «Enviar mensaje» en tres pasos) está hecha.
+La 14 (navegación guiada y «Enviar mensaje» en tres pasos) está hecha. La 15 pone «Enviar mensaje» en una ventana enfocada.
 
 La 07 (guía «cómo funciona» dentro del panel) está hecha.
 
