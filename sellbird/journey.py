@@ -81,7 +81,7 @@ AFTER = {
 # For each step, in plain Spanish: the ONE thing to do now, and the exact
 # condition that makes the step "done". The panel shows both on every step.
 TODO = {
-    "name": "Escribe el nombre de tu empresa y pulsa «Guardar y continuar».",
+    "name": "Escribe el nombre de tu empresa, tu nombre (el que firma los correos) y qué vendes, y pulsa «Guardar y continuar».",
     "connect": "Pega tu clave (token) de Apify y pulsa «Guardar y continuar».",
     "ideal": "Abre Tu empresa, escribe el sector y el cargo de quien decide, y guarda.",
     "find": "Elige el país y la ciudad, mira el costo estimado y pulsa «Buscar 20 negocios (prueba)».",
@@ -92,7 +92,7 @@ TODO = {
     "replies": "Abre Respuestas y contesta usando el borrador que Sellbird propone.",
 }
 DONE_WHEN = {
-    "name": "Termina cuando el nombre queda guardado.",
+    "name": "Termina cuando quedan guardados el nombre de tu empresa y lo que vendes.",
     "connect": "Termina cuando la clave de Apify queda guardada.",
     "ideal": "Termina cuando el sector de tu cliente ideal deja de ser el de ejemplo.",
     "find": "Termina cuando hay al menos una empresa encontrada.",
@@ -106,6 +106,10 @@ DONE_WHEN = {
 }
 # Steps a person may skip on purpose (the others are needed for the rest to work).
 SKIPPABLE = {"ideal", "find", "review", "qualify"}
+
+# Shown on step 5 when every site was tried and none could be read.
+NO_SITE_READ = ("No se pudo leer ningún sitio web. Revisa que las empresas tengan sitio y que "
+                "el servidor tenga internet; después pulsa «Enriquecer» otra vez.")
 
 # The mini-checklist of "Completar los datos": (label, the register's missing-label).
 CHECKLIST = [
@@ -121,11 +125,15 @@ def journey(stats: dict) -> list[dict]:
     n = lambda k: int(stats.get(k) or 0)  # noqa: E731
     companies = n("companies")
     done = {
-        "name": bool(stats.get("company_named")),
+        # The company name and what it sells (an absent count means "not asked").
+        "name": bool(stats.get("company_named")) and bool(stats.get("product_set", True)),
         "connect": bool(stats.get("tools_connected")) or companies > 0,
         "ideal": bool(stats.get("ideal_set")),
         "find": companies > 0,
-        "review": companies > 0 and n("unprofiled") == 0 and n("people_pending") == 0,
+        # Trying is not reading: with the count present, at least one site must
+        # really have been read, or the step stays open and says so.
+        "review": companies > 0 and n("unprofiled") == 0 and n("people_pending") == 0
+                  and ("sites_read" not in stats or n("sites_read") > 0),
         "qualify": n("prospects") > 0,
         "approve": (n("outbox_approved") + n("sent")) > 0 and n("outbox_pending") == 0,
         "send": n("sent") > 0,
@@ -158,6 +166,11 @@ def journey(stats: dict) -> list[dict]:
             missing = enrich.get("missing") or {}
             out[-1]["checklist"] = [{"label": lbl, "done": max(0, total - int(missing.get(key) or 0)),
                                      "total": total} for lbl, key in CHECKLIST]
+    for s in out:
+        if (s["id"] == "review" and s["state"] == "current" and companies > 0
+                and "sites_read" in stats and n("sites_read") == 0
+                and n("unprofiled") == 0 and n("people_pending") == 0):
+            s["text"] = NO_SITE_READ
     # Sending needs an inbox: say so on the send step when none is connected.
     for s in out:
         if s["id"] == "send" and s["state"] != "done" and not stats.get("email_connected"):

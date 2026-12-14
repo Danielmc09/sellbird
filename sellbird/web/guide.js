@@ -9,15 +9,16 @@ window.GUIDE = {
   ],
   // Resumen del ciclo completo, en palabras simples.
   cycle: [
-    ['Nombras tu empresa', 'Escribes el nombre de tu empresa: es el que ven las personas debajo de cada correo y Sellbird no arranca sin él.'],
-    ['Defines tu cliente ideal', 'Dices a quién le vendes: el sector y el cargo de quien decide. Con eso se mide cada empresa. Si eliges un país, se llena solo.'],
-    ['Buscas negocios', 'La herramienta encuentra inmobiliarias (o lo que busques) en Google Maps y guarda su sitio web, teléfono y datos. Un país y sus ciudades definen idioma, trato y reglas.'],
-    ['Completa los datos', 'Lee el sitio de cada negocio y, si no sale nadie, busca al dueño en internet y su correo, usando primero lo gratis y sin repetir lo ya hecho.'],
-    ['Ordena por Encaje', 'Cada empresa recibe una nota de 0 a 100 con una regla fija y gratis: sector, quien decide, cómo contactarla y señal de compra. Empiezas por las mejores. Aquí no interviene la IA.'],
-    ['Claude califica y escribe', 'Claude (tu suscripción) le da una nota de 1 a 100 a cada persona que encuentra, según tu cliente ideal, y redacta un correo corto y personal para cada una, más los seguimientos.'],
-    ['Tú apruebas', 'Nada sale sin que lo veas y lo apruebes en «Esperan por ti» (salvo que enciendas el piloto automático).'],
-    ['Se envía con cuidado', 'Con límite diario, horas tranquilas, pausas entre correos y sin escribirle a quien pidió que no.'],
-    ['Respuestas', 'Lee las respuestas, entiende si hay interés, objeción o baja, y te deja el siguiente paso listo.'],
+    // Los mismos nueve pasos, en el mismo orden y con el mismo nombre que «Tu camino» en Hoy.
+    ['Nombrar tu empresa', 'Escribes el nombre de tu empresa: es el que ven las personas debajo de cada correo y Sellbird no arranca sin él.'],
+    ['Conectar herramientas', 'Pegas tu clave de Apify (y la de Nimbleway, si la tienes) para que Sellbird pueda encontrar y leer negocios.'],
+    ['Definir tu cliente ideal', 'Dices a quién le vendes: el sector y el cargo de quien decide. Con eso se mide cada empresa. Si eliges un país, se llena solo.'],
+    ['Buscar empresas', 'La herramienta encuentra inmobiliarias (o lo que busques) en Google Maps y guarda su sitio web, teléfono y datos. Un país y sus ciudades definen idioma, trato y reglas. Es el único paso que puede costar dinero y siempre te muestra el costo antes.'],
+    ['Completar los datos', 'Lee el sitio de cada negocio y, si no sale nadie, busca al dueño en internet y su correo, usando primero lo gratis y sin repetir lo ya hecho.'],
+    ['Ordenar por Encaje', 'Cada empresa recibe una nota de 0 a 100 con una regla fija y gratis: sector, quien decide, cómo contactarla y señal de compra. Empiezas por las mejores. Después Claude (tu suscripción) califica a cada persona que encuentra y redacta un correo corto y personal, más los seguimientos.'],
+    ['Aprobar borradores', 'Nada sale sin que lo veas y lo apruebes en «Esperan por ti» (salvo que enciendas el piloto automático).'],
+    ['Enviar', 'Con un buzón conectado, los correos aprobados salen con límite diario, horas tranquilas, pausas entre correos y sin escribirle a quien pidió que no.'],
+    ['Atender respuestas', 'Lee las respuestas, entiende si hay interés, objeción o baja, y te deja el siguiente paso listo.'],
   ],
   topics: [
     {

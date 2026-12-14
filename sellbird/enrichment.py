@@ -204,6 +204,15 @@ def manual_notes(env, config, unprofiled: int, to_search: int, engine_running: b
     return notes
 
 
+async def _sites_read(state, run_id: str) -> int:
+    async with state._connect() as db:
+        async with db.execute(
+                "SELECT COUNT(DISTINCT company_id) FROM observations "
+                "WHERE collector = 'profile' AND run_id = ?", (run_id,)) as cur:
+            row = await cur.fetchone()
+    return int(row[0]) if row else 0
+
+
 async def run_manual(state, config, env, report: dict, batches: int = MANUAL_BATCHES) -> None:
     """Everything free the button can do now, without waiting for the engine's
     cycle: read the sites, then look for the person at each company that has no
@@ -215,8 +224,10 @@ async def run_manual(state, config, env, report: dict, batches: int = MANUAL_BAT
     report.update({"stage": "sites", "sites_read": 0, "companies_searched": 0, "people_found": 0})
     try:
         if await state.count_companies_needing_profile():
-            done, _obs, _ = await run_profile_stage(state, limit=200, config=config)
-            report["sites_read"] = done
+            done, _obs, run_id = await run_profile_stage(state, limit=200, config=config)
+            # Tried is not read: count the companies that really gave an observation.
+            report["sites_tried"] = done
+            report["sites_read"] = await _sites_read(state, run_id) if run_id else 0
         report["stage"] = "people"
         scout = Scout(Brain(state, config.brain), state, config, env)
         scout._queries_this_cycle = 0

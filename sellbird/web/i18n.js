@@ -148,11 +148,12 @@
       try {
         const r = await authFetch('/api/ui');
         if (r.ok) first = (await r.json()).language;
-      } catch { /* the page still works in English */ }
+      } catch { /* no answer from the server */ }
     }
+    if (!first) first = 'es';   // Spanish unless someone chose English
     observer.observe(document.body, {childList: true, subtree: true, characterData: true,
                                      attributes: true, attributeFilter: ATTRS});
-    window.setLanguage(first === 'es' ? 'es' : 'en');
+    window.setLanguage(first === 'en' ? 'en' : 'es');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

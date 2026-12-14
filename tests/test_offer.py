@@ -48,3 +48,15 @@ def test_saving_writes_the_offer_and_keeps_everything_else(tmp_path):
                                         "entry_ideas": ["a plan", "a mockup"]}
     assert data["persona"]["name"] == "Maya"
     assert (tmp_path / "sellbird.local.yaml.bak").read_text().startswith("persona:")
+
+
+def test_the_sender_email_can_be_saved_from_the_panel_and_must_look_like_one(tmp_path):
+    from sellbird.offer import save_company
+    f = tmp_path / "sellbird.yaml"
+    f.write_text("persona:\n  name: Alex\n  email: alex@yourcompany.com\n", encoding="utf-8")
+    saved = save_company(f, "persona", {"email": " Laura@Empresa.CO "})
+    assert saved["email"] == "laura@empresa.co"
+    assert yaml.safe_load(f.read_text())["persona"]["email"] == "laura@empresa.co"
+    for bad in ("sin-arroba", "a@b", "a b@c.co", "<x>@c.co"):
+        with pytest.raises(ValueError):
+            save_company(f, "persona", {"email": bad})

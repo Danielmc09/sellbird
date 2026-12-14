@@ -68,3 +68,20 @@ def test_failure_is_reported_not_swallowed(tmp_path):
         return rep
     rep = asyncio.run(go())
     assert rep["stage"] == "failed" and rep["error"]
+
+
+def test_sites_read_counts_real_reads_not_attempts(client, monkeypatch):
+    import sqlite3
+    _named(monkeypatch)
+    client.get("/api/signals")   # creates the database and seeds the signal vocabulary
+    db = sqlite3.connect(client.db_path)
+    db.execute("INSERT INTO companies (id, name, domain, source) VALUES ('c1','A','a.example','x')")
+    db.execute("INSERT INTO companies (id, name, domain, source) VALUES ('c2','B','b.example','x')")
+    db.execute("INSERT INTO observations (id, company_id, signal_code, collector, run_id) "
+               "VALUES ('o1','c1','SITE_EMAIL','profile','r1')")
+    db.commit()
+    db.close()
+    from sellbird.state import StateManager
+    st = StateManager(client.db_path)
+    assert asyncio.run(enrichment._sites_read(st, "r1")) == 1
+    assert asyncio.run(enrichment._sites_read(st, "other")) == 0
