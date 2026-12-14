@@ -1923,13 +1923,18 @@ async def get_usage():
 
 @app.get("/api/prospects")
 async def get_prospects():
-    rows = await query_db("SELECT * FROM prospects ORDER BY created_at DESC LIMIT 200")
+    rows = await query_db(
+        "SELECT p.*, c.name AS company_name FROM prospects p "
+        "LEFT JOIN companies c ON c.id = p.company_id ORDER BY p.created_at DESC LIMIT 200")
     # Someone whose opt-out was undone keeps a way to see what happened.
     undone = {r["pid"] for r in await query_db(
         "SELECT DISTINCT json_extract(details_json, '$.prospect_id') AS pid FROM actions "
         "WHERE action_type = 'opt_out_undone' AND json_valid(details_json)")}
     for r in rows:
         r["opt_out_undone"] = r.get("id") in undone
+        # A person added by hand may carry only the link to a company: show its name.
+        r["company"] = r.get("company") or r.pop("company_name", None) or ""
+        r.pop("company_name", None)
     return rows
 
 

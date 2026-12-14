@@ -426,10 +426,16 @@ function actionText(a) {
   return a.agent === 'main' ? 'Heartbeat: ' + text : text;
 }
 
-function emptyState(glyph, title, copy) {
+function emptyState(glyph, title, copy, actions) {
   return '<div class="empty"><div class="glyph">' + glyph + '</div>' +
     '<div class="title">' + title + '</div>' +
-    '<div class="copy">' + copy + '</div></div>';
+    '<div class="copy">' + copy + '</div>' +
+    (actions ? '<div class="empty-actions">' + actions + '</div>' : '') + '</div>';
+}
+
+// A button for an empty state: the one thing to do next.
+function goBtn(label, screen, primary) {
+  return '<button type="button" class="btn ' + (primary ? 'btn-primary' : 'btn-secondary') + '" onclick="goTab(' + jsq(screen) + ')">' + escHtml(label) + '</button>';
 }
 
 function offlineState() {
@@ -630,7 +636,7 @@ function renderScreenNav(id) {
   if (s.parent && id !== 'person') {
     html += '<button type="button" class="back" onclick="goBack(' + jsq(s.parent) + ')">' +
       '<svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg>' +
-      escHtml(own(PARENT_NAMES, s.parent) || 'Back') + '</button>';
+      '<span><span>Back to</span> ' + escHtml(own(PARENT_NAMES, s.parent) || '') + '</span></button>';
   }
   const views = Object.keys(SCREENS).filter(k => SCREENS[k].place === s.place && SCREENS[k].pill);
   if (views.length > 1 && s.pill) {
@@ -2985,7 +2991,7 @@ async function loadUsage() {
       '<div class="breakdown">' +
         '<span class="chip">calls</span>' +
         '<span class="chip">out <b>' + fmtTokens(p.output_tokens) + '</b></span>' +
-        '<span class="chip">in <b>' + fmtTokens(p.input_tokens) + '</b></span>' +
+        '<span class="chip">input <b>' + fmtTokens(p.input_tokens) + '</b></span>' +
         '<span class="chip">cached <b>' + fmtTokens(p.cache_read_tokens) + '</b></span>' +
       '</div></div>';
   };
@@ -3362,7 +3368,7 @@ function renderDraft(it) {
         (why.role ? ' ' + escHtml(why.role) + '.' : '') + '</div></div>' +
       (held ? '<div class="banner wait">' + icon('alert') + '<div><b>Sellbird held this instead of sending it</b>' +
         '<p>' + escHtml(held) + '. Read it first: text from a website or an email can try to steer what Sellbird writes.</p></div></div>' : '') +
-      '<p class="draft-to">To ' + escHtml(it.to_email) + ' · sends ' + escHtml(formatDate(it.send_at)) + '</p>' +
+      '<p class="draft-to"><span>To</span> ' + escHtml(it.to_email) + ' · <span>sends</span> ' + escHtml(formatDate(it.send_at)) + '</p>' +
       draft + (added ? '<div class="desk-footer" title="Added when it sends">' + escHtml(added) + '</div>' : '') +
       '<div class="draft-acts">' + acts + '</div>' +
     '</div></div></div></div></div>';
@@ -3572,8 +3578,8 @@ async function loadCompanies() {
   if (_gradeEst && _gradeEst.status && _gradeEst.status.running) pollGrading();
   if (!data.length) {
     el.innerHTML = emptyState(icon('companies'), 'No companies yet',
-      'Confirm your <b>Signals</b>, then <b>Find businesses</b>, both under Set up. ' +
-      'OpenStreetMap is free and needs no account.');
+      'Confirm your signals if you have not, then find businesses. OpenStreetMap is free and needs no account.',
+      goBtn('Find businesses', 'discover', true) + goBtn('Signals', 'signals'));
     return;
   }
   renderCompaniesPage(_companiesPage);
@@ -3928,7 +3934,7 @@ async function loadProspects() {
   loadInterviews();
   if (!data.length) {
     el.innerHTML = emptyState(icon('contacts'), 'No one here yet',
-      'Sellbird hasn\'t found any prospects. Once it\'s running, the Scout agent searches the web for people matching your ideal customer profile in <b>sellbird.yaml</b>.');
+      'Sellbird has not found anyone yet. Search for businesses and the people who run them appear here.', goBtn('Find businesses', 'discover', true));
     return;
   }
   if (!document.getElementById('contact-rows')) {
@@ -4084,7 +4090,7 @@ async function loadBoard() {
   if (pipe && !pipe.error) _pipeline = pipe;
   if (!_prospects.length) {
     el.innerHTML = '<div class="w">' + emptyState(icon('contacts'), 'No one here yet',
-      'Sellbird hasn\'t found any prospects. Once it\'s running, the Scout agent searches the web for people matching your ideal customer profile in <b>sellbird.yaml</b>.') + '</div>';
+      'Sellbird has not found anyone yet. Search for businesses and the people who run them appear here.', goBtn('Find businesses', 'discover', true)) + '</div>';
     return;
   }
   const names = stageNames();
@@ -4328,7 +4334,7 @@ async function loadCampaigns() {
   _campaigns = data;
   if (!data.length) {
     el.innerHTML = emptyState(icon('campaigns'), 'No campaigns yet',
-      'The Writer agent hasn\'t drafted any sequences. It kicks in automatically once Sellbird has scored prospects to write for.');
+      'Sellbird writes sequences once it has found and scored people to write to.', goBtn('See your route', 'today', true));
     return;
   }
   const pipe = await api('/api/pipeline');
@@ -4383,7 +4389,7 @@ async function loadCampaigns() {
       '<div class="campaign-title"><h3>' + escHtml(c.name || 'Untitled Campaign') + '</h3>' +
         '<button class="btn btn-ghost btn-sm" onclick="fbCampaign(' + i + ')">Feedback</button></div>' +
       '<div class="meta">' + badge(c.status) + '<span>' + pc + ' prospect' + (pc !== 1 ? 's' : '') + '</span>' +
-        '<span>' + (c.sequence || []).length + ' emails</span><span>Created ' + relTime(c.created_at) + '</span></div>' +
+        '<span>' + (c.sequence || []).length + ' emails</span><span><span>Created</span> ' + relTime(c.created_at) + '</span></div>' +
       campaignProgress(c) + '</div>' +
       '<div class="sequence">' +
       (stepsHtml || '<p class="muted" style="font-size:13px;padding-top:16px">No email steps in this campaign.</p>') + '</div></div>';
@@ -4414,7 +4420,7 @@ async function loadConversations() {
   _convos = data;
   if (!data.length) {
     el.innerHTML = emptyState(icon('conversations'), 'No conversations yet',
-      'No prospects have replied so far. When they do, the Handler agent classifies each reply and responds. Every thread shows up here.');
+      'Nobody has replied yet. When they do, each thread appears here and Sellbird drafts the answer for your approval.', goBtn('Go to Waiting for you', 'outbox', true));
     return;
   }
   // Open on "Needs you" only when something needs you.
@@ -5947,7 +5953,7 @@ function socialPost(p, mode) {
   return '<div class="row lead-row"><span class="who" aria-hidden="true">' + icon('pen') + '</span>' +
     '<div class="grow"><p class="t">' + escHtml(p.platform_label) + ' <span class="tag ' + tag[1] + '">' + tag[0] + '</span></p>' +
       '<p class="s">From ' + escHtml(p.playbook_name) + (p.drafted_by === 'agent' ? ' · drafted by your agent' : '') +
-        ' · ' + relTime(p.posted_at || p.approved_at || p.created_at) + ' · ' + p.body.length + (limit ? ' of ' + limit : '') + ' characters</p>' +
+        ' · ' + relTime(p.posted_at || p.approved_at || p.created_at) + ' · ' + (limit ? p.body.length + ' of ' + limit : p.body.length) + ' characters</p>' +
       (editing ? '<div class="form-group mention-edit"><label class="form-label" for="social-text">The post</label>' +
           '<textarea class="form-input" id="social-text" rows="6">' + escHtml(p.body) + '</textarea></div>'
         : '<div class="tb ' + (mode === 'waiting' ? 'draft ' : '') + 'lead-words">' + escHtml(p.body) + '</div>') +
@@ -6061,7 +6067,7 @@ async function loadTexts() {
                 rejected: 'Rejected', cancelled: 'Cancelled', sending: 'Sending'};
   const rest = (d.texts || []).filter(t => t.status !== 'pending_review').map(t =>
     '<div class="row"><span class="time">' + relTime(t.sent_at || t.created_at) + '</span>' +
-    '<div class="grow"><p class="t">' + (t.direction === 'in' ? 'From ' : 'To ') + textWho(t) + '</p>' +
+    '<div class="grow"><p class="t">' + '<span>' + (t.direction === 'in' ? 'From' : 'To') + '</span> ' + textWho(t) + '</p>' +
       '<p class="s">' + escHtml(t.body) + '</p>' +
       (t.error ? '<p class="s" style="color:var(--wait)">' + escHtml(t.error.charAt(0).toUpperCase() + t.error.slice(1)) + '.</p>' : '') + '</div>' +
     '<span class="tag ' + (tone[t.status] || '') + '">' + (word[t.status] || escHtml(t.status)) + '</span></div>').join('');
@@ -6091,7 +6097,7 @@ async function loadWhatsApp() {
       '<button class="btn btn-secondary btn-sm" onclick="waAct(' + jsq(m.id) + ',\'reject\')">Reject</button>' + onlyYou() + '</div></div>').join('');
   const recent = (d.messages || []).filter(m => m.status !== 'pending_review').slice(0, 30).map(m =>
     '<div class="row"><span class="time">' + relTime(m.sent_at || m.created_at) + '</span>' +
-    '<div class="grow"><p class="t">' + (m.direction === 'in' ? 'From ' : 'To ') +
+    '<div class="grow"><p class="t">' + '<span>' + (m.direction === 'in' ? 'From' : 'To') + '</span> ' +
       escHtml([m.first_name, m.last_name].filter(Boolean).join(' ') || m.phone) + '</p><p class="s">' + escHtml(m.body) + '</p>' +
       (m.error ? '<p class="s" style="color:var(--wait)">' + escHtml(m.error) + '</p>' : '') + '</div>' +
     '<span class="tag">' + escHtml(m.status) + '</span></div>').join('');
@@ -6529,11 +6535,16 @@ async function loadPerson() {
   const el = document.getElementById('person-body');
   if (!el) return;
   if (!_personId) { goTab('prospects'); return; }
-  const d = await api('/api/prospects/' + encodeURIComponent(_personId));
-  if (!d) { el.innerHTML = offlineState(); return; }
-  if (d.success === false || !d.person) {
-    el.innerHTML = '<div class="w">' + emptyState(icon('contacts'), 'No such person',
-      'They may have been removed. <button type="button" class="linklike" onclick="goTab(\'prospects\')">Back to People</button>') + '</div>';
+  let d = null, gone = false;
+  try {
+    const r = await authFetch('/api/prospects/' + encodeURIComponent(_personId));
+    if (await lockIfRefused(r)) return;
+    if (r.status === 404) gone = true; else if (r.ok) d = await r.json();
+  } catch { /* the server did not answer */ }
+  if (!d && !gone) { el.innerHTML = offlineState(); return; }
+  if (gone || d.success === false || !d.person) {
+    el.innerHTML = '<div class="w">' + emptyState(icon('contacts'), 'We cannot find this person',
+      'They may have been removed.', goBtn('Back to People', 'prospects', true)) + '</div>';
     return;
   }
   // Typing in the deal form survives a background refresh.
