@@ -107,3 +107,22 @@ def test_a_skipped_step_counts_as_done_but_only_if_it_may_be_skipped():
     base = {"company_named": True, "ideal_set": True, "tools_connected": True, "companies": 5, "unprofiled": 2}
     assert _states({**base, "skipped": ["review"]})["review"] == "done"
     assert _states({**base, "skipped": ["name"]})["review"] == "current"
+
+
+def test_review_is_not_done_when_no_site_was_really_read():
+    base = {"company_named": True, "ideal_set": True, "tools_connected": True, "companies": 5,
+            "unprofiled": 0, "people_pending": 0, "prospects": 3}
+    assert _states({**base, "sites_read": 0})["review"] == "current"
+    assert _states({**base, "sites_read": 0})["qualify"] == "todo"
+    assert _states({**base, "sites_read": 2})["review"] == "done"
+    text = next(s["text"] for s in journey({**base, "sites_read": 0}) if s["id"] == "review")
+    assert "No se pudo leer ningún sitio" in text
+    # The person may still skip it on purpose.
+    assert _states({**base, "sites_read": 0, "skipped": ["review"]})["review"] == "done"
+
+
+def test_step_one_also_needs_to_know_what_is_sold():
+    base = {"company_named": True}
+    assert _states({**base, "product_set": False})["name"] == "current"
+    assert _states({**base, "product_set": True})["name"] == "done"
+    assert _states(base)["name"] == "done"   # an absent count means "not asked"

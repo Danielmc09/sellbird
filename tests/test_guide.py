@@ -72,3 +72,16 @@ def test_every_screen_has_its_own_help_inside_the_screen():
     assert "toggleScreenHelp(" in js and 'id="screen-help-btn"' in js
     # the button no longer jumps to the global guide
     assert "onclick=\"openGuideFor(' + jsq(id) + ')\">Help for this screen" not in js
+
+
+def test_the_guide_and_the_path_in_today_are_the_same_nine_steps():
+    """One list, not two: same order and same name as «Tu camino» in Hoy."""
+    from sellbird.journey import STEPS
+
+    script = ("global.window={I18N_ES_PATTERNS:[]};for (const f of process.argv.slice(1)) require(f);"
+              "console.log(JSON.stringify(window.I18N_ES))")
+    es = json.loads(subprocess.run(
+        ["node", "-e", script] + [str(WEB / n) for n in ("i18n-es.js", "i18n-es-2.js", "i18n-es-3.js", "i18n-es-4.js")],
+        capture_output=True, text=True, check=True).stdout)
+    path = [es[label] for _id, label, *_ in STEPS]
+    assert [name for name, _text in _guide()["cycle"]] == path

@@ -170,7 +170,7 @@ PROPOSED_KEY = "offer_proposed"
 EDITABLE = {
     "product": {"name": str, "description": str, "pricing": str, "key_benefits": list,
                 "objection_responses": dict},
-    "persona": {"name": str, "role": str, "company": str, "tone": str},
+    "persona": {"name": str, "role": str, "company": str, "tone": str, "email": str},
     "icp": {"industries": list, "titles": list, "company_size": str, "geography": list},
     "offer": {"entry": str, "booking_url": str},
     # CAN-SPAM's two lines under every cold email.
@@ -246,6 +246,12 @@ def save_company(config_file: Path, section: str, fields: dict) -> dict:
     for key in ("name", "description"):
         if section == "product" and key in cleaned and not cleaned[key]:
             raise ValueError(f"the product {key} can't be empty")
+    if section == "persona" and cleaned.get("email") is not None:
+        import re
+        address = " ".join(str(cleaned["email"]).split()).lower()
+        if address and not re.fullmatch(r"[^@\s<>\"]{1,64}@[^@\s<>\"]{1,255}\.[^@\s<>\"]{2,}", address):
+            raise ValueError("the sender email must look like nombre@empresa.com")
+        cleaned["email"] = address
     raw = read_user_text(config_file)
     data = yaml.safe_load(raw) or {}
     if section == "offer":

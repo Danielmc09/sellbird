@@ -121,8 +121,16 @@ def test_companies_carry_reach_fields(env, client):
     assert detail["whatsapp"] == "+573001234567"
 
 
+def test_ui_language_is_spanish_unless_someone_chose_english(client, monkeypatch):
+    from sellbird.config import WriterConfig
+    for writer, want in ((WriterConfig(), "es"), (WriterConfig(language="en"), "en"),
+                         (WriterConfig(language="es"), "es")):
+        cfg = SimpleNamespace(**{**CONFIG.__dict__, "writer": writer})
+        monkeypatch.setattr(sellbird_config, "load_config", lambda *a, _c=cfg, **k: _c)
+        assert client.get("/api/ui").json() == {"language": want}
+
+
 def test_ui_language_comes_from_writer_language(client, monkeypatch):
-    assert client.get("/api/ui").json() == {"language": "en"}
     cfg = SimpleNamespace(**{**CONFIG.__dict__, "writer": SimpleNamespace(language="es")})
     monkeypatch.setattr(sellbird_config, "load_config", lambda *a, **k: cfg)
     assert client.get("/api/ui").json() == {"language": "es"}

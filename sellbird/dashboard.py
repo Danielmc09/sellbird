@@ -1351,11 +1351,15 @@ async def test_smtp(request: Request):
 
 @app.get("/api/ui")
 async def get_ui():
-    """The dashboard's default language, from writer.language."""
-    lang = "en"
+    """The dashboard's default language: writer.language when someone set it,
+    Spanish when nobody did (this panel is made for Spanish-speaking teams)."""
+    lang = "es"
     try:
         from sellbird.config import load_config
-        lang = getattr(load_config().writer, "language", "en") or "en"
+        writer = load_config().writer
+        explicit = getattr(writer, "model_fields_set", None)
+        if explicit is None or "language" in explicit:   # a plain object, or set on purpose
+            lang = getattr(writer, "language", "es") or "es"
     except Exception as e:
         logger.warning(f"UI language unavailable: {e}")
     return {"language": "es" if str(lang).lower().startswith("es") else "en"}
@@ -4491,7 +4495,8 @@ async def start_discovery(request: Request):
     global _discovery_task, _discovery_report
 
     if _discovery_task and not _discovery_task.done():
-        return JSONResponse({"success": False, "message": "a run is already going"},
+        return JSONResponse({"success": False,
+                             "message": "Ya hay una búsqueda en marcha. Espera a que termine."},
                             status_code=409)
     try:
         from sellbird.collectors.discover import PROVIDERS
@@ -4502,7 +4507,7 @@ async def start_discovery(request: Request):
         provider = body.get("provider") or ""
         if provider not in PROVIDERS:
             return JSONResponse({"success": False,
-                                 "message": f"unknown provider {provider!r}"},
+                                 "message": f"Fuente de búsqueda desconocida: {provider!r}."},
                                 status_code=400)
 
         config = load_config()
@@ -4535,7 +4540,7 @@ async def start_discovery(request: Request):
                 }
             except Exception as exc:
                 logger.exception("discovery run failed")
-                _discovery_report = {"errors": [str(exc)], "stopped": "failed"}
+                _discovery_report = {"provider": provider, "errors": [str(exc)], "stopped": "failed"}
 
         _discovery_report = None
         _discovery_task = asyncio.create_task(_go())
@@ -4859,9 +4864,13 @@ async def get_journey():
                      for c in (setup.get("checks", []) if isinstance(setup, dict) else []))
     ideal_set = False
     company_named = True
+    product_set = True
     try:
         from sellbird.config import load_config
+        from sellbird.examples import real
         company_named = _company_named(load_config())
+        _product = load_config().product
+        product_set = bool(real(_product.name) and real(_product.description))
         icp = load_config().icp
         # Still the template's "SaaS / marketing" customer means it was never filled in.
         ideal_set = bool(icp.industries) and {i.lower() for i in icp.industries} != {"saas", "marketing agency"}
@@ -4885,10 +4894,13 @@ async def get_journey():
     stats = {
         "skipped": skipped, "enrich": enrich,
         "people_pending": len(await state.companies_needing_prospects(limit=500, stale_days=1)),
-        "ideal_set": ideal_set, "company_named": company_named,
+        "ideal_set": ideal_set, "company_named": company_named, "product_set": product_set,
         "tools_connected": on("APIFY_TOKEN"),
         "companies": await count("SELECT COUNT(*) AS n FROM companies"),
         "unprofiled": await state.count_companies_needing_profile(),
+        # Sites actually read (a profile observation exists), not merely tried.
+        "sites_read": await count(
+            "SELECT COUNT(DISTINCT company_id) AS n FROM observations WHERE collector = 'profile'"),
         "signals_confirmed": await count(
             "SELECT COUNT(*) AS n FROM signal_codes WHERE status = 'confirmed'"),
         "prospects": sum(counts.values()),

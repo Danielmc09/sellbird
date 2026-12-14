@@ -1252,7 +1252,7 @@ async function journeyRunTest() {
     body: JSON.stringify({code, cities: [city]}),
   });
   if (!applied || !applied.success) {
-    showToast((applied && applied.message) || 'Could not apply the country.', 'error');
+    journeyStartFailed((applied && applied.message) || 'No se pudo aplicar el país. Recarga el panel e inténtalo de nuevo.');
     if (btn) { btn.disabled = false; btn.textContent = 'Find 20 businesses (test)'; }
     return;
   }
@@ -1261,18 +1261,29 @@ async function journeyRunTest() {
     body: JSON.stringify({provider: 'apify_maps', cities: [city], limit: 20, depth: 30, max_spend: 1}),
   });
   if (!run || !run.success) {
-    showToast((run && run.message) || 'Could not start the search.', 'error');
+    journeyStartFailed((run && run.message) || 'La búsqueda no empezó: el panel no respondió. Recarga con Ctrl+Shift+R e inténtalo de nuevo.');
     if (btn) { btn.disabled = false; btn.textContent = 'Find 20 businesses (test)'; }
     return;
   }
+  _journeyStartError = null;
   showToast('Search started. This takes a few minutes.', 'success');
   journeyWatch();
+}
+
+// The search could not even start: say why, in the page and not only in a toast.
+let _journeyStartError = null;
+function journeyStartFailed(text) {
+  _journeyStartError = text;
+  showToast(text, 'error');
+  journeyFillStatus();
 }
 
 // What the last search did, in one plain sentence ("" when there is none).
 let _journeyLastMsg = null;
 function journeyReportText(r) {
   if (!r || !r.provider) return null;
+  if (r.stopped === 'failed') return {ok: false,
+    text: 'La búsqueda falló: ' + String((r.errors || [])[0] || 'error desconocido').slice(0, 200) + '. Revisa la clave de Apify y vuelve a intentar.'};
   if (r.stopped === 'no confirmed signals') return {ok: false,
     text: 'La búsqueda no empezó: aún no confirmaste ninguna señal. Pulsa «Confirmar señales gratis» y vuelve a buscar.'};
   if (r.queries && !r.queries_succeeded) return {ok: false,
@@ -1299,7 +1310,8 @@ async function journeyFillStatus() {
   let msg = (d && !d.running) ? journeyReportText(d.last_report) : null;
   // "Confirm signals first" is stale once they are confirmed.
   if (msg && st && st.signals_confirmed && d.last_report.stopped === 'no confirmed signals') msg = null;
-  if (msg) html += '<p class="step-note" role="status"><b>Última búsqueda:</b> ' + escHtml(msg.text) + '</p>';
+  if (_journeyStartError) html += '<p class="step-note" role="alert"><b>No se pudo buscar:</b> ' + escHtml(_journeyStartError) + '</p>';
+  else if (msg) html += '<p class="step-note" role="status"><b>Última búsqueda:</b> ' + escHtml(msg.text) + '</p>';
   box.innerHTML = html;
 }
 
@@ -1455,8 +1467,121 @@ async function saveCompanyName(inputId) {
   return false;
 }
 
+// Step 1 asks four plain things: the company, who signs, and what is sold.
+function wizNameForm() {
+  const f = (id, label, hint, extra) => '<div class="form-group"><label class="form-label" for="' + id + '">' + label + '</label>' +
+    '<input class="form-input" id="' + id + '" maxlength="' + (extra || 160) + '" autocomplete="off"' +
+    ' onkeydown="if(event.key===\'Enter\')wizSaveName()">' + (hint ? '<p class="muted step-note">' + hint + '</p>' : '') + '</div>';
+  return f('wiz-company', 'Nombre de tu empresa', 'Es el que ven las personas debajo de cada correo.', 120) +
+    f('wiz-person', 'Tu nombre', 'Quien firma y envía los correos, por ejemplo «Laura Gómez».', 100) +
+    f('wiz-product', '¿Qué vendes?', 'El nombre corto de tu producto o servicio, por ejemplo «Agente de WhatsApp con IA».', 120) +
+    f('wiz-product-desc', 'Descríbelo en una frase', 'Para quién es y qué problema resuelve. Con esto Claude escribe los correos.', 400) +
+    '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizSaveName()">Guardar y continuar</button></div>';
+}
+
+// Show what is already saved, but never the template's sample text.
+async function wizFillName() {
+  const d = await api('/api/company');
+  if (!d || !d.persona) return;
+  const put = (id, v) => {
+    const el = document.getElementById(id);
+    if (el && !el.value && v && !CO_EXAMPLE_RE.test(String(v).trim())) el.value = v;
+  };
+  put('wiz-company', d.persona.company);
+  if (String(d.persona.name || '').trim() !== 'Alex') put('wiz-person', d.persona.name);
+  put('wiz-product', (d.product || {}).name);
+  put('wiz-product-desc', (d.product || {}).description);
+}
+
 async function wizSaveName() {
-  if (await saveCompanyName('wiz-company')) { showToast('Saved.', 'success'); loadJourney(); }
+  const val = id => ((document.getElementById(id) || {}).value || '').trim();
+  const fields = [['wiz-company', 'el nombre de tu empresa'], ['wiz-person', 'tu nombre'],
+                  ['wiz-product', 'qué vendes'], ['wiz-product-desc', 'una frase que lo describa']];
+  for (const [id, what] of fields) {
+    if (!val(id)) { showToast('Falta ' + what + '.', 'error'); const el = document.getElementById(id); if (el) el.focus(); return; }
+  }
+  const post = (section, f) => api('/api/company', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                    body: JSON.stringify({section, fields: f})});
+  let r = await post('persona', {company: val('wiz-company'), name: val('wiz-person')});
+  if (r && r.success) r = await post('product', {name: val('wiz-product'), description: val('wiz-product-desc')});
+  if (r && r.success) { showToast('Guardado.', 'success'); loadJourney(); }
+  else showToast((r && r.message) || 'No se pudo guardar. Recarga el panel e inténtalo de nuevo.', 'error');
+}
+
+// Step 8: connect the mailbox the emails go out from, in one small form.
+function journeyMailForm() {
+  return '<div class="step-form" id="jn-mail">' +
+    '<label class="form-label" for="jn-mail-kind">¿Qué correo usas?</label>' +
+    '<select class="form-input" id="jn-mail-kind" onchange="journeyMailPick()"><option value="">Elige el tuyo…</option></select>' +
+    '<p class="muted step-note" id="jn-mail-help"></p>' +
+    '<label class="form-label" for="jn-mail-addr">Tu correo (desde el que se envía)</label>' +
+    '<input class="form-input" id="jn-mail-addr" type="email" maxlength="254" autocomplete="off" placeholder="laura@tuempresa.com">' +
+    '<label class="form-label" for="jn-mail-name">Nombre que verá quien recibe</label>' +
+    '<input class="form-input" id="jn-mail-name" maxlength="100" autocomplete="off">' +
+    '<label class="form-label" for="jn-mail-pass">Contraseña de aplicación</label>' +
+    '<input class="form-input" id="jn-mail-pass" type="password" autocomplete="off">' +
+    '<div id="jn-mail-hosts" hidden>' +
+    '<label class="form-label" for="jn-mail-smtp">Servidor de envío (SMTP)</label><input class="form-input" id="jn-mail-smtp" maxlength="200" placeholder="smtp.tuproveedor.com">' +
+    '<label class="form-label" for="jn-mail-imap">Servidor de lectura (IMAP)</label><input class="form-input" id="jn-mail-imap" maxlength="200" placeholder="imap.tuproveedor.com"></div>' +
+    '<div class="step-acts"><button type="button" class="btn btn-primary" id="jn-mail-go" onclick="journeyMailConnect()">Conectar y probar</button></div>' +
+    '<div id="jn-mail-result" role="status"></div>' +
+    '<p class="muted step-note">La contraseña se guarda cifrada en tu computador y no se vuelve a mostrar. Probar no envía ningún correo.</p></div>';
+}
+
+async function journeyMailInit() {
+  const sel = document.getElementById('jn-mail-kind');
+  if (!sel) return;
+  if (!Array.isArray(_mailPresets)) _mailPresets = await api('/api/mail-presets');
+  if (Array.isArray(_mailPresets) && sel.options.length < 2) {
+    _mailPresets.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+  }
+  if (_jnMailKind) { sel.value = _jnMailKind; journeyMailPick(); }
+  const d = await api('/api/company');
+  const addr = document.getElementById('jn-mail-addr'), nm = document.getElementById('jn-mail-name');
+  if (d && d.persona) {
+    if (nm && !nm.value && String(d.persona.name || '').trim() !== 'Alex') nm.value = d.persona.name || '';
+    if (addr && !addr.value && d.persona.email && !CO_EXAMPLE_RE.test(d.persona.email)) addr.value = d.persona.email;
+  }
+}
+
+let _jnMailKind = '';   // survives the step being redrawn
+function journeyMailPick() {
+  _jnMailKind = document.getElementById('jn-mail-kind').value;
+  const p = (_mailPresets || []).find(x => x.id === _jnMailKind);
+  const help = document.getElementById('jn-mail-help'), hosts = document.getElementById('jn-mail-hosts');
+  if (help) help.textContent = p ? p.help : '';
+  if (hosts) hosts.hidden = !(p && !p.smtp_host);
+}
+
+async function journeyMailConnect() {
+  const val = id => ((document.getElementById(id) || {}).value || '').trim();
+  const out = document.getElementById('jn-mail-result');
+  const show = (ok, text) => { if (out) out.innerHTML = '<p class="step-note" role="' + (ok ? 'status' : 'alert') + '"><b>' +
+    (ok ? 'Listo:' : 'No se pudo:') + '</b> ' + escHtml(text) + '</p>'; };
+  const p = (_mailPresets || []).find(x => x.id === val('jn-mail-kind'));
+  if (!p) return show(false, 'elige primero qué correo usas.');
+  const address = val('jn-mail-addr');
+  if (!address.includes('@')) return show(false, 'escribe tu correo completo.');
+  const password = (document.getElementById('jn-mail-pass') || {}).value || '';
+  if (!password) return show(false, 'escribe la contraseña de aplicación.');
+  const smtp = p.smtp_host || val('jn-mail-smtp'), imap = p.imap_host || val('jn-mail-imap');
+  if (!smtp || !imap) return show(false, 'escribe los servidores de envío y de lectura.');
+  const btn = document.getElementById('jn-mail-go');
+  if (btn) { btn.disabled = true; btn.textContent = 'Conectando…'; }
+  const r = await api('/api/inboxes/connect/smtp', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({address, name: val('jn-mail-name'), password, smtp_host: smtp, smtp_port: p.smtp_port,
+                          imap_host: imap, imap_port: p.imap_port})});
+  if (btn) { btn.disabled = false; btn.textContent = 'Conectar y probar'; }
+  if (!r) return show(false, 'el panel no respondió. Recarga con Ctrl+Shift+R e inténtalo de nuevo.');
+  if (!r.success) return show(false, r.message || 'revisa los datos e inténtalo de nuevo.');
+  // The address that signs the emails is the one just connected.
+  const fields = {email: address}; if (val('jn-mail-name')) fields.name = val('jn-mail-name');
+  await api('/api/company', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                             body: JSON.stringify({section: 'persona', fields})});
+  document.getElementById('jn-mail-pass').value = '';
+  show(!!r.test_ok, r.test_ok ? 'el buzón ' + address + ' quedó conectado y la prueba de acceso funcionó.'
+    : 'el buzón quedó guardado pero la prueba falló: ' + (r.test_detail || 'revisa la contraseña de aplicación') + '.');
+  loadJourney(); loadSetupStatus();
 }
 
 function renderWizard() {
@@ -1478,11 +1603,10 @@ function renderWizard() {
   }
   const s = steps[cur];
   let main;
-  if (s.id === 'name') main = '<div class="form-group"><label class="form-label" for="wiz-company">Company name</label>' +
-    '<input class="form-input" id="wiz-company" maxlength="120" autocomplete="organization" onkeydown="if(event.key===\'Enter\')wizSaveName()"></div>' +
-    '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizSaveName()">Save and continue</button></div>';
+  if (s.id === 'name') main = wizNameForm();
   else if (s.id === 'connect' || s.id === 'find') main = journeyPanel(s);
   else if (s.id === 'review') main = '<div id="wiz-enrich">Cargando…</div>';
+  else if (s.id === 'send') main = journeyMailForm();
   else main = (s.id === 'approve' ? '<div id="jn-drafts"></div>' : '') +
     '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizGo(\'' + s.tab + '\')">' + escHtml(s.action) + '</button></div>';
   body.innerHTML = '<div class="wiz-card">' +
@@ -1499,7 +1623,8 @@ function renderWizard() {
     (s.skippable ? '<p class="wiz-skip"><button type="button" class="btn btn-ghost btn-sm" onclick="wizSkip(\'' + s.id +
       '\')">Saltar este paso</button> <span class="muted">Puedes volver a él cuando quieras.</span></p>' : '') + '</div>';
   Object.keys(typed).forEach(id => { const i = document.getElementById(id); if (i) i.value = typed[id]; });
-  if (s.id === 'name') { const i = document.getElementById('wiz-company'); if (i) i.focus(); }
+  if (s.id === 'name') { wizFillName(); const i = document.getElementById('wiz-company'); if (i) i.focus(); }
+  if (s.id === 'send') journeyMailInit();
   if (s.id === 'review') renderWizEnrich();
   if (s.id === 'approve') journeyFillDrafts();
   if (s.id === 'find') {
@@ -1926,9 +2051,11 @@ async function pollEnrich() {
   if (rep.companies_searched != null) parts.push(rep.companies_searched + ' empresas revisadas');
   if (rep.people_found != null) parts.push(rep.people_found + ' personas encontradas');
   const done = rep.stage === 'done', failed = rep.stage === 'failed';
+  const none = done && rep.sites_tried > 0 && !rep.sites_read;
+  if (none) parts.push('No se pudo leer ningún sitio: revisa que tengan página web y que el servidor tenga internet');
   _enrichShown = {
-    kind: failed ? 'error' : 'ok',
-    title: failed ? 'El enriquecimiento falló' : done ? 'Enriquecimiento terminado' : 'Enriqueciendo…',
+    kind: (failed || none) ? 'error' : 'ok',
+    title: failed ? 'El enriquecimiento falló' : none ? 'Terminó, pero no se leyó ningún sitio' : done ? 'Enriquecimiento terminado' : 'Enriqueciendo…',
     line: failed ? (rep.error || 'Error desconocido.') : parts.join(' · '),
     notes: rep.notes || [],
   };
