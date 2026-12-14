@@ -546,11 +546,11 @@ Object.assign(window.I18N_ES, {
     return null;
   }
   window.I18N_ES_PATTERNS.push(
-    [/^(.+?) ((?:found|wrote|sent) .+) in the last day\.$/, (m) => {
+    [/^(?:(.+?) )?((?:found|wrote|sent) .+) in the last day\.$/, (m) => {
       const parts = m[2].split(/, | and /).map(didPart);
       if (parts.some((x) => x === null)) return null;
       const last = parts.pop();
-      return m[1] + ' ' + (parts.length ? parts.join(', ') + ' y ' : '') + last + ' en el último día.';
+      return (m[1] ? m[1] + ' ' : '') + (parts.length ? parts.join(', ') + ' y ' : '') + last + ' en el último día.';
     }],
     [/^(.+?) is working; nothing new since yesterday\.$/, (m) => m[1] + ' está trabajando; nada nuevo desde ayer.'],
     [/^(\d+) is talking to you\.$/, (m) => m[1] + ' está hablando contigo.'],

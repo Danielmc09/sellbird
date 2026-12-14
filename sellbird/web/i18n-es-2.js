@@ -321,7 +321,7 @@ Object.assign(window.I18N_ES, {
   "This is when approved emails start to go out, a few at a time and within limits.": "Es el momento en que los correos aprobados empiezan a salir, poco a poco y con límites.",
   "This is where conversations and meetings show up.": "Aquí es donde aparecen las conversaciones y las reuniones.",
   "You move to step 2: pick a country and city and search for businesses.": "Pasas al paso 2: elegir país y ciudad y buscar negocios.",
-  "Sellbird searches and reads each website. It takes a few minutes and you move on to step 3 by itself.": "Sellbird busca y lee cada sitio web. Tarda unos minutos y pasas solo al paso 3.",
+  "Sellbird searches and reads each website. It takes a few minutes and you move on to step 5 by itself.": "Sellbird busca y lee cada sitio web. Tarda unos minutos y pasas solo al paso 5.",
   "You move to qualifying: choosing which signals make a good prospect.": "Pasas a calificar: elegir qué señales hacen a un buen prospecto.",
   "Sellbird writes one draft per person and leaves them ready for you to approve.": "Sellbird escribe un borrador por persona y te los deja listos para aprobar.",
   "Approved emails are scheduled; you still need to connect the inbox so they can go out.": "Los aprobados quedan programados; falta conectar el buzón para que salgan.",

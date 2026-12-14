@@ -577,3 +577,18 @@ async def test_reseeding_writes_only_what_changed(tmp_path, monkeypatch):
     assert writes == [code]
     row = next(r for r in await state.get_signal_codes() if r["code"] == code)
     assert (row["label"], row["status"]) == ("A new label", "confirmed")
+
+
+def test_confirm_free_confirms_only_signals_that_cost_nothing(client):
+    """The guide's one-click: free signals on, paid ones left for the user."""
+    before = client.get("/api/journey/status").json()
+    assert before["signals_confirmed"] == 0
+    r = client.post("/api/signals/confirm-free")
+    assert r.status_code == 200 and r.json()["success"] and r.json()["changed"] > 0
+    data = client.get("/api/signals").json()
+    sigs = [x for g in data["groups"] for x in g["signals"]]
+    for sig in sigs:
+        free = (sig["cost_note"] or "").lower().startswith(("free", "included"))
+        assert (sig["status"] == "confirmed") == free, sig["code"]
+    assert any(x["status"] != "confirmed" for x in sigs)  # something paid stays off
+    assert client.get("/api/journey/status").json()["signals_confirmed"] == r.json()["changed"]
