@@ -547,10 +547,13 @@ Object.assign(window.I18N_ES, {
   }
   window.I18N_ES_PATTERNS.push(
     [/^(?:(.+?) )?((?:found|wrote|sent) .+) in the last day\.$/, (m) => {
-      const parts = m[2].split(/, | and /).map(didPart);
+      // Sin nombre delante, el grupo lazy se come "found 1 person and": se reúne todo y se traduce completo.
+      const named = m[1] && !/^(?:found|wrote|sent) /.test(m[1]);
+      const body = named ? m[2] : (m[1] ? m[1] + ' ' : '') + m[2];
+      const parts = body.split(/, | and /).map(didPart);
       if (parts.some((x) => x === null)) return null;
       const last = parts.pop();
-      return (m[1] ? m[1] + ' ' : '') + (parts.length ? parts.join(', ') + ' y ' : '') + last + ' en el último día.';
+      return (named ? m[1] + ' ' : '') + (parts.length ? parts.join(', ') + ' y ' : '') + last + ' en el último día.';
     }],
     [/^(.+?) is working; nothing new since yesterday\.$/, (m) => m[1] + ' está trabajando; nada nuevo desde ayer.'],
     [/^(\d+) is talking to you\.$/, (m) => m[1] + ' está hablando contigo.'],
@@ -679,7 +682,7 @@ Object.assign(window.I18N_ES, {
   P.push(
     [/^Why (.+):$/, (m) => 'Por qué ' + m[1] + ':'],
     [/^watching "(.+)"$/, (m) => 'vigilando "' + m[1] + '"'],
-    [/^found (.+)$/, (m) => { const t = window.translateText(m[1]); return t === m[1] ? null : 'encontrada ' + t; }],
+    [/^found (?!\d+ (?:person|people)\b)(.+)$/, (m) => { const t = window.translateText(m[1]); return t === m[1] ? null : 'encontrada ' + t; }],
     [/^From (\S+)$/, (m) => 'De ' + m[1]],
     [/^drafted by your agent$/, () => 'redactada por tu agente'],
     [/^drafted by you$/, () => 'redactada por ti'],
@@ -1362,4 +1365,23 @@ Object.assign(window.I18N_ES, {
   "Enviar mensaje": "Enviar mensaje", "Volver a Personas": "Volver a Personas",
   "Guía paso a paso ·": "Guía paso a paso ·", "Paso {n} de {n}": "Paso {n} de {n}",
   "Volver a la guía paso a paso": "Volver a la guía paso a paso",
+});
+
+// SPEC 16: trozos sueltos que quedaban en inglés dentro de frases en español.
+Object.assign(window.I18N_ES, {
+  "To": "Para", "sends": "se envía", "Back to": "Volver a", "input": "entrada",
+  "in": "en", ", or": ", o",
+  "{n} of {n} characters": "{n} de {n} caracteres", "{n} characters": "{n} caracteres",
+});
+Object.assign(window.I18N_ES, {
+  "Confirm your signals if you have not, then find businesses. OpenStreetMap is free and needs no account.":
+    "Confirma tus señales si aún no lo has hecho y luego busca negocios. OpenStreetMap es gratis y no pide cuenta.",
+  "Sellbird has not found anyone yet. Search for businesses and the people who run them appear here.":
+    "Sellbird aún no ha encontrado a nadie. Busca negocios y las personas que los dirigen aparecerán aquí.",
+  "Sellbird writes sequences once it has found and scored people to write to.":
+    "Sellbird escribe las secuencias cuando ya encontró y calificó personas a quienes escribirles.",
+  "Nobody has replied yet. When they do, each thread appears here and Sellbird drafts the answer for your approval.":
+    "Nadie ha respondido todavía. Cuando alguien lo haga, cada hilo aparece aquí y Sellbird redacta la respuesta para tu aprobación.",
+  "We cannot find this person": "No encontramos a esta persona", "They may have been removed.": "Puede que la hayan eliminado.",
+  "See your route": "Ver tu ruta", "Go to Waiting for you": "Ir a Esperan por ti", "No drafts yet": "Aún sin borradores",
 });
