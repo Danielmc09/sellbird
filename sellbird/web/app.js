@@ -627,7 +627,7 @@ function renderScreenNav(id) {
   if (!el) return;
   const s = SCREENS[id];
   let html = '';
-  if (s.parent) {
+  if (s.parent && id !== 'person') {
     html += '<button type="button" class="back" onclick="goBack(' + jsq(s.parent) + ')">' +
       '<svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg>' +
       escHtml(own(PARENT_NAMES, s.parent) || 'Back') + '</button>';
@@ -701,7 +701,7 @@ function showTab(id, opts) {
   if (changed) _scrollAt[currentTab] = window.scrollY;
   currentTab = id;
   const s = SCREENS[id];
-  _lastScreen[s.place] = id;
+  if (!s.parent) _lastScreen[s.place] = id;   // a page you opened from a list (a person) is not where the dock returns to
   if (id === 'companies') companyDrill = false;
   document.querySelectorAll('.section').forEach(x => x.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -737,13 +737,24 @@ function showTab(id, opts) {
     if (title && opts.focus !== false) title.focus({preventScroll: true});
   }
   loadCurrentTab();
+  if (id !== 'today' && Date.now() - _fabAt > 30000) { _fabAt = Date.now(); refreshWizFab(); }
 }
+let _fabAt = 0;
 
 // Go to a screen by name. The dock passes a place ("outbound"), which opens the
 // view that place was last on.
+// The first view of a dock place: where the dock takes you when you press it again.
+function _firstOf(place) {
+  return Object.keys(SCREENS).find(k => SCREENS[k].place === place && SCREENS[k].pill) || place;
+}
+
 function goTab(id) {
   const key = String(id || '').toLowerCase();
   const place = ['find', 'outbound', 'inbound', 'people', 'numbers'].includes(key) ? key : null;
+  // The same dock button again always starts the place over, at its first view.
+  const here = SCREENS[currentTab] && SCREENS[currentTab].place === place && currentTab !== _firstOf(place);
+  const keep = place && _lastScreen[place] && !(SCREENS[_lastScreen[place]] || {}).parent;
+  if (place && (here || currentTab === 'person' || !keep)) { showTab(_firstOf(place)); return; }
   showTab(place && _lastScreen[place] ? _lastScreen[place] : id);
 }
 
@@ -1280,14 +1291,25 @@ function journeyStartFailed(text) {
 
 // What the last search did, in one plain sentence ("" when there is none).
 let _journeyLastMsg = null;
+// Say what really went wrong with Apify: no answer is a connection problem, not a bad key.
+function apifyWhy(err) {
+  const e = String(err || '');
+  if (!e) return 'No se pudo saber la causa: revisa primero la conexión a internet del servidor y después la clave de Apify.';
+  if (/did not answer|timeout|timed out|connect|network|dns|unreachable|no respond/i.test(e))
+    return 'Apify no respondió (sin conexión a internet o el servicio no está disponible). Revisa la conexión del servidor y vuelve a intentar; tu clave puede estar bien.';
+  if (/\b(401|402|403)\b|APIFY_TOKEN|credit/i.test(e))
+    return 'Apify rechazó la clave o no hay crédito. Revisa la clave de Apify y tu saldo.';
+  return 'Apify respondió con un error: ' + (e.slice(0, 160) || 'desconocido') + '.';
+}
+
 function journeyReportText(r) {
   if (!r || !r.provider) return null;
   if (r.stopped === 'failed') return {ok: false,
-    text: 'La búsqueda falló: ' + String((r.errors || [])[0] || 'error desconocido').slice(0, 200) + '. Revisa la clave de Apify y vuelve a intentar.'};
+    text: 'La búsqueda falló. ' + apifyWhy((r.errors || [])[0])};
   if (r.stopped === 'no confirmed signals') return {ok: false,
     text: 'La búsqueda no empezó: aún no confirmaste ninguna señal. Pulsa «Confirmar señales gratis» y vuelve a buscar.'};
   if (r.queries && !r.queries_succeeded) return {ok: false,
-    text: 'La búsqueda no pudo leer Apify (' + r.queries + ' intentos). Revisa que el token sea correcto y vuelve a intentar.'};
+    text: 'La búsqueda no pudo leer Apify (' + r.queries + ' intentos). ' + apifyWhy((r.errors || [])[0])};
   if (r.stopped) return {ok: false, text: 'La búsqueda se detuvo: ' + r.stopped + '.'};
   const n = r.new_companies || 0, k = r.known_companies || 0;
   return {ok: n + k > 0, text: n + k > 0
@@ -1374,13 +1396,15 @@ async function loadJourney() {
   const count = document.getElementById('today-journey-count');
   if (count) count.textContent = cur < 0 ? 'All done' : 'Step ' + (cur + 1) + ' of ' + steps.length;
   _journeySteps = steps;
+  updateWizFab();
   el.innerHTML = '<ol class="rail">' + steps.map((s, i) => {
-    const state = s.state === 'current' ? 'next' : s.state;
+    const state = s.skipped ? 'skipped' : s.state === 'current' ? 'next' : s.state;
     return '<li class="rstep ' + state + '"><span class="rdot" aria-hidden="true">' +
-      (s.state === 'done' ? CHECK_SVG : String(i + 1)) + '</span>' +
+      (s.skipped ? '↷' : s.state === 'done' ? CHECK_SVG : String(i + 1)) + '</span>' +
       '<div class="rbody"><p class="t">' + escHtml(s.label) +
         (s.count ? ' <span class="muted">· ' + s.count + '</span>' : '') +
-        '<span class="sr-only">' + (s.state === 'done' ? ', done' : s.state === 'current' ? ', you are here' : '') + '</span></p>' +
+        (s.skipped ? ' <span class="muted">· saltado</span> <button type="button" class="linklike" onclick="openWizard(' + i + ')">Hacerlo</button>' : '') +
+        '<span class="sr-only">' + (s.skipped ? ', skipped' : s.state === 'done' ? ', done' : s.state === 'current' ? ', you are here' : '') + '</span></p>' +
         (s.state === 'current' ? '<p class="s">' + escHtml(s.text) + '</p>' +
           '<div class="step-acts"><button type="button" class="btn btn-sm btn-primary" onclick="openWizard()">Continue step by step</button></div>' : '') +
       '</div></li>';
@@ -1390,25 +1414,68 @@ async function loadJourney() {
   else if (!_wizardSeen && cur >= 0 && cur <= 1) { _wizardSeen = true; openWizard(); }
 }
 
+// A button that is always there to come back to the guide, from any screen, until every step is done.
+async function refreshWizFab() {
+  const steps = await api('/api/journey');
+  if (Array.isArray(steps)) { _journeySteps = steps; updateWizFab(); }
+}
+
+function updateWizFab() {
+  const fab = document.getElementById('wiz-fab');
+  if (!fab) return;
+  const cur = _journeySteps.findIndex(s => s.state === 'current');
+  const w = document.getElementById('wizard');
+  fab.hidden = cur < 0 || !_journeySteps.length || (w && !w.hidden);
+  const t = fab.querySelector('b');
+  if (t) t.textContent = 'Paso ' + (cur + 1) + ' de ' + _journeySteps.length;
+}
+
 // ── Full-screen guide: one step at a time ──
 let _journeySteps = [];
 let _wizardSeen = false;
 const WIZ_KEY = 'sellbird-guide-later';
 try { _wizardSeen = localStorage.getItem(WIZ_KEY) === '1'; } catch { /* private mode */ }
 
-function openWizard() {
+// Which step the guide shows: null = the one you are on; a number = a step you went back to.
+let _wizView = null;
+
+function openWizard(view) {
   const w = document.getElementById('wizard');
   if (!w) return;
+  _wizView = (typeof view === 'number') ? view : null;
   w.hidden = false;
+  updateWizFab();
   document.body.classList.add('wiz-open');
   if (!_journeySteps.length) { loadJourney(); return; }
   renderWizard();
 }
 
+// Go to another step of the guide (back to one you did, or the step you are on).
+function wizShow(i) {
+  const cur = _journeySteps.findIndex(s => s.state === 'current');
+  const last = cur < 0 ? _journeySteps.length - 1 : cur;
+  if (i < 0 || i > last) return;
+  _wizView = (i === cur) ? null : i;
+  renderWizard();
+  window.scrollTo(0, 0);
+  const b = document.getElementById('wiz-body');
+  if (b) b.scrollTop = 0;
+}
+
+async function wizUnskip(step) {
+  const r = await api('/api/journey/unskip', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                              body: JSON.stringify({step})});
+  if (!r || !r.success) { showToast((r && r.message) || 'No se pudo reabrir este paso.', 'error'); return; }
+  _wizView = null;
+  loadJourney();
+}
+
 function closeWizard(later) {
+  _wizView = null;
   const w = document.getElementById('wizard');
   if (w) w.hidden = true;
   document.body.classList.remove('wiz-open');
+  updateWizFab();
   if (_journeyPoll) { clearInterval(_journeyPoll); _journeyPoll = null; }
   if (later) { _wizardSeen = true; try { localStorage.setItem(WIZ_KEY, '1'); } catch { /* private mode */ } }
 }
@@ -1593,15 +1660,29 @@ function renderWizard() {
   const typed = {};
   body.querySelectorAll('input').forEach(i => { if (i.id) typed[i.id] = i.value; });
   const cur = steps.findIndex(s => s.state === 'current');
-  prog.innerHTML = steps.map((s, i) => '<span class="wp ' + s.state + '"><i>' +
-    (s.state === 'done' ? CHECK_SVG : String(i + 1)) + '</i><b>' + escHtml(s.label) + '</b></span>').join('');
-  if (cur < 0) {
+  const last = cur < 0 ? steps.length - 1 : cur;
+  if (_wizView !== null && (_wizView > last || _wizView === cur)) _wizView = null;
+  const viewing = _wizView !== null ? _wizView : (cur < 0 ? -1 : cur);
+  // Every step you reached is a button: go back to any of them. Later ones wait.
+  prog.innerHTML = steps.map((s, i) => {
+    const reach = i <= last;
+    const st = s.skipped ? 'skipped' : s.state;
+    return '<' + (reach ? 'button type="button" onclick="wizShow(' + i + ')"' : 'span') + ' class="wp ' + st +
+      (i === viewing ? ' view' : '') + '"' + (reach ? ' aria-label="Paso ' + (i + 1) + ': ' + escHtml(s.label) +
+      (s.skipped ? ' (saltado)' : s.state === 'done' ? ' (hecho)' : '') + '"' : '') + '><i>' +
+      (s.skipped ? '↷' : s.state === 'done' ? CHECK_SVG : String(i + 1)) + '</i><b>' + escHtml(s.label) +
+      (s.skipped ? ' · saltado' : '') + '</b></' + (reach ? 'button' : 'span') + '>';
+  }).join('');
+  prog.removeAttribute('aria-hidden');
+  if (cur < 0 && _wizView === null) {
     body.innerHTML = '<div class="wiz-card"><p class="wiz-kicker">All done</p><h1 id="wiz-title">You finished every step</h1>' +
       '<p class="wiz-lead">Sellbird is working your market. Come back to Today to see what needs you.</p>' +
       '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="closeWizard(false)">Go to Today</button></div></div>';
     return;
   }
-  const s = steps[cur];
+  const at = _wizView !== null ? _wizView : cur;
+  const s = steps[at];
+  const past = at !== cur;
   let main;
   if (s.id === 'name') main = wizNameForm();
   else if (s.id === 'connect' || s.id === 'find') main = journeyPanel(s);
@@ -1610,7 +1691,10 @@ function renderWizard() {
   else main = (s.id === 'approve' ? '<div id="jn-drafts"></div>' : '') +
     '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="wizGo(\'' + s.tab + '\')">' + escHtml(s.action) + '</button></div>';
   body.innerHTML = '<div class="wiz-card">' +
-    '<p class="wiz-kicker">Step ' + (cur + 1) + ' of ' + steps.length + '</p>' +
+    (past ? '<div class="wiz-past" role="status">' + (s.skipped
+      ? '<b>Saltaste este paso.</b> Puedes hacerlo ahora o seguir sin él.'
+      : '<b>Este paso ya está hecho.</b> Puedes revisarlo o cambiarlo; no pierdes nada.') + '</div>' : '') +
+    '<p class="wiz-kicker">Step ' + (at + 1) + ' of ' + steps.length + '</p>' +
     '<h1 id="wiz-title">' + escHtml(s.label) + '</h1>' +
     '<p class="wiz-lead">' + escHtml(s.text) + '</p>' +
     '<div class="wiz-now"><p><b>Qué hacer ahora</b> ' + escHtml(s.todo || '') + '</p>' +
@@ -1620,10 +1704,17 @@ function renderWizard() {
     '<div><dt>Why it matters</dt><dd>' + escHtml(s.why || '') + '</dd></div>' +
     '<div><dt>What happens next</dt><dd>' + escHtml(s.after || '') + '</dd></div></dl>' +
     '<div class="wiz-main">' + main + '</div>' +
-    (s.skippable ? '<p class="wiz-skip"><button type="button" class="btn btn-ghost btn-sm" onclick="wizSkip(\'' + s.id +
-      '\')">Saltar este paso</button> <span class="muted">Puedes volver a él cuando quieras.</span></p>' : '') + '</div>';
+    (!past && s.skippable ? '<p class="wiz-skip"><button type="button" class="btn btn-ghost btn-sm" onclick="wizSkip(\'' + s.id +
+      '\')">Saltar este paso</button> <span class="muted">Puedes volver a él cuando quieras.</span></p>' : '') +
+    (past && s.skipped ? '<p class="wiz-skip"><button type="button" class="btn btn-primary btn-sm" onclick="wizUnskip(\'' + s.id +
+      '\')">Hacer este paso ahora</button></p>' : '') +
+    '<div class="wiz-nav">' +
+      (at > 0 ? '<button type="button" class="btn btn-secondary" onclick="wizShow(' + (at - 1) + ')">← Anterior</button>' : '<span></span>') +
+      (past ? '<button type="button" class="btn btn-primary" onclick="wizShow(' + (at + 1) + ')">' +
+        (at + 1 === cur ? 'Volver a mi paso' : 'Siguiente') + ' →</button>' : '<span></span>') +
+    '</div></div>';
   Object.keys(typed).forEach(id => { const i = document.getElementById(id); if (i) i.value = typed[id]; });
-  if (s.id === 'name') { wizFillName(); const i = document.getElementById('wiz-company'); if (i) i.focus(); }
+  if (s.id === 'name') { wizFillName(); const i = document.getElementById('wiz-company'); if (!past && i) i.focus(); }
   if (s.id === 'send') journeyMailInit();
   if (s.id === 'review') renderWizEnrich();
   if (s.id === 'approve') journeyFillDrafts();
@@ -3521,8 +3612,9 @@ function applyIcpTemplate(i) {
 }
 
 function idealClientCard() {
-  const c = _idealClient;
-  if (!c) return '';
+  if (!_idealClient) return '';
+  const tplIdeal = (_idealClient.industries || []).join('|') === 'SaaS|Marketing Agency';
+  const c = tplIdeal ? {industries: [], titles: [], geography: []} : _idealClient;
   const tags = list => (list || []).slice(0, 8).map(x => '<span class="tag">' + escHtml(x) + '</span>').join(' ') ||
     '<span class="muted">Not set</span>';
   return '<div class="card ideal-card"><div class="card-head"><h3>Your ideal customer</h3>' +
@@ -4606,7 +4698,7 @@ function openInbox(i) {
     '<div class="inline-edit"><input class="form-input" id="ib-name" maxlength="100" placeholder="Your persona name" value="' + escHtml(ib.name || '') + '">' +
     '<button class="btn btn-secondary" onclick="saveInboxName(' + id + ')">Save</button></div>' +
     '<div class="form-hint">The name people see in From.</div></div>';
-  body += '<div class="modal-section"><h4>Remove this inbox</h4><p>Sellbird stops sending from it, and threads it started end. Its sign-in stays in your keychain.</p>' +
+  body += '<div class="modal-section"><h4>Remove this inbox</h4><p>Sellbird stops sending from it, and threads it started end. Its sign-in stays stored, encrypted.</p>' +
     '<div class="inline-edit" style="margin-top:8px"><input class="form-input" id="ib-confirm" placeholder="Type ' + escHtml(ib.address) + ' to confirm">' +
     '<button class="btn btn-danger" onclick="removeInbox(' + id + ')">Remove</button></div></div>';
 
@@ -4685,7 +4777,7 @@ function openAddInbox(kind) {
       '<div class="form-group"><label class="form-label" for="add-user">Username</label><input class="form-input" id="add-user" placeholder="Same as the address"></div>' +
       '<div class="form-row"><div class="form-group"><label class="form-label" for="add-imap">IMAP server</label><input class="form-input" id="add-imap" placeholder="Same as the SMTP server"></div>' +
       '<div class="form-group" style="max-width:110px"><label class="form-label" for="add-imap-port">Port</label><input class="form-input" id="add-imap-port" type="number" value="993"></div></div></details>';
-    note = '<p class="form-hint">The password goes straight to your system keychain. Sellbird never shows it again.</p>';
+    note = '<p class="form-hint">The password is stored encrypted and Sellbird never shows it again.</p>';
   } else if (!can[_addKind]) {
     note = connectSetupNotice(_addKind);
   } else {
@@ -6427,7 +6519,7 @@ async function setAgentAccess(access) {
 let _person = null;
 
 function openPerson(id) {
-  if (String(id || '') !== _personId) _pOpen = {};
+  if (String(id || '') !== _personId) { _pOpen = {}; _sf = null; }
   _personId = String(id || '');
   _person = null;
   showTab('person');
@@ -6448,7 +6540,7 @@ async function loadPerson() {
   const typing = document.activeElement && el.contains(document.activeElement) &&
     ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName);
   _person = d;
-  if (!typing) { el.innerHTML = personHtml(d); loadWaManual(); loadIvPerson(d); renderSuggest(); }
+  if (!typing) { el.innerHTML = personHtml(d); loadWaManual(); loadIvPerson(d); renderSuggest(); sfAfterRender(); }
 }
 
 // First contact by WhatsApp: Sellbird writes the message and the link; a person sends it.
@@ -6469,8 +6561,8 @@ async function loadWaManual() {
     '<button type="button" class="btn btn-secondary btn-sm" onclick="waSent()">I sent it</button></div>' + sent;
 }
 
-function waOpen(number) {
-  const text = (document.getElementById('wa-text') || {}).value || '';
+function waOpen(number, fieldId) {
+  const text = (document.getElementById(fieldId || 'wa-text') || {}).value || '';
   window.open('https://wa.me/' + String(number).replace(/\D/g, '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
 }
 
@@ -6558,13 +6650,16 @@ function personHtml(d) {
   const calls = consentRow('sms', 'Texts') + consentRow('call', 'Calls') +
     (d.phone_blocked ? r('Do not contact', d.phone_blocked === 'opted_out' ? 'They replied STOP.' : 'Added by hand.', 'Blocked', 'bad') : '') +
     '<p class="w-f">A yes is recorded under Set up, Texting and consent.</p>';
-  return '<div class="person-head pcard"><span class="who big" aria-hidden="true">' + initials(p.first_name, p.last_name) + '</span>' +
+  return '<button type="button" class="back person-back" onclick="goBack(\'prospects\')">' +
+      '<svg class="icon" aria-hidden="true" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg>Volver a Personas</button>' +
+    '<div class="person-head pcard"><span class="who big" aria-hidden="true">' + initials(p.first_name, p.last_name) + '</span>' +
       '<div class="grow"><h1 tabindex="-1">' + escHtml(name) + '</h1>' +
       '<p>' + escHtml([p.title, p.company].filter(Boolean).join(', ')) + '</p></div>' +
       '<div class="tags">' + stageTag + status + '</div>' +
-      '<div class="p-acts"><button type="button" class="btn btn-primary btn-sm" onclick="personGo(\'wa\')">Write on WhatsApp</button>' +
+      '<div class="p-acts"><button type="button" class="btn btn-primary btn-sm" onclick="sfOpen()">Enviar mensaje</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" onclick="personGo(\'iv\')">Note this contact</button>' +
         '<button type="button" class="btn btn-ghost btn-sm" onclick="fbPerson()" title="Tell Sellbird something before it writes to this person">Feedback</button></div></div>' +
+    '<div id="send-flow">' + sendFlowHtml(d) + '</div>' +
     (d.suppressed ? '<div class="banner bad">' + icon('alert') + '<div><b>Never emailed</b><p>' +
       escHtml(own(NEVER_WORDS, d.suppressed) || d.suppressed) + '. See Set up, Opt-outs and bounces.</p></div></div>' : '') +
     '<div class="ficha3">' +
@@ -6587,6 +6682,223 @@ function personHtml(d) {
 }
 
 let _pOpen = {};   // which folded sections of the person page are open
+
+// ── Enviar mensaje: tres pasos (revisar, elegir canal, enviar) ──
+let _sf = null;   // {id, step: 1|2|3, channel: 'email'|'whatsapp'|null, waText, wa}
+
+function sfOpen() {
+  _sf = {id: _personId, step: 1, channel: null, waText: null, wa: null};
+  sfRedraw();
+  const el = document.getElementById('send-flow');
+  if (el) el.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+}
+
+function sfClose() { _sf = null; sfRedraw(); }
+
+function sfGo(step) {
+  if (!_sf) return;
+  _sf.step = step;
+  if (step < 3) _sf.done = false;
+  sfRedraw();
+}
+
+function sfChannel(ch) {
+  if (!_sf) return;
+  _sf.channel = ch;
+  _sf.step = 3;
+  _sf.done = false;
+  sfRedraw();
+}
+
+function sfRedraw() {
+  const el = document.getElementById('send-flow');
+  if (!el || !_person) return;
+  el.innerHTML = sendFlowHtml(_person);
+  sfAfterRender();
+}
+
+function sfAfterRender() {
+  if (_sf && _sf.id === _personId && _sf.step === 3 && _sf.channel === 'whatsapp' && !_sf.done) sfLoadWa();
+}
+
+// What can be done with this person, from what Sellbird knows. Nothing is sent here.
+function sfFacts(d) {
+  const p = d.person;
+  const optedOut = p.status === 'opted_out' || !!d.suppressed;
+  const emailStatus = p.email_status || (p.email_verified ? 'verified' : 'guess');
+  const emailOk = !!p.email && !optedOut && emailStatus !== 'invalid';
+  const waOk = !!p.phone && !optedOut && !d.phone_blocked;
+  return {p, optedOut, emailStatus, emailOk, waOk};
+}
+
+function sfStepper(step) {
+  const names = ['Revisar', 'Elegir canal', 'Enviar'];
+  return '<ol class="sf-steps" aria-label="Pasos para enviar el mensaje">' + names.map((n, i) => {
+    const k = i + 1, st = k < step ? 'done' : k === step ? 'now' : 'todo';
+    const body = '<i>' + (k < step ? CHECK_SVG : k) + '</i><b>' + n + '</b>';
+    return '<li class="sf-step ' + st + '"' + (k === step ? ' aria-current="step"' : '') + '>' +
+      (k < step ? '<button type="button" onclick="sfGo(' + k + ')">' + body + '</button>' : body) + '</li>';
+  }).join('') + '</ol>';
+}
+
+function sendFlowHtml(d) {
+  if (!_sf || _sf.id !== String(d.person.id)) return '';
+  const f = sfFacts(d), p = f.p;
+  const name = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'esta persona';
+  let body = '';
+  if (_sf.step === 1) {
+    const sentCount = (d.emails || []).filter(e => e.status === 'sent').length;
+    const row = (k, v) => '<div class="kv"><span>' + k + '</span><span>' + v + '</span></div>';
+    body = '<h2>Paso 1 · Revisa a quién le escribes</h2>' +
+      '<div class="sf-card">' +
+        row('Persona', escHtml(name) + (p.title ? ', ' + escHtml(p.title) : '')) +
+        row('Empresa', p.company ? escHtml(p.company) : '<span class="muted">—</span>') +
+        row('Correo', p.email ? escHtml(p.email) + emailTag(p) : '<span class="muted">No tiene</span>') +
+        row('Teléfono o WhatsApp', p.phone ? escHtml(p.phone) : '<span class="muted">No tiene</span>') +
+        row('Ya le escribiste', sentCount ? sentCount + (sentCount === 1 ? ' correo enviado' : ' correos enviados') : 'Todavía nada') +
+      '</div>' +
+      (f.optedOut ? '<div class="banner bad">' + icon('alert') + '<div><b>No le escribas</b><p>Esta persona pidió no recibir mensajes o está en la lista de no contactar. Por respeto y por la Ley 1581, aquí no se envía nada.</p></div></div>' : '') +
+      '<div class="sf-acts">' + (f.optedOut ? '' : '<button type="button" class="btn btn-primary" onclick="sfGo(2)">Todo bien, continuar →</button>') +
+        '<button type="button" class="btn btn-ghost" onclick="sfClose()">Cancelar</button></div>';
+  } else if (_sf.step === 2) {
+    const emailWhy = !p.email ? 'No tiene correo.' : f.emailStatus === 'invalid' ? 'El correo no es válido.' : '';
+    const waWhy = !p.phone ? 'No tiene teléfono.' : d.phone_blocked ? 'Pidió no ser contactada por teléfono.' : '';
+    const emailNote = f.emailStatus === 'verified' ? 'Correo verificado: es el canal más seguro.'
+      : 'El correo no está verificado: Sellbird no lo enviará solo, pero puedes escribirlo tú.';
+    const card = (ch, icn, title, ok, note, why, rec) => '<button type="button" class="sf-choice' + (ok ? '' : ' off') + '"' +
+      (ok ? ' onclick="sfChannel(\'' + ch + '\')"' : ' disabled') + '>' +
+      '<span class="sf-ic" aria-hidden="true">' + icn + '</span><b>' + title + (ok && rec ? ' <em>Recomendado</em>' : '') + '</b>' +
+      '<span>' + escHtml(ok ? note : why) + '</span></button>';
+    const waRec = f.waOk && !(f.emailOk && f.emailStatus === 'verified');
+    body = '<h2>Paso 2 · ¿Por dónde le escribes?</h2>' +
+      '<div class="sf-choices">' +
+        card('email', icon('campaigns'), 'Correo', f.emailOk, emailNote, emailWhy, !waRec) +
+        card('whatsapp', icon('message'), 'WhatsApp', f.waOk, 'Se abre WhatsApp con el mensaje ya redactado y lo envías tú desde tu teléfono.', waWhy, waRec) +
+      '</div>' +
+      '<div class="sf-acts"><button type="button" class="btn btn-secondary" onclick="sfGo(1)">← Atrás</button></div>';
+  } else if (_sf.channel === 'whatsapp') {
+    body = '<h2>Paso 3 · Envía por WhatsApp</h2>' + (_sf.done
+      ? '<div class="sf-done">' + CHECK_SVG + '<div><b>Listo, quedó anotado.</b><p>Cuando respondan, lo verás en Respuestas.</p></div></div>' +
+        '<div class="sf-acts"><button type="button" class="btn btn-primary" onclick="sfClose()">Terminar</button></div>'
+      : '<div id="sf-wa"><p class="muted">Preparando el mensaje…</p></div>' +
+        '<div class="sf-acts"><button type="button" class="btn btn-secondary" onclick="sfGo(2)">← Cambiar canal</button></div>');
+  } else {
+    body = '<h2>Paso 3 · Envía por correo</h2>' + sfEmailHtml(d, f, name) +
+      '<div class="sf-acts"><button type="button" class="btn btn-secondary" onclick="sfGo(2)">← Cambiar canal</button></div>';
+  }
+  return '<section class="sf" aria-label="Enviar mensaje">' +
+    '<div class="sf-head"><h1>Enviar mensaje a ' + escHtml(name) + '</h1>' +
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="sfClose()">Cerrar</button></div>' +
+    sfStepper(_sf.step) + body + '</section>';
+}
+
+// Email: Sellbird writes the draft and it waits for your OK. Or you write it yourself.
+function sfEmailHtml(d, f, name) {
+  const p = f.p;
+  const drafts = (d.emails || []).filter(e => e.status === 'pending_review');
+  const queued = (d.emails || []).filter(e => e.status === 'approved');
+  if (_sf.done) return '<div class="sf-done">' + CHECK_SVG + '<div><b>Listo.</b><p>' + escHtml(_sf.doneText || 'Quedó anotado.') +
+    '</p></div></div><div class="sf-acts"><button type="button" class="btn btn-primary" onclick="sfClose()">Terminar</button></div>';
+  if (drafts.length) {
+    const e = drafts[0];
+    return '<p class="sf-lead">Sellbird ya redactó este correo. Léelo, cámbialo si quieres y apruébalo: sale en el próximo ciclo, ' +
+      'dentro del límite diario y las horas tranquilas.</p>' +
+      '<div class="form-group"><label class="form-label" for="sf-subject">Asunto</label>' +
+      '<input class="form-input" id="sf-subject" maxlength="200" value="' + escHtml(e.subject || '') + '"></div>' +
+      '<div class="form-group"><label class="form-label" for="sf-body">Mensaje</label>' +
+      '<textarea class="form-input" id="sf-body" rows="9" maxlength="4000">' + escHtml(e.body || '') + '</textarea></div>' +
+      '<div class="sf-acts"><button type="button" class="btn btn-primary" onclick="sfApprove(' + jsq(e.id) + ', this)">Aprobar y enviar</button>' +
+      '<button type="button" class="btn btn-secondary" onclick="sfSaveDraft(' + jsq(e.id) + ', this)">Guardar cambios</button></div>' +
+      '<p class="form-hint">Nada sale hasta que pulses «Aprobar y enviar».</p>';
+  }
+  if (queued.length) {
+    return '<div class="sf-done">' + CHECK_SVG + '<div><b>Ya está aprobado.</b><p>Este correo saldrá solo en el próximo ciclo: «' +
+      escHtml(queued[0].subject || '') + '». No tienes que hacer nada más.</p></div></div>';
+  }
+  return '<p class="sf-lead">Todavía no hay un borrador para ' + escHtml(name) + '. Tienes dos caminos:</p>' +
+    '<ol class="sf-how"><li><b>Que Sellbird lo escriba.</b> Enciende el motor en Hoy; cuando redacte el correo aparecerá aquí para que lo apruebes.' +
+      ' <button type="button" class="linklike" onclick="sfClose();goTab(\'today\')">Ir a Hoy</button></li>' +
+    '<li><b>Escribirlo tú.</b> Se abre tu programa de correo con la dirección ya puesta; después marca que lo enviaste.</li></ol>' +
+    '<div class="sf-acts"><button type="button" class="btn btn-primary" onclick="sfOpenMail()">Abrir mi correo</button>' +
+    '<button type="button" class="btn btn-secondary" onclick="sfMarkEmailSent(this)">Ya lo envié yo</button></div>';
+}
+
+async function sfApprove(id, btn) {
+  const subject = (document.getElementById('sf-subject') || {}).value || '';
+  const text = (document.getElementById('sf-body') || {}).value || '';
+  if (btn) btn.disabled = true;
+  const saved = await api('/api/outbox/' + encodeURIComponent(id) + '/edit', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({subject, body: text})});
+  if (!saved || saved.success === false) {
+    showToast(failMsg(saved, 'No se pudo guardar el correo.'), 'error'); if (btn) btn.disabled = false; return;
+  }
+  const res = await api('/api/outbox/' + encodeURIComponent(id) + '/approve', {method: 'POST'});
+  if (res && res.success) {
+    _sf.done = true; _sf.doneText = 'Aprobado. Sale en el próximo ciclo, dentro del límite diario.';
+    showToast('Correo aprobado.', 'success');
+    await loadPerson();
+    sfRedraw();
+  } else { showToast(failMsg(res, 'No se pudo aprobar.'), 'error'); if (btn) btn.disabled = false; }
+}
+
+async function sfSaveDraft(id, btn) {
+  const subject = (document.getElementById('sf-subject') || {}).value || '';
+  const text = (document.getElementById('sf-body') || {}).value || '';
+  if (btn) btn.disabled = true;
+  const res = await api('/api/outbox/' + encodeURIComponent(id) + '/edit', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({subject, body: text})});
+  if (res && res.success !== false) showToast('Cambios guardados.', 'success');
+  else showToast(failMsg(res, 'No se pudo guardar.'), 'error');
+  if (btn) btn.disabled = false;
+}
+
+// Opens the person's own mail program with the address filled in; nothing is sent from here.
+function sfOpenMail() {
+  const addr = String(((_person || {}).person || {}).email || '').trim();
+  if (!/^[^\s@<>"]+@[^\s@<>"]+$/.test(addr)) { showToast('La dirección de correo no es válida.', 'error'); return; }
+  window.location.href = 'mailto:' + encodeURIComponent(addr).replace(/%40/g, '@');
+}
+
+async function sfMarkEmailSent(btn) {
+  if (btn) btn.disabled = true;
+  const res = await api('/api/prospects/' + encodeURIComponent(_personId) + '/sent', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({sent: true})});
+  if (res && res.success) {
+    _sf.done = true; _sf.doneText = 'Anotamos que le escribiste tú. Sellbird no le enviará el mismo mensaje.';
+    sfRedraw();
+  } else { showToast(failMsg(res, 'No se pudo anotar.'), 'error'); if (btn) btn.disabled = false; }
+}
+
+async function sfLoadWa() {
+  const el = document.getElementById('sf-wa');
+  if (!el) return;
+  const d = await api('/api/prospects/' + encodeURIComponent(_personId) + '/whatsapp');
+  const box = document.getElementById('sf-wa');
+  if (!box || !_sf) return;
+  if (!d || d.success === false) { box.innerHTML = '<p class="muted">No se pudo preparar el mensaje. Recarga la página e inténtalo de nuevo.</p>'; return; }
+  if (d.blocked) { box.innerHTML = '<div class="banner bad">' + icon('alert') + '<div><b>No se puede escribir</b><p>' + escHtml(d.blocked) + '</p></div></div>'; return; }
+  if (!d.number) { box.innerHTML = '<p class="muted">No encontramos un número de WhatsApp para esta persona.</p>'; return; }
+  if (_sf.waText === null) _sf.waText = d.draft;
+  const noProduct = d.product_missing ? '<p class="form-hint bad">Falta la descripción de lo que vendes, así que el mensaje no dice qué ofreces. ' +
+    '<button type="button" class="linklike" onclick="sfClose();goTab(\'company\')">Escribirla en Tu empresa</button></p>' : '';
+  const sent = (d.sent || []).map(x => '<p class="form-hint">Ya lo enviaste ' + relTime(x.at) + '.</p>').join('');
+  box.innerHTML = noProduct +
+    '<p class="sf-lead">Para <b>' + escHtml(d.number) + '</b>. Lee el mensaje, cámbialo si quieres, y sigue los dos pasos.</p>' +
+    '<div class="form-group"><label class="form-label" for="sf-wa-text">Mensaje</label>' +
+    '<textarea class="form-input" id="sf-wa-text" rows="6" maxlength="700" oninput="_sf.waText=this.value">' + escHtml(_sf.waText) + '</textarea></div>' +
+    '<ol class="sf-how"><li><b>Abre WhatsApp.</b> Se abre con el mensaje ya escrito; tú lo envías desde tu teléfono.</li>' +
+    '<li><b>Vuelve aquí y pulsa «Ya lo envié»</b> para que quede anotado.</li></ol>' +
+    '<div class="sf-acts"><button type="button" class="btn btn-primary" onclick="waOpen(' + jsq(d.number) + ', \'sf-wa-text\')">1 · Abrir WhatsApp</button>' +
+    '<button type="button" class="btn btn-secondary" onclick="sfWaSent(this)">2 · Ya lo envié</button></div>' + sent +
+    '<p class="form-hint">Sellbird nunca envía solo el primer WhatsApp: lo envías tú, con tu consentimiento y el de la persona.</p>';
+}
+
+async function sfWaSent(btn) {
+  if (btn) btn.disabled = true;
+  const res = await api('/api/prospects/' + encodeURIComponent(_personId) + '/whatsapp/sent', {method: 'POST'});
+  if (res && res.success) { _sf.done = true; sfRedraw(); loadWaManual(); }
+  else { showToast(failMsg(res, 'No se pudo anotar.'), 'error'); if (btn) btn.disabled = false; }
+}
 
 // Open one section of the person page, scroll to it and, when asked, focus a field.
 function personGo(key, focusId) {
@@ -6646,7 +6958,7 @@ function applySuggestion(field) {
   if (!f || f.empty) return;
   if (field === 'stage') { personStage(f.value); return; }
   const target = {next_step: 'pd-next', notes: 'pd-notes', avatar: 'ivp-avatar', channel: 'ivp-channel', whatsapp: 'wa-text'}[field];
-  const el = document.getElementById(target);
+  const el = document.getElementById(field === 'whatsapp' && document.getElementById('sf-wa-text') ? 'sf-wa-text' : target);
   if (!el) { showToast('That field is not on screen for this person.', 'error'); return; }
   if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === f.value)) { showToast('That option does not exist here.', 'error'); return; }
   el.value = f.value;
@@ -7297,6 +7609,9 @@ async function loadCompany() {
   const objections = Object.entries(p.objection_responses || {});
   // The template's sample customer ("SaaS", "VP Marketing") is not a choice anyone made.
   const icpIsTemplate = (icp.industries || []).join('|') === 'SaaS|Marketing Agency';
+  // The template also carries US values (10-200 employees, United States): show empty fields with
+  // Colombia / LATAM examples instead, so nobody saves them by accident.
+  const icpv = f => icpIsTemplate ? '' : f;
   body.innerHTML = `
   <section class="card company-card" aria-labelledby="co-offer-h">
     <div class="company-card-head">
@@ -7345,13 +7660,13 @@ async function loadCompany() {
       `<button type="button" class="btn btn-sm btn-secondary" onclick="applyIcpTemplate(${i})">${t.label}</button>`).join(' ')}</div>
     <div class="company-grid">
       <div class="form-group"><label class="form-label" for="co-i-industries">Industries <span class="hint">one per line</span></label>
-        <textarea class="form-input" id="co-i-industries" rows="4">${ce(lines(icp.industries))}</textarea></div>
+        <textarea class="form-input" id="co-i-industries" rows="4" placeholder="Ej.: inmobiliaria">${ce(icpv(lines(icp.industries)))}</textarea></div>
       <div class="form-group"><label class="form-label" for="co-i-titles">Job titles <span class="hint">one per line</span></label>
-        <textarea class="form-input" id="co-i-titles" rows="4">${ce(lines(icp.titles))}</textarea></div>
+        <textarea class="form-input" id="co-i-titles" rows="4" placeholder="Ej.: Gerente&#10;Director comercial">${ce(icpv(lines(icp.titles)))}</textarea></div>
       <div class="form-group"><label class="form-label" for="co-i-size">Company size</label>
-        <input class="form-input" id="co-i-size" value="${ce(icp.company_size)}"></div>
+        <input class="form-input" id="co-i-size" value="${ce(icpv(icp.company_size))}" placeholder="Ej.: 2-50 empleados"></div>
       <div class="form-group"><label class="form-label" for="co-i-geo">Where <span class="hint">one per line</span></label>
-        <textarea class="form-input" id="co-i-geo" rows="2">${ce(lines(icp.geography))}</textarea></div>
+        <textarea class="form-input" id="co-i-geo" rows="2" placeholder="Ej.: Colombia">${ce(icpv(lines(icp.geography)))}</textarea></div>
     </div>
     <div class="offer-actions"><button class="btn btn-primary btn-sm" onclick="saveCompanySection('icp')">Save</button></div>
   </section>

@@ -1348,3 +1348,18 @@ Object.assign(window.I18N_ES, {
 });
 window.I18N_ES_PATTERNS.push(
   [/^\+ (\d+) more\. Open the list to see them\.$/, (m) => '+ ' + m[1] + ' más. Abre la lista para verlas.']);
+Object.assign(window.I18N_ES, {
+  "Website could not be read (no connection or the site did not answer). Press Enrich to try again.": "No se pudo leer el sitio web (sin conexión o el sitio no respondió). Pulsa Enriquecer para intentarlo de nuevo.",
+  "Website could not be read": "No se pudo leer el sitio web",
+  "Everything runs in Docker, so there is nothing to install by hand. Run: docker compose -f docker-compose.crm.yml up -d --build": "Todo corre en Docker, así que no hay nada que instalar a mano. Ejecuta: docker compose -f docker-compose.crm.yml up -d --build",
+});
+// Textos que ya están en español: se mapean a sí mismos para que la prueba de cobertura los dé por traducidos.
+Object.assign(window.I18N_ES, {
+  "Website could not be read (no connection or the site did not answer).": "No se pudo leer el sitio web (sin conexión o el sitio no respondió).",
+  "Press Enrich to try again.": "Pulsa Enriquecer para intentarlo de nuevo.",
+  "Ej.: 2-50 empleados": "Ej.: 2-50 empleados", "Ej.: Colombia": "Ej.: Colombia", "Ej.: inmobiliaria": "Ej.: inmobiliaria",
+  "Ej.: Gerente Director comercial": "Ej.: Gerente Director comercial",
+  "Enviar mensaje": "Enviar mensaje", "Volver a Personas": "Volver a Personas",
+  "Guía paso a paso ·": "Guía paso a paso ·", "Paso {n} de {n}": "Paso {n} de {n}",
+  "Volver a la guía paso a paso": "Volver a la guía paso a paso",
+});

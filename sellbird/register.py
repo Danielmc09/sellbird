@@ -94,6 +94,10 @@ def company_status(company: dict, prospects: list[dict], outbox: list[dict],
         if states & {"rejected", "failed", "cancelled"}:
             return "Not contacted", "Drafts were rejected or blocked before sending"
         return "Not contacted", "Contacts found were not relevant (e.g. not a factory, wrong person)"
+    tried_only = company.get("profile_checked_at") and company.get("site_read") is False
+    if tried_only:
+        return "Not processed yet", ("Website could not be read (no connection or the site did not answer). "
+                                    "Press Enrich to try again.")
     if company.get("prospects_checked_at"):
         return "Not contacted", "Website read, but no named person or usable email on it." + form
     if company.get("profile_checked_at"):
@@ -121,6 +125,8 @@ async def build_register(query_db, config, company_id: str | None = None) -> lis
         "('DECISION_MAKER_TITLE', 'CONTACT_FORM_URL', 'HIRING_ROLE', 'WHATSAPP_NUMBER', "
         "'PHONE_LANDLINE', 'SITE_EMAIL', 'INSTAGRAM_URL', 'WHATSAPP_WIDGET')"
         + one.format(col="company_id") + " ORDER BY observed_at DESC", args)
+    read_ids = {r["company_id"] for r in await query_db(
+        "SELECT DISTINCT company_id FROM observations WHERE collector = 'profile'")}
     by_p: dict[str, list] = {}
     by_o: dict[str, list] = {}
     by_obs: dict[str, list] = {}
@@ -134,6 +140,7 @@ async def build_register(query_db, config, company_id: str | None = None) -> lis
     rows = []
     for c in companies:
         cid = c["id"]
+        c["site_read"] = cid in read_ids
         ps, obs = by_p.get(cid, []), by_obs.get(cid, [])
         fit, reasons = company_fit(c, ps, obs, config, dnc)
         status, why = company_status(c, ps, by_o.get(cid, []), obs, dnc, send_to_risky)

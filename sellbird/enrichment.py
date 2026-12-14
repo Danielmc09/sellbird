@@ -44,7 +44,9 @@ def completeness(company: dict, prospects: list[dict], row: dict) -> dict:
     """
     people = _named(prospects)
     has = {
-        "site": bool(company.get("profile_checked_at")),
+        # Trying is not reading: a site counts once a profile observation exists
+        # (the register says so with ``site_read``); callers that don't say fall back to "tried".
+        "site": bool(company.get("site_read", bool(company.get("profile_checked_at")))),
         "phone": bool(row.get("phone") or row.get("whatsapp")),
         "instagram": bool(row.get("instagram")),
         "person": bool(people),
@@ -85,8 +87,12 @@ async def steps_for(query_db, company_id: str) -> list[dict]:
                     "result": "Found by search", "fields": "", "cost_usd": 0.0,
                     "at": c.get("created_at") or ""})
         if c.get("profile_checked_at"):
-            out.append({"tool": "site", "result": "Website read", "fields": "",
-                        "cost_usd": 0.0, "at": c["profile_checked_at"]})
+            read = await query_db(
+                "SELECT 1 FROM observations WHERE collector = 'profile' AND company_id = ? LIMIT 1",
+                (company_id,))
+            out.append({"tool": "site",
+                        "result": "Website read" if read else "Website could not be read",
+                        "fields": "", "cost_usd": 0.0, "at": c["profile_checked_at"]})
         if c.get("prospects_checked_at"):
             out.append({"tool": "site", "result": "Looked for people and emails on the site",
                         "fields": "", "cost_usd": 0.0, "at": c["prospects_checked_at"]})

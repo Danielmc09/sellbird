@@ -9,6 +9,12 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **Guía paso a paso con «Anterior»** (SPEC 14): los números del avance son botones, los pasos saltados se ven como «saltado» (no como hechos) y se pueden reabrir, y un botón «Guía paso a paso» queda en cualquier pantalla hasta terminar.
+- **Personas**: la ficha tiene «Volver a Personas» bien visible y el menú «Personas» siempre vuelve a la lista.
+- **«Enviar mensaje» en tres pasos** (revisar, elegir correo o WhatsApp, enviar), en la ficha de cada persona. No envía nada solo: el correo se aprueba, el WhatsApp lo envías tú.
+- **Contraseñas del buzón en Docker**: sin llavero del sistema se guardan cifradas en `data/secrets.enc` (clave en `SELLBIRD_SECRET_KEY` o en `data/secrets.key`, modo 600).
+- **«Sitios leídos» ya no cuenta los intentos**: sin internet dice «No se pudo leer el sitio web»; y si Apify no responde, la búsqueda ya no culpa a la clave.
+- «Tu empresa» ya no propone 10-200 empleados ni Estados Unidos: muestra ejemplos de Colombia. En Docker se quitó el aviso de `python3 -m venv`.
 - **El Calendario ya no mezcla inglés**: el título de la semana dice «7 dic al 13 de 2026» (antes «7 de dic to 13, 2026») y las horas siguen el idioma del panel, no el del navegador.
 - **El nombre de la empresa ya no te frena**: es el paso 1 de la ruta guiada (con su campo ahí mismo) y, si falta, el botón «Enriquecer» lo pide en la misma tarjeta.
 - **Embudo y métricas** (SPEC 11) en Seguimiento: personas encontradas → contactadas → respondieron → reunión → ganadas, con tasas, por canal, por avatar y costo por respuesta.
