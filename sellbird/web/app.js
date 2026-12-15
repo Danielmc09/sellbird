@@ -6659,7 +6659,6 @@ function personHtml(d) {
       '<div class="p-acts"><button type="button" class="btn btn-primary btn-sm" onclick="sfOpen()">Enviar mensaje</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" onclick="personGo(\'iv\')">Note this contact</button>' +
         '<button type="button" class="btn btn-ghost btn-sm" onclick="fbPerson()" title="Tell Sellbird something before it writes to this person">Feedback</button></div></div>' +
-    '<div id="send-flow">' + sendFlowHtml(d) + '</div>' +
     (d.suppressed ? '<div class="banner bad">' + icon('alert') + '<div><b>Never emailed</b><p>' +
       escHtml(own(NEVER_WORDS, d.suppressed) || d.suppressed) + '. See Set up, Opt-outs and bounces.</p></div></div>' : '') +
     '<div class="ficha3">' +
@@ -6689,17 +6688,19 @@ let _sf = null;   // {id, step: 1|2|3, channel: 'email'|'whatsapp'|null, waText,
 function sfOpen() {
   _sf = {id: _personId, step: 1, channel: null, waText: null, wa: null};
   sfRedraw();
-  const el = document.getElementById('send-flow');
-  if (el) el.scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
 
-function sfClose() { _sf = null; sfRedraw(); }
+function sfClose() {
+  const dlg = document.getElementById('send-dialog');
+  _sf = null;
+  if (dlg && dlg.open) dlg.close();
+}
 
 function sfGo(step) {
   if (!_sf) return;
   _sf.step = step;
   if (step < 3) _sf.done = false;
-  sfRedraw();
+  sfRedraw(true);
 }
 
 function sfChannel(ch) {
@@ -6707,18 +6708,38 @@ function sfChannel(ch) {
   _sf.channel = ch;
   _sf.step = 3;
   _sf.done = false;
-  sfRedraw();
+  sfRedraw(true);
 }
 
-function sfRedraw() {
-  const el = document.getElementById('send-flow');
-  if (!el || !_person) return;
-  el.innerHTML = sendFlowHtml(_person);
+// While the assistant is open it is the only thing on screen: a dialog over the page.
+function sfRedraw(focusTitle) {
+  const dlg = document.getElementById('send-dialog');
+  if (!dlg || !_sf || !_person) return;
+  dlg.innerHTML = sendFlowHtml(_person);
+  if (!dlg.open) dlg.showModal();
+  if (!dlg.dataset.bound) {
+    dlg.dataset.bound = '1';
+    dlg.addEventListener('close', () => { _sf = null; });   // Esc or the Cerrar button
+  }
   sfAfterRender();
+  if (focusTitle || !dlg.dataset.focused) {
+    dlg.dataset.focused = '1';
+    const h = dlg.querySelector('h2');
+    if (h) h.focus({preventScroll: true});
+  }
 }
 
 function sfAfterRender() {
   if (_sf && _sf.id === _personId && _sf.step === 3 && _sf.channel === 'whatsapp' && !_sf.done) sfLoadWa();
+}
+
+// Leaves the assistant and goes where the missing piece can be fixed.
+function sfFix(where) {
+  sfClose();
+  if (where === 'enrich') goTab('discover');
+  else if (where === 'contact') personGo('contact');
+  else if (where === 'today') goTab('today');
+  else if (where === 'company') goTab('company');
 }
 
 // What can be done with this person, from what Sellbird knows. Nothing is sent here.
@@ -6733,7 +6754,8 @@ function sfFacts(d) {
 
 function sfStepper(step) {
   const names = ['Revisar', 'Elegir canal', 'Enviar'];
-  return '<ol class="sf-steps" aria-label="Pasos para enviar el mensaje">' + names.map((n, i) => {
+  return '<p class="sf-count">Paso ' + step + ' de 3</p>' +
+    '<ol class="sf-steps" aria-label="Pasos para enviar el mensaje">' + names.map((n, i) => {
     const k = i + 1, st = k < step ? 'done' : k === step ? 'now' : 'todo';
     const body = '<i>' + (k < step ? CHECK_SVG : k) + '</i><b>' + n + '</b>';
     return '<li class="sf-step ' + st + '"' + (k === step ? ' aria-current="step"' : '') + '>' +
@@ -6741,86 +6763,102 @@ function sfStepper(step) {
   }).join('') + '</ol>';
 }
 
+// The footer never scrolls away: Atrás on the left, the one main button on the right.
+function sfFoot(backHtml, mainHtml) {
+  return '<div class="modal-foot sf-foot"><div>' + (backHtml || '') + '</div><div class="sf-main">' + (mainHtml || '') + '</div></div>';
+}
+const SF_BACK = n => '<button type="button" class="btn btn-secondary" onclick="sfGo(' + n + ')">← Atrás</button>';
+
 function sendFlowHtml(d) {
   if (!_sf || _sf.id !== String(d.person.id)) return '';
   const f = sfFacts(d), p = f.p;
   const name = [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'esta persona';
-  let body = '';
+  let body = '', foot = '';
   if (_sf.step === 1) {
     const sentCount = (d.emails || []).filter(e => e.status === 'sent').length;
-    const row = (k, v) => '<div class="kv"><span>' + k + '</span><span>' + v + '</span></div>';
-    body = '<h2>Paso 1 · Revisa a quién le escribes</h2>' +
+    const row = (k, v, hint) => '<div class="kv"><span>' + k + '</span><span>' + v + '</span></div>' +
+      (hint ? '<p class="sf-hint">' + hint + '</p>' : '');
+    const emailHint = !p.email ? 'No tiene correo.'
+      : f.emailStatus === 'verified' ? ''
+      : 'Sin verificar: Sellbird no lo envía solo, pero tú sí puedes escribirle.';
+    const phoneHint = !p.phone ? 'Sin número no hay WhatsApp. ' +
+      '<button type="button" class="linklike" onclick="sfFix(\'enrich\')">Buscarlo con Enriquecer</button>' : '';
+    body = '<h2 tabindex="-1">¿A quién le escribes?</h2>' +
       '<div class="sf-card">' +
         row('Persona', escHtml(name) + (p.title ? ', ' + escHtml(p.title) : '')) +
         row('Empresa', p.company ? escHtml(p.company) : '<span class="muted">—</span>') +
-        row('Correo', p.email ? escHtml(p.email) + emailTag(p) : '<span class="muted">No tiene</span>') +
-        row('Teléfono o WhatsApp', p.phone ? escHtml(p.phone) : '<span class="muted">No tiene</span>') +
+        row('Correo', p.email ? escHtml(p.email) + emailTag(p) : '<span class="muted">No tiene</span>', emailHint) +
+        row('WhatsApp', p.phone ? escHtml(p.phone) : '<span class="muted">No tiene</span>', phoneHint) +
         row('Ya le escribiste', sentCount ? sentCount + (sentCount === 1 ? ' correo enviado' : ' correos enviados') : 'Todavía nada') +
       '</div>' +
-      (f.optedOut ? '<div class="banner bad">' + icon('alert') + '<div><b>No le escribas</b><p>Esta persona pidió no recibir mensajes o está en la lista de no contactar. Por respeto y por la Ley 1581, aquí no se envía nada.</p></div></div>' : '') +
-      '<div class="sf-acts">' + (f.optedOut ? '' : '<button type="button" class="btn btn-primary" onclick="sfGo(2)">Todo bien, continuar →</button>') +
-        '<button type="button" class="btn btn-ghost" onclick="sfClose()">Cancelar</button></div>';
+      (f.optedOut ? '<div class="banner bad">' + icon('alert') + '<div><b>No le escribas</b><p>Esta persona pidió no recibir mensajes o está en la lista de no contactar. Por respeto y por la Ley 1581, aquí no se envía nada.</p></div></div>' : '');
+    foot = sfFoot('<button type="button" class="btn btn-secondary" onclick="sfClose()">Cancelar</button>',
+      f.optedOut ? '' : '<button type="button" class="btn btn-primary" onclick="sfGo(2)">Continuar →</button>');
   } else if (_sf.step === 2) {
     const emailWhy = !p.email ? 'No tiene correo.' : f.emailStatus === 'invalid' ? 'El correo no es válido.' : '';
-    const waWhy = !p.phone ? 'No tiene teléfono.' : d.phone_blocked ? 'Pidió no ser contactada por teléfono.' : '';
+    const waWhy = !p.phone ? 'No tiene número de WhatsApp.' : d.phone_blocked ? 'Pidió no ser contactada por teléfono.' : '';
     const emailNote = f.emailStatus === 'verified' ? 'Correo verificado: es el canal más seguro.'
-      : 'El correo no está verificado: Sellbird no lo enviará solo, pero puedes escribirlo tú.';
-    const card = (ch, icn, title, ok, note, why, rec) => '<button type="button" class="sf-choice' + (ok ? '' : ' off') + '"' +
-      (ok ? ' onclick="sfChannel(\'' + ch + '\')"' : ' disabled') + '>' +
-      '<span class="sf-ic" aria-hidden="true">' + icn + '</span><b>' + title + (ok && rec ? ' <em>Recomendado</em>' : '') + '</b>' +
-      '<span>' + escHtml(ok ? note : why) + '</span></button>';
+      : 'Sin verificar: Sellbird no lo envía solo, pero tú puedes escribirlo.';
+    const fixEmail = !p.email ? '<button type="button" class="linklike" onclick="sfFix(\'enrich\')">Buscarlo con Enriquecer</button>' : '';
+    const fixWa = !p.phone ? '<button type="button" class="linklike" onclick="sfFix(\'enrich\')">Buscarlo con Enriquecer</button>' : '';
+    const card = (ch, icn, title, ok, note, why, rec, fix) => ok
+      ? '<button type="button" class="sf-choice" onclick="sfChannel(\'' + ch + '\')">' +
+        '<span class="sf-ic" aria-hidden="true">' + icn + '</span><b>' + title + (rec ? ' <em>Recomendado</em>' : '') + '</b>' +
+        '<span>' + escHtml(note) + '</span></button>'
+      : '<div class="sf-choice off"><span class="sf-ic" aria-hidden="true">' + icn + '</span><b>' + title + '</b>' +
+        '<span>' + escHtml(why) + '</span>' + (fix ? '<span class="sf-fix">' + fix + '</span>' : '') + '</div>';
     const waRec = f.waOk && !(f.emailOk && f.emailStatus === 'verified');
-    body = '<h2>Paso 2 · ¿Por dónde le escribes?</h2>' +
+    body = '<h2 tabindex="-1">¿Por dónde le escribes?</h2>' +
       '<div class="sf-choices">' +
-        card('email', icon('campaigns'), 'Correo', f.emailOk, emailNote, emailWhy, !waRec) +
-        card('whatsapp', icon('message'), 'WhatsApp', f.waOk, 'Se abre WhatsApp con el mensaje ya redactado y lo envías tú desde tu teléfono.', waWhy, waRec) +
+        card('email', icon('campaigns'), 'Correo', f.emailOk, emailNote, emailWhy, f.emailOk && !waRec, fixEmail) +
+        card('whatsapp', icon('message'), 'WhatsApp', f.waOk, 'Se abre WhatsApp con el mensaje listo y lo envías tú.', waWhy, waRec, fixWa) +
       '</div>' +
-      '<div class="sf-acts"><button type="button" class="btn btn-secondary" onclick="sfGo(1)">← Atrás</button></div>';
+      (!f.emailOk && !f.waOk ? '<p class="sf-hint">Sin correo ni WhatsApp no hay por dónde escribirle todavía.</p>' : '');
+    foot = sfFoot(SF_BACK(1), '');
   } else if (_sf.channel === 'whatsapp') {
-    body = '<h2>Paso 3 · Envía por WhatsApp</h2>' + (_sf.done
-      ? '<div class="sf-done">' + CHECK_SVG + '<div><b>Listo, quedó anotado.</b><p>Cuando respondan, lo verás en Respuestas.</p></div></div>' +
-        '<div class="sf-acts"><button type="button" class="btn btn-primary" onclick="sfClose()">Terminar</button></div>'
-      : '<div id="sf-wa"><p class="muted">Preparando el mensaje…</p></div>' +
-        '<div class="sf-acts"><button type="button" class="btn btn-secondary" onclick="sfGo(2)">← Cambiar canal</button></div>');
+    body = '<h2 tabindex="-1">Envía por WhatsApp</h2>' + (_sf.done
+      ? '<div class="sf-done">' + CHECK_SVG + '<div><b>Listo, quedó anotado.</b><p>Cuando respondan, lo verás en Respuestas.</p></div></div>'
+      : '<div id="sf-wa"><p class="muted">Preparando el mensaje…</p></div>');
+    foot = _sf.done ? sfFoot('', '<button type="button" class="btn btn-primary" onclick="sfClose()">Terminar</button>')
+      : sfFoot(SF_BACK(2), '<span id="sf-wa-acts"></span>');
   } else {
-    body = '<h2>Paso 3 · Envía por correo</h2>' + sfEmailHtml(d, f, name) +
-      '<div class="sf-acts"><button type="button" class="btn btn-secondary" onclick="sfGo(2)">← Cambiar canal</button></div>';
+    const e = sfEmail(d, f, name);
+    body = '<h2 tabindex="-1">Envía por correo</h2>' + e.body;
+    foot = sfFoot(e.done ? '' : SF_BACK(2), e.main);
   }
-  return '<section class="sf" aria-label="Enviar mensaje">' +
-    '<div class="sf-head"><h1>Enviar mensaje a ' + escHtml(name) + '</h1>' +
-    '<button type="button" class="btn btn-ghost btn-sm" onclick="sfClose()">Cerrar</button></div>' +
-    sfStepper(_sf.step) + body + '</section>';
+  return '<div class="modal-head sf-head"><div><h3 id="sf-title">Enviar mensaje</h3><div class="sub">' + escHtml(name) + '</div></div>' +
+    '<button type="button" class="btn btn-secondary btn-sm" onclick="sfClose()" aria-label="Cerrar">Cerrar ✕</button></div>' +
+    '<div class="modal-body sf-body">' + sfStepper(_sf.step) + body + '</div>' + foot;
 }
 
 // Email: Sellbird writes the draft and it waits for your OK. Or you write it yourself.
-function sfEmailHtml(d, f, name) {
-  const p = f.p;
+function sfEmail(d, f, name) {
   const drafts = (d.emails || []).filter(e => e.status === 'pending_review');
   const queued = (d.emails || []).filter(e => e.status === 'approved');
-  if (_sf.done) return '<div class="sf-done">' + CHECK_SVG + '<div><b>Listo.</b><p>' + escHtml(_sf.doneText || 'Quedó anotado.') +
-    '</p></div></div><div class="sf-acts"><button type="button" class="btn btn-primary" onclick="sfClose()">Terminar</button></div>';
+  const done = () => '<button type="button" class="btn btn-primary" onclick="sfClose()">Terminar</button>';
+  if (_sf.done) return {done: true, main: done(), body: '<div class="sf-done">' + CHECK_SVG + '<div><b>Listo.</b><p>' +
+    escHtml(_sf.doneText || 'Quedó anotado.') + '</p></div></div>'};
   if (drafts.length) {
     const e = drafts[0];
-    return '<p class="sf-lead">Sellbird ya redactó este correo. Léelo, cámbialo si quieres y apruébalo: sale en el próximo ciclo, ' +
-      'dentro del límite diario y las horas tranquilas.</p>' +
+    return {main: '<button type="button" class="btn btn-secondary" onclick="sfSaveDraft(' + jsq(e.id) + ', this)">Guardar cambios</button>' +
+        '<button type="button" class="btn btn-primary" onclick="sfApprove(' + jsq(e.id) + ', this)">Aprobar y enviar</button>',
+      body: '<p class="sf-lead">Sellbird ya escribió este correo. Léelo, cámbialo si quieres y apruébalo.</p>' +
       '<div class="form-group"><label class="form-label" for="sf-subject">Asunto</label>' +
       '<input class="form-input" id="sf-subject" maxlength="200" value="' + escHtml(e.subject || '') + '"></div>' +
       '<div class="form-group"><label class="form-label" for="sf-body">Mensaje</label>' +
-      '<textarea class="form-input" id="sf-body" rows="9" maxlength="4000">' + escHtml(e.body || '') + '</textarea></div>' +
-      '<div class="sf-acts"><button type="button" class="btn btn-primary" onclick="sfApprove(' + jsq(e.id) + ', this)">Aprobar y enviar</button>' +
-      '<button type="button" class="btn btn-secondary" onclick="sfSaveDraft(' + jsq(e.id) + ', this)">Guardar cambios</button></div>' +
-      '<p class="form-hint">Nada sale hasta que pulses «Aprobar y enviar».</p>';
+      '<textarea class="form-input" id="sf-body" rows="8" maxlength="4000">' + escHtml(e.body || '') + '</textarea></div>' +
+      '<p class="sf-hint">Nada sale hasta que pulses «Aprobar y enviar». Sale en el próximo ciclo, dentro del límite diario y las horas tranquilas.</p>'};
   }
   if (queued.length) {
-    return '<div class="sf-done">' + CHECK_SVG + '<div><b>Ya está aprobado.</b><p>Este correo saldrá solo en el próximo ciclo: «' +
-      escHtml(queued[0].subject || '') + '». No tienes que hacer nada más.</p></div></div>';
+    return {done: true, main: done(), body: '<div class="sf-done">' + CHECK_SVG + '<div><b>Ya está aprobado.</b><p>Este correo saldrá solo en el próximo ciclo: «' +
+      escHtml(queued[0].subject || '') + '». No tienes que hacer nada más.</p></div></div>'};
   }
-  return '<p class="sf-lead">Todavía no hay un borrador para ' + escHtml(name) + '. Tienes dos caminos:</p>' +
-    '<ol class="sf-how"><li><b>Que Sellbird lo escriba.</b> Enciende el motor en Hoy; cuando redacte el correo aparecerá aquí para que lo apruebes.' +
-      ' <button type="button" class="linklike" onclick="sfClose();goTab(\'today\')">Ir a Hoy</button></li>' +
-    '<li><b>Escribirlo tú.</b> Se abre tu programa de correo con la dirección ya puesta; después marca que lo enviaste.</li></ol>' +
-    '<div class="sf-acts"><button type="button" class="btn btn-primary" onclick="sfOpenMail()">Abrir mi correo</button>' +
-    '<button type="button" class="btn btn-secondary" onclick="sfMarkEmailSent(this)">Ya lo envié yo</button></div>';
+  return {main: '<button type="button" class="btn btn-secondary" onclick="sfMarkEmailSent(this)">Ya lo envié yo</button>' +
+      '<button type="button" class="btn btn-primary" onclick="sfOpenMail()">Abrir mi correo</button>',
+    body: '<p class="sf-lead">Todavía no hay un borrador para ' + escHtml(name) + '. Tienes dos caminos:</p>' +
+    '<ol class="sf-how"><li><b>Que Sellbird lo escriba.</b> Enciende el motor en Hoy; cuando lo redacte, aparecerá aquí para que lo apruebes. ' +
+      '<button type="button" class="linklike" onclick="sfFix(\'today\')">Ir a Hoy</button></li>' +
+    '<li><b>Escribirlo tú.</b> Se abre tu programa de correo con la dirección puesta. Después pulsa «Ya lo envié yo».</li></ol>'};
 }
 
 async function sfApprove(id, btn) {
@@ -6880,17 +6918,18 @@ async function sfLoadWa() {
   if (!d.number) { box.innerHTML = '<p class="muted">No encontramos un número de WhatsApp para esta persona.</p>'; return; }
   if (_sf.waText === null) _sf.waText = d.draft;
   const noProduct = d.product_missing ? '<p class="form-hint bad">Falta la descripción de lo que vendes, así que el mensaje no dice qué ofreces. ' +
-    '<button type="button" class="linklike" onclick="sfClose();goTab(\'company\')">Escribirla en Tu empresa</button></p>' : '';
+    '<button type="button" class="linklike" onclick="sfFix(\'company\')">Escribirla en Tu empresa</button></p>' : '';
   const sent = (d.sent || []).map(x => '<p class="form-hint">Ya lo enviaste ' + relTime(x.at) + '.</p>').join('');
   box.innerHTML = noProduct +
-    '<p class="sf-lead">Para <b>' + escHtml(d.number) + '</b>. Lee el mensaje, cámbialo si quieres, y sigue los dos pasos.</p>' +
+    '<p class="sf-lead">Para <b>' + escHtml(d.number) + '</b>. Lee el mensaje y cámbialo si quieres.</p>' +
     '<div class="form-group"><label class="form-label" for="sf-wa-text">Mensaje</label>' +
     '<textarea class="form-input" id="sf-wa-text" rows="6" maxlength="700" oninput="_sf.waText=this.value">' + escHtml(_sf.waText) + '</textarea></div>' +
-    '<ol class="sf-how"><li><b>Abre WhatsApp.</b> Se abre con el mensaje ya escrito; tú lo envías desde tu teléfono.</li>' +
-    '<li><b>Vuelve aquí y pulsa «Ya lo envié»</b> para que quede anotado.</li></ol>' +
-    '<div class="sf-acts"><button type="button" class="btn btn-primary" onclick="waOpen(' + jsq(d.number) + ', \'sf-wa-text\')">1 · Abrir WhatsApp</button>' +
-    '<button type="button" class="btn btn-secondary" onclick="sfWaSent(this)">2 · Ya lo envié</button></div>' + sent +
-    '<p class="form-hint">Sellbird nunca envía solo el primer WhatsApp: lo envías tú, con tu consentimiento y el de la persona.</p>';
+    '<ol class="sf-how"><li><b>Abre WhatsApp.</b> Se abre con el mensaje escrito; tú lo envías desde tu teléfono.</li>' +
+    '<li><b>Vuelve aquí y pulsa «Ya lo envié»</b> para que quede anotado.</li></ol>' + sent +
+    '<p class="sf-hint">Sellbird nunca envía solo el primer WhatsApp: lo envías tú, con tu consentimiento y el de la persona.</p>';
+  const acts = document.getElementById('sf-wa-acts');
+  if (acts) acts.innerHTML = '<button type="button" class="btn btn-secondary" onclick="sfWaSent(this)">2 · Ya lo envié</button>' +
+    '<button type="button" class="btn btn-primary" onclick="waOpen(' + jsq(d.number) + ', \'sf-wa-text\')">1 · Abrir WhatsApp</button>';
 }
 
 async function sfWaSent(btn) {

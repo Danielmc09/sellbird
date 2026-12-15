@@ -2332,3 +2332,26 @@ button.wp:hover { background: var(--hover); }
 .sf { scroll-margin-top: 110px; }
 .sf-card .kv { display: grid; grid-template-columns: 180px 1fr; gap: 12px; }
 .sf-card .kv span:first-child { color: var(--fg3); }
+
+/* ── «Enviar mensaje» como ventana enfocada (SPEC 15) ── */
+dialog.sf-modal { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); display: none; flex-direction: column; overflow: hidden; }
+dialog.sf-modal[open] { display: flex; }
+.sf-modal .sf-head { position: sticky; top: 0; background: var(--surface, #fff); z-index: 1; align-items: center; border-bottom: 1px solid var(--line); }
+.sf-modal .sf-head h3 { font-size: 20px; }
+.sf-modal .sf-body { flex: 1 1 auto; overflow: auto; padding-top: 16px; }
+.sf-modal h2 { font-size: 24px; line-height: 1.25; margin: 18px 0 14px; outline: none; }
+.sf-count { margin: 0 0 8px; color: var(--fg3); font-size: 14px; font-weight: 600; }
+.sf-modal .sf-steps { margin-top: 0; flex-wrap: nowrap; }
+.sf-modal .sf-step { padding-right: 12px; }
+@media (max-width: 520px) { .sf-modal .sf-step:not(.now) b { display: none; } }
+.sf-modal .sf-lead { font-size: 16px; }
+.sf-modal .sf-card .kv { grid-template-columns: 130px 1fr; font-size: 16px; overflow-wrap: anywhere; }
+.sf-hint { margin: -2px 0 10px; padding-left: 142px; color: var(--fg2); font-size: 14px; }
+.sf-modal > .sf-body > .sf-hint, .sf-modal .sf-body > p.sf-hint { padding-left: 0; margin-top: 12px; }
+.sf-card .sf-hint { padding-left: 142px; }
+.sf-foot { position: static; justify-content: space-between; align-items: center; gap: 12px; flex: none; }
+.sf-foot .sf-main { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.sf-foot .btn { min-height: 46px; padding: 0 22px; font-size: 16px; display: inline-flex; align-items: center; }
+.sf-choice.off { display: flex; cursor: default; }
+.sf-fix { margin-top: 4px; font-size: 14px; }
+@media (max-width: 520px) { .sf-modal .sf-card .kv { grid-template-columns: 1fr; gap: 2px; } .sf-hint, .sf-card .sf-hint { padding-left: 0; } .sf-foot { flex-direction: column-reverse; align-items: stretch; } .sf-foot .sf-main { justify-content: stretch; } .sf-foot .btn { justify-content: center; flex: 1; } }
