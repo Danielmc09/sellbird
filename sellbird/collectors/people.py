@@ -160,6 +160,11 @@ _FEMININE = {
     "administratrice": "administrateur", "superviseure": "superviseur", "chargee": "charge",
     "principale": "principal", "controleuse": "controleur", "mecanicienne": "mecanicien",
     "installatrice": "installateur", "repartitrice": "repartiteur", "proprietaires": "proprietaire",
+    # Spanish: "Propietaria" satisfies "Propietario", "Dueña" satisfies "Dueño" (ñ folds to n).
+    "propietaria": "propietario", "duena": "dueno", "directora": "director",
+    "fundadora": "fundador", "cofundadora": "cofundador", "administradora": "administrador",
+    "presidenta": "president", "coordinadora": "coordinador", "socia": "socio",
+    "jefa": "jefe", "gerenta": "gerente",
 }
 
 
