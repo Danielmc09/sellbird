@@ -772,6 +772,12 @@ _LAST_PROFILED = (
     " THEN c.profile_checked_at ELSE p.last_seen END)"
 )
 
+# A site that was tried and never read (no connection, no answer) is tried again
+# after this many days, not after the 90 a read site waits. The page says
+# "Press Enrich to try again"; this makes that true.
+UNREAD_RETRY_DAYS = 3
+_UNREAD_RETRY = "(p.last_seen IS NULL AND c.profile_checked_at < datetime('now', ?))"
+
 # Column whitelists for dynamic UPDATEs (prevents SQL injection via kwargs).
 _CAMPAIGN_COLUMNS = frozenset({
     "name", "channel", "instantly_campaign_id",
@@ -3157,10 +3163,11 @@ class StateManager:
                    {_LAST_PROFILED_JOIN}
                    WHERE c.domain != ''
                      AND ({_LAST_PROFILED} IS NULL
-                          OR {_LAST_PROFILED} < datetime('now', ?))
+                          OR {_LAST_PROFILED} < datetime('now', ?)
+                          OR {_UNREAD_RETRY})
                    ORDER BY {_LAST_PROFILED} IS NOT NULL, {_LAST_PROFILED}
                    LIMIT ?""",
-                (f"-{int(stale_days)} days", int(limit)),
+                (f"-{int(stale_days)} days", f"-{UNREAD_RETRY_DAYS} days", int(limit)),
             ) as cursor:
                 return [dict(r) for r in await cursor.fetchall()]
 
@@ -3171,8 +3178,9 @@ class StateManager:
                    {_LAST_PROFILED_JOIN}
                    WHERE c.domain != ''
                      AND ({_LAST_PROFILED} IS NULL
-                          OR {_LAST_PROFILED} < datetime('now', ?))""",
-                (f"-{int(stale_days)} days",),
+                          OR {_LAST_PROFILED} < datetime('now', ?)
+                          OR {_UNREAD_RETRY})""",
+                (f"-{int(stale_days)} days", f"-{UNREAD_RETRY_DAYS} days"),
             ) as cursor:
                 row = await cursor.fetchone()
                 return row[0] if row else 0

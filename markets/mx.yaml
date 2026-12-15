@@ -15,6 +15,41 @@ cities:
   - "Puebla, México"
   - "Querétaro, México"
   - "Mérida, México"
+region_label: "Estado"   # cómo se llama la división (departamento, estado, provincia...)
+# Departamento/estado -> ciudades. El filtro de ubicación deja elegir uno, varios o todos.
+regions:
+  "Aguascalientes": ["Aguascalientes"]
+  "Baja California": ["Tijuana", "Mexicali", "Ensenada"]
+  "Baja California Sur": ["La Paz", "Los Cabos"]
+  "Campeche": ["Campeche"]
+  "Chiapas": ["Tuxtla Gutiérrez", "Tapachula"]
+  "Chihuahua": ["Chihuahua", "Ciudad Juárez"]
+  "Ciudad de México": ["Ciudad de México"]
+  "Coahuila": ["Saltillo", "Torreón"]
+  "Colima": ["Colima", "Manzanillo"]
+  "Durango": ["Durango"]
+  "Estado de México": ["Toluca", "Naucalpan", "Ecatepec"]
+  "Guanajuato": ["León", "Guanajuato", "Irapuato"]
+  "Guerrero": ["Acapulco", "Chilpancingo"]
+  "Hidalgo": ["Pachuca"]
+  "Jalisco": ["Guadalajara", "Zapopan", "Puerto Vallarta"]
+  "Michoacán": ["Morelia", "Uruapan"]
+  "Morelos": ["Cuernavaca"]
+  "Nayarit": ["Tepic"]
+  "Nuevo León": ["Monterrey", "San Pedro Garza García", "San Nicolás de los Garza"]
+  "Oaxaca": ["Oaxaca de Juárez"]
+  "Puebla": ["Puebla", "Tehuacán"]
+  "Querétaro": ["Querétaro"]
+  "Quintana Roo": ["Cancún", "Playa del Carmen", "Tulum"]
+  "San Luis Potosí": ["San Luis Potosí"]
+  "Sinaloa": ["Culiacán", "Mazatlán"]
+  "Sonora": ["Hermosillo", "Ciudad Obregón"]
+  "Tabasco": ["Villahermosa"]
+  "Tamaulipas": ["Reynosa", "Tampico"]
+  "Tlaxcala": ["Tlaxcala"]
+  "Veracruz": ["Veracruz", "Xalapa"]
+  "Yucatán": ["Mérida"]
+  "Zacatecas": ["Zacatecas"]
 verticals:
   real_estate:
     industry: "inmobiliaria"

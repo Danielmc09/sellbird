@@ -14,6 +14,33 @@ cities:
   - "Rosario, Argentina"
   - "Mendoza, Argentina"
   - "La Plata, Argentina"
+region_label: "Provincia"   # cómo se llama la división (departamento, estado, provincia...)
+# Departamento/estado -> ciudades. El filtro de ubicación deja elegir uno, varios o todos.
+regions:
+  "Buenos Aires": ["La Plata", "Mar del Plata", "Bahía Blanca"]
+  "Ciudad Autónoma de Buenos Aires": ["Buenos Aires"]
+  "Catamarca": ["San Fernando del Valle de Catamarca"]
+  "Chaco": ["Resistencia"]
+  "Chubut": ["Comodoro Rivadavia", "Trelew"]
+  "Córdoba": ["Córdoba", "Villa Carlos Paz"]
+  "Corrientes": ["Corrientes"]
+  "Entre Ríos": ["Paraná"]
+  "Formosa": ["Formosa"]
+  "Jujuy": ["San Salvador de Jujuy"]
+  "La Pampa": ["Santa Rosa"]
+  "La Rioja": ["La Rioja"]
+  "Mendoza": ["Mendoza", "San Rafael"]
+  "Misiones": ["Posadas"]
+  "Neuquén": ["Neuquén"]
+  "Río Negro": ["Bariloche", "General Roca"]
+  "Salta": ["Salta"]
+  "San Juan": ["San Juan"]
+  "San Luis": ["San Luis"]
+  "Santa Cruz": ["Río Gallegos"]
+  "Santa Fe": ["Rosario", "Santa Fe"]
+  "Santiago del Estero": ["Santiago del Estero"]
+  "Tierra del Fuego": ["Ushuaia"]
+  "Tucumán": ["San Miguel de Tucumán"]
 verticals:
   real_estate:
     industry: "inmobiliaria"

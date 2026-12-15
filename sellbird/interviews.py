@@ -131,6 +131,35 @@ async def record_contact(state, prospect_id: str, channel: str, outcome: str, no
     return {"success": True, "message": "Noted."}
 
 
+_FREE_MAIL = frozenset("""gmail.com googlemail.com hotmail.com outlook.com live.com msn.com yahoo.com yahoo.es
+icloud.com me.com aol.com proton.me protonmail.com gmx.com yandex.com""".split())
+
+
+async def _link_company(state, prospect_id: str, name: str, email: str) -> None:
+    """Tie a person added by hand to their company so it shows in Empresas: the one that
+    owns their email domain, or one with the same name, or a new one. A free mailbox
+    (gmail, hotmail...) says nothing about the company, so it is never used as its domain."""
+    from sellbird.collectors.people import fold_accents
+    from sellbird.models.company import Company
+    domain = email.rpartition("@")[2] if "@" in email else ""
+    domain = "" if domain in _FREE_MAIL else domain
+    company = await state.get_company_by_domain(domain) if domain else None
+    if company is None:
+        key = " ".join(fold_accents(name).lower().split())
+        async with state._connect() as db:
+            async with db.execute("SELECT id, name FROM companies WHERE name != ''") as cur:
+                rows = await cur.fetchall()
+        match = next((r[0] for r in rows if " ".join(fold_accents(r[1]).lower().split()) == key), None)
+        company_id = match or await state.add_company(
+            Company(name=name, domain=domain, website=f"https://{domain}" if domain else "", source="manual"))
+    else:
+        company_id = company.id
+    async with state._connect() as db:
+        await db.execute("UPDATE prospects SET company_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                         (company_id, prospect_id))
+        await db.commit()
+
+
 async def add_contact(state, config, *, name: str = "", company: str = "", phone: str = "", email: str = "",
                       linkedin: str = "", avatar: str = "", referred_by: str = "", note: str = "") -> dict:
     """A person who is not on a list yet: a referral, someone met in person, a group member.
@@ -160,6 +189,8 @@ async def add_contact(state, config, *, name: str = "", company: str = "", phone
             first_name=first, last_name=last.strip(), email=email, email_status="guess", phone=number,
             linkedin_url=linkedin, company=company, source=source, personalization_notes=note[:500]),
             lead_source=source)
+    if created and company:
+        await _link_company(state, pid, company, email)
     await set_tags(state, pid, avatar=avatar or None, referred_by=referred_by or None)
     await state.log_action("contact_added", "user", {"prospect_id": pid, "new_person": created})
     return {"success": True, "prospect_id": pid, "new_person": created,

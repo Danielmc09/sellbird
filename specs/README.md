@@ -19,3 +19,5 @@ La 07 (guía «cómo funciona» dentro del panel) está hecha.
 La 08 (ciclo de enriquecimiento) está hecha salvo la fase 4 (campos de avatar). La 09 (calificación con evidencia) y la 11 (métricas del CRM) están hechas en lo básico. La 10 (redes sociales) es un borrador por aprobar. El inventario para renombrar la marca está en la 12 y espera el nombre.
 
 La 15 (Enviar mensaje como ventana enfocada) y la 16 (pulir todas las vistas, con una prueba por vista) están hechas.
+
+La 17 (captura de leads para LATAM y filtro de ubicación por país, departamento/estado y ciudad) está hecha; incluye el PR 52 (cargos en femenino).

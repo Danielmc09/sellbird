@@ -16,3 +16,12 @@ With the daily limit at 0, every tool stops when its monthly free allowance is u
 - `enrichment.free_monthly_brave_searches` (1000), `free_monthly_nimble_requests` (100), `free_monthly_apify_usd` (5.0). These are assumptions: check each provider's current free plan and edit them. A lower number only makes Sellbird stop sooner.
 - Apify: a search whose estimate is above the free dollars left is refused. Nimbleway: no more requests after the monthly number. Brave: no more searches after the monthly number.
 - Money is spent only if you raise the daily limit on purpose. Above the allowance Brave counts `brave_cost_per_search_usd` (0.005, an estimate) per search against that limit; Nimbleway is unlimited once the limit is above 0, because its price per request is not tracked.
+
+
+## Sitios en español y empresas sin sitio web (SPEC 17)
+
+- El buscador de dueños reconoce cargos y frases en español (gerente, propietario/a, dueño/a, fundador/a, representante legal; «fundada por», «dirigida por», «su propietaria,…») y los enlaces «Quiénes somos», «Nuestro equipo», «Nosotros», «Contacto». En sitios con `lang="es"` prueba `/equipo`, `/nuestro-equipo`, `/nosotros`, `/quienes-somos`, `/conocenos` y `/contacto`.
+- Con dos apellidos («Carlos Gómez Pérez») se guardan los dos y el correo usa el primero; las tildes pasan a su letra base (`jose.gomez@`). Un nombre compuesto («Ana María Rojas») cuenta un solo apellido.
+- Si Brave está configurado, las empresas **sin sitio web** también se buscan por nombre. La persona queda sin correo (no hay dominio): se le escribe por WhatsApp o se le llama.
+- Un sitio que no respondió se reintenta a los 3 días; uno leído, a los 90. La búsqueda de dueño repite una empresa sin resultados cada 14 días.
+- Hunter: 25 búsquedas de patrón por mes por defecto (`HUNTER_MONTHLY_SEARCHES` en `crm.env`).

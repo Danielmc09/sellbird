@@ -9,6 +9,9 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **Captura para LATAM** (SPEC 17): el buscador de dueños entiende sitios en español (gerente, propietario/a, dueño/a, fundador/a, representante legal; «Quiénes somos», «Nuestro equipo», «fundada por…»), el correo conserva las tildes (`jose.gomez@`, no `jos.gmez@`) y con dos apellidos usa el primero, y Brave también busca al dueño de empresas sin sitio web sin inventar «personas» con el nombre del negocio.
+- **Filtro de ubicación**: además del país, se eligen departamentos/estados/provincias, ciudades, o ambos (más «Otra ciudad»). El conteo y el costo del filtro, del paso guiado y de Encontrar salen del mismo cálculo.
+- El token de Apify se comprueba al guardarlo; un sitio que no responde se cuenta aparte y se reintenta a los 3 días (no a los 90); «empresas por buscar» usa un solo plazo (14 días); una persona agregada a mano queda enlazada a su empresa.
 - **Guía paso a paso con «Anterior»** (SPEC 14): los números del avance son botones, los pasos saltados se ven como «saltado» (no como hechos) y se pueden reabrir, y un botón «Guía paso a paso» queda en cualquier pantalla hasta terminar.
 - **Personas**: la ficha tiene «Volver a Personas» bien visible y el menú «Personas» siempre vuelve a la lista.
 - **«Enviar mensaje» en tres pasos** (revisar, elegir correo o WhatsApp, enviar), en la ficha de cada persona. No envía nada solo: el correo se aprueba, el WhatsApp lo envías tú.

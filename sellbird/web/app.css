@@ -2415,3 +2415,11 @@ body:has(#wiz-fab:not([hidden])) #inner { padding-bottom: 96px; }
 /* Language: words, not icons, so the buttons size to their text. */
 .theme-switch.lang-switch button { width: auto; min-width: 84px; padding: 0 16px; font: 500 13px/1 var(--sans); white-space: nowrap; }
 .add-person > summary::before { display: none; }
+
+/* Where to look: department/state and city lists, one box each, scrollable. */
+.loc-picker .loc-box { max-height: 150px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 10px; margin-bottom: var(--sp-3); display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 12px; }
+.loc-picker .loc-opt { display: flex; align-items: center; gap: 6px; font-size: var(--fs-ui); padding: 2px 0; cursor: pointer; }
+.loc-picker .loc-group { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); font-weight: 600; margin-top: 6px; }
+.loc-picker .loc-summary { font-weight: 600; margin-top: 4px; }
+.loc-picker .loc-summary.loc-bad { color: var(--bad); font-weight: 500; }

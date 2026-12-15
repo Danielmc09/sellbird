@@ -106,6 +106,8 @@
   function walk(root) {
     if (root.nodeType === 3) { textNode(root); return; }
     if (root.nodeType !== 1 || root.tagName === 'SCRIPT' || root.tagName === 'STYLE') return;
+    // translate="no": names of places and people, not panel text.
+    if (root.getAttribute('translate') === 'no') return;
     attrs(root);  // placeholders and titles on inputs too
     if (SKIP.has(root.tagName) && root.tagName !== 'SELECT' && root.tagName !== 'OPTION') return;
     for (const c of root.childNodes) walk(c);

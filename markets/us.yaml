@@ -14,6 +14,25 @@ cities:
   - "New York, NY"
   - "Chicago, IL"
   - "Phoenix, AZ"
+region_label: "Estado"   # cómo se llama la división (departamento, estado, provincia...)
+# Departamento/estado -> ciudades. El filtro de ubicación deja elegir uno, varios o todos.
+regions:
+  "Arizona": ["Phoenix", "Tucson"]
+  "California": ["Los Angeles", "San Diego", "San Francisco", "San Jose"]
+  "Colorado": ["Denver"]
+  "Florida": ["Miami", "Orlando", "Tampa", "Jacksonville"]
+  "Georgia": ["Atlanta"]
+  "Illinois": ["Chicago"]
+  "Massachusetts": ["Boston"]
+  "Michigan": ["Detroit"]
+  "New Jersey": ["Newark"]
+  "New York": ["New York", "Buffalo"]
+  "North Carolina": ["Charlotte", "Raleigh"]
+  "Ohio": ["Columbus", "Cleveland"]
+  "Pennsylvania": ["Philadelphia", "Pittsburgh"]
+  "Texas": ["Houston", "Dallas", "Austin", "San Antonio"]
+  "Virginia": ["Virginia Beach"]
+  "Washington": ["Seattle"]
 verticals:
   real_estate:
     industry: "real estate agency"

@@ -14,6 +14,26 @@ cities:
   - "Valencia, España"
   - "Sevilla, España"
   - "Málaga, España"
+region_label: "Comunidad autónoma"   # cómo se llama la división (departamento, estado, provincia...)
+# Departamento/estado -> ciudades. El filtro de ubicación deja elegir uno, varios o todos.
+regions:
+  "Andalucía": ["Sevilla", "Málaga", "Granada"]
+  "Aragón": ["Zaragoza"]
+  "Asturias": ["Oviedo", "Gijón"]
+  "Islas Baleares": ["Palma"]
+  "Canarias": ["Las Palmas de Gran Canaria", "Santa Cruz de Tenerife"]
+  "Cantabria": ["Santander"]
+  "Castilla y León": ["Valladolid", "Burgos"]
+  "Castilla-La Mancha": ["Toledo"]
+  "Cataluña": ["Barcelona", "Girona"]
+  "Comunidad de Madrid": ["Madrid"]
+  "Comunidad Valenciana": ["Valencia", "Alicante"]
+  "Extremadura": ["Badajoz"]
+  "Galicia": ["A Coruña", "Vigo"]
+  "La Rioja": ["Logroño"]
+  "Murcia": ["Murcia"]
+  "Navarra": ["Pamplona"]
+  "País Vasco": ["Bilbao", "San Sebastián"]
 verticals:
   real_estate:
     industry: "inmobiliaria"

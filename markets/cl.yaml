@@ -14,6 +14,25 @@ cities:
   - "Concepción, Chile"
   - "Viña del Mar, Chile"
   - "La Serena, Chile"
+region_label: "Región"   # cómo se llama la división (departamento, estado, provincia...)
+# Departamento/estado -> ciudades. El filtro de ubicación deja elegir uno, varios o todos.
+regions:
+  "Arica y Parinacota": ["Arica"]
+  "Tarapacá": ["Iquique"]
+  "Antofagasta": ["Antofagasta", "Calama"]
+  "Atacama": ["Copiapó"]
+  "Coquimbo": ["La Serena", "Coquimbo"]
+  "Valparaíso": ["Valparaíso", "Viña del Mar"]
+  "Región Metropolitana": ["Santiago", "Providencia", "Las Condes", "Ñuñoa", "Maipú"]
+  "O'Higgins": ["Rancagua"]
+  "Maule": ["Talca"]
+  "Ñuble": ["Chillán"]
+  "Biobío": ["Concepción", "Los Ángeles"]
+  "La Araucanía": ["Temuco"]
+  "Los Ríos": ["Valdivia"]
+  "Los Lagos": ["Puerto Montt", "Osorno"]
+  "Aysén": ["Coyhaique"]
+  "Magallanes": ["Punta Arenas"]
 verticals:
   real_estate:
     industry: "inmobiliaria"
