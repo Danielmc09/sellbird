@@ -63,7 +63,15 @@ def test_switching_country_changes_the_label_and_the_lists(panel):
     page.close()
 
 
-def test_the_applied_places_are_what_find_businesses_estimates(panel):
+def test_the_applied_places_are_what_find_businesses_estimates(panel, tmp_path, monkeypatch):
+    # "Use these places" writes the config: point it at a throwaway copy, never the real one.
+    import shutil
+    from pathlib import Path
+    cfg = tmp_path / "sellbird.yaml"
+    shutil.copy(Path(__file__).resolve().parent.parent / "sellbird.yaml", cfg)
+    monkeypatch.setattr("sellbird.markets._find_config_file", lambda: str(cfg))
+    monkeypatch.setattr("sellbird.config._find_config_file", lambda: str(
+        tmp_path / "sellbird.local.yaml" if (tmp_path / "sellbird.local.yaml").exists() else cfg))
     browser, make_url = panel
     page = browser.new_page(viewport={"width": 1300, "height": 900})
     _open_find(page, make_url())
@@ -77,4 +85,31 @@ def test_the_applied_places_are_what_find_businesses_estimates(panel):
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({provider: 'apify_maps', cities: places, limit: 30, depth: 30})})""", shown)
     assert est["query_count"] == len(shown) * 4
+    page.close()
+
+
+def test_the_guided_search_step_uses_the_same_picker(panel, tmp_path, monkeypatch):
+    import shutil
+    from pathlib import Path
+    cfg = tmp_path / "sellbird.yaml"
+    shutil.copy(Path(__file__).resolve().parent.parent / "sellbird.yaml", cfg)
+    monkeypatch.setattr("sellbird.markets._find_config_file", lambda: str(cfg))
+    browser, make_url = panel
+    page = browser.new_page(viewport={"width": 1100, "height": 1000})
+    page.add_init_script("localStorage.setItem('sellbird-lang','es'); localStorage.setItem('sellbird-guide-later','1')")
+    page.goto(make_url())
+    page.wait_for_function("() => window.hasSpanish && document.querySelector('.section')", timeout=15000)
+    page.evaluate("""() => { showTab('today'); const d = document.createElement('div'); d.id = 'jn-host';
+        d.innerHTML = journeyPanel({id: 'find', tab: 'discover', action: 'x'}); document.body.prepend(d); journeyFillMarkets(); }""")
+    page.wait_for_selector("#jn-country option", state="attached", timeout=10000)
+    page.select_option("#jn-country", "pe")
+    assert page.inner_text("#jn-reglabel").strip() == "Departamento"
+    page.check("#jn-regions input[value='Lima']")
+    page.wait_for_function("() => document.querySelector('#jn-summary').textContent.includes('5 lugares')")
+    text = page.inner_text("#jn-summary")
+    # the test run reads 20 places per search: cost = 5 places x 4 searches x 20 x 0.004
+    assert "20 búsquedas" in text and "$1.60" in text
+    assert page.locator("#jn-run").inner_text().strip() == "Buscar 20 negocios (prueba)"
+    if SHOT:
+        page.locator("#jn-host").screenshot(path=SHOT + "/paso-buscar.png")
     page.close()
