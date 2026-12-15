@@ -2370,3 +2370,48 @@ body:has(#wiz-fab:not([hidden])) #inner { padding-bottom: 96px; }
   .pills > *, .chips > * { flex: 0 0 auto; }
 }
 #neveremail .sec > .form-input { width: calc(100% - 24px); }
+
+/* ── Adjustments 2026-12-15: ranges, funnel, pages, add a person, language ── */
+/* The 7 / 30 / 90 days / All choice is a segmented control with air around it. */
+.numbar { margin: 24px 0 16px; }
+.rtabs { display: inline-flex; padding: 2px; gap: 2px; border-radius: 9px; background: var(--subtle); box-shadow: inset 0 0 0 1px var(--line); }
+.rtab { height: 28px; padding: 0 14px; border-radius: 7px; color: var(--fg2); }
+.rtab.on { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-xs), 0 0 0 1px var(--line); }
+
+/* Funnel: one compact column per step, the figure on top, the rate under it. */
+.fun-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; padding: 16px 12px 12px; }
+.fun-col { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px; border-radius: 12px; background: var(--subtle); text-align: center; }
+.fun-l { font-size: 12.5px; color: var(--fg2); min-height: 2.4em; display: flex; align-items: center; }
+.fun-n { font-size: 26px; line-height: 1; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fun-n.zero { color: var(--fg3); }
+.fun-track { position: relative; width: 28px; height: 56px; border-radius: 6px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.fun-track i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); border-radius: 5px; transition: height 200ms var(--ease-ui); }
+.fun-r { font-size: 12px; color: var(--fg3); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .fun-track i { transition: none; } }
+
+/* Pages for long tables. */
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 4px 0; font-size: 12.5px; color: var(--fg2); }
+.pager-count { font-weight: 550; color: var(--fg); font-variant-numeric: tabular-nums; }
+.pager-size { display: inline-flex; align-items: center; gap: 8px; }
+.pager-size select { appearance: none; height: 28px; padding: 0 26px 0 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); color: var(--fg); font: 500 12.5px/1 var(--sans);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%237F8A94' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center / 14px; cursor: pointer; }
+.pager-size select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pager-nav { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.pager-nav .btn { display: inline-flex; align-items: center; gap: 4px; }
+.pager-nav .icon { width: 14px; height: 14px; }
+.pager-nav .chev-back { transform: rotate(180deg); }
+.pager-page { min-width: 84px; text-align: center; font-variant-numeric: tabular-nums; }
+.w > .pager { padding: 12px 20px; border-top: 1px solid var(--line); }
+
+/* "Add a person by hand" is a clear primary button that opens the form. */
+.add-person { margin: 0 0 16px; }
+.add-person > summary { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; cursor: pointer; list-style: none; margin-bottom: 0; }
+.add-person > summary::-webkit-details-marker { display: none; }
+.add-person > summary .icon { width: 15px; height: 15px; transition: transform 150ms var(--ease-ui); }
+.add-person[open] > summary .icon { transform: rotate(45deg); }
+.add-person > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.add-person[open] > .w { margin-top: 12px; }
+
+/* Language: words, not icons, so the buttons size to their text. */
+.theme-switch.lang-switch button { width: auto; min-width: 84px; padding: 0 16px; font: 500 13px/1 var(--sans); white-space: nowrap; }
+.add-person > summary::before { display: none; }

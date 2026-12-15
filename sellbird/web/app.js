@@ -3563,7 +3563,50 @@ async function sendingToggle(action) {
   loadOutbox();
 }
 
-const COMPANIES_PER_PAGE = 50;
+// ── Pages for long tables: "1–25 of 43", a page size and Previous / Next ──
+const PAGE_SIZES = [10, 25, 50, 100];
+const _pager = {};
+function pagerState(key) {
+  if (!_pager[key]) {
+    let size = 25;
+    try { size = Number(localStorage.getItem('sb-page-size')) || 25; } catch { /* fine */ }
+    _pager[key] = {page: 0, size: PAGE_SIZES.includes(size) ? size : 25};
+  }
+  return _pager[key];
+}
+// Clamp the page to the table's length and say which rows to draw.
+function pagerRange(key, total) {
+  const st = pagerState(key);
+  const pages = Math.max(1, Math.ceil(total / st.size));
+  st.page = Math.min(Math.max(0, st.page), pages - 1);
+  const start = st.page * st.size;
+  return {start, end: Math.min(start + st.size, total), page: st.page, pages, size: st.size};
+}
+function pagerGo(key, page, fn) { pagerState(key).page = page; window[fn](); }
+function pagerSize(key, size, fn) {
+  const st = pagerState(key);
+  st.size = PAGE_SIZES.includes(Number(size)) ? Number(size) : 25;
+  st.page = 0;
+  try { localStorage.setItem('sb-page-size', String(st.size)); } catch { /* fine */ }
+  window[fn]();
+}
+function pagerHtml(key, total, fn) {
+  if (!total) return '';
+  const r = pagerRange(key, total);
+  const nav = r.pages > 1
+    ? '<span class="pager-nav"><button type="button" class="btn btn-sm" ' + (r.page === 0 ? 'disabled ' : '') +
+        'onclick="pagerGo(\'' + key + '\',' + (r.page - 1) + ',\'' + fn + '\')">' + icon('chevron', 'chev-back') + '<span>Previous</span></button>' +
+      '<span class="pager-page">Page ' + (r.page + 1) + ' of ' + r.pages + '</span>' +
+      '<button type="button" class="btn btn-sm" ' + (r.page >= r.pages - 1 ? 'disabled ' : '') +
+        'onclick="pagerGo(\'' + key + '\',' + (r.page + 1) + ',\'' + fn + '\')"><span>Next</span>' + icon('chevron') + '</button></span>'
+    : '';
+  const size = total > PAGE_SIZES[0]
+    ? '<label class="pager-size"><span>Per page</span><select aria-label="Per page" onchange="pagerSize(\'' + key + '\',this.value,\'' + fn + '\')">' +
+      PAGE_SIZES.map(n => '<option value="' + n + '"' + (n === r.size ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>'
+    : '';
+  return '<div class="pager"><span class="pager-count">' + (r.start + 1) + '–' + r.end + ' of ' + total + '</span>' + size + nav + '</div>';
+}
+
 let _companiesPage = 0;
 
 async function loadCompanies() {
@@ -3725,9 +3768,10 @@ function gradeCard(g) {
 function renderCompaniesPage(page) {
   const el = document.getElementById('companies-list');
   const data = _companies;
-  const pages = Math.max(1, Math.ceil(data.length / COMPANIES_PER_PAGE));
-  _companiesPage = Math.min(Math.max(0, page), pages - 1);
-  const start = _companiesPage * COMPANIES_PER_PAGE;
+  pagerState('companies').page = page;
+  const pg = pagerRange('companies', data.length);
+  _companiesPage = pg.page;
+  const start = pg.start;
   const waiting = data.filter(c => c.register_status === 'Not processed yet');
   const unread = waiting.filter(c => /^Found by search/.test(c.register_why || '')).length;
   let html = idealClientCard();
@@ -3748,7 +3792,7 @@ function renderCompaniesPage(page) {
     '<th>Industry</th><th>Location</th>' +
     '<th title="How to reach them: WhatsApp number, landline, emails from their site, Instagram">Reach</th>' +
     '<th class="num">Contacts</th><th>Added</th></tr></thead><tbody>';
-  data.slice(start, start + COMPANIES_PER_PAGE).forEach((c, j) => {
+  data.slice(pg.start, pg.end).forEach((c, j) => {
     const i = start + j;
     const website = c.website || (c.domain ? 'https://' + c.domain : '');
     const domain = safeHref(website)
@@ -3770,17 +3814,9 @@ function renderCompaniesPage(page) {
       '<td class="num">' + (c.contact_count || 0) + '</td>' +
       '<td class="muted">' + relTime(c.created_at) + '</td></tr>';
   });
-  const pager = pages > 1
-    ? ' &nbsp; <button class="btn btn-ghost btn-sm" ' + (_companiesPage === 0 ? 'disabled ' : '') +
-        'onclick="renderCompaniesPage(' + (_companiesPage - 1) + ')">&larr; Prev</button> ' +
-      'Page ' + (_companiesPage + 1) + ' of ' + pages +
-      ' <button class="btn btn-ghost btn-sm" ' + (_companiesPage >= pages - 1 ? 'disabled ' : '') +
-        'onclick="renderCompaniesPage(' + (_companiesPage + 1) + ')">Next &rarr;</button>'
-    : '';
-  el.innerHTML = html + '</tbody></table></div>' +
-    '<div class="table-foot">' + (start + 1) + '–' + Math.min(start + COMPANIES_PER_PAGE, data.length) +
-    ' of ' + data.length + ' compan' + (data.length === 1 ? 'y' : 'ies') + pager + '</div>';
+  el.innerHTML = html + '</tbody></table></div>' + pagerHtml('companies', data.length, 'renderCompaniesNow');
 }
+function renderCompaniesNow() { renderCompaniesPage(pagerState('companies').page); }
 
 // Basic facts about one company, above its contacts: where it came from,
 // why it fits, what's been done, and what Sellbird saw on its own site.
@@ -3942,7 +3978,7 @@ async function loadProspects() {
       '<div class="toolbar">' +
       '<label class="search">' + icon('discover') +
         '<input class="form-input" id="contact-search" type="search" placeholder="Search name, company, email" ' +
-        'aria-label="Search people" oninput="_contactQuery=this.value;renderContacts()"></label>' +
+        'aria-label="Search people" oninput="_contactQuery=this.value;pagerState(\'people\').page=0;renderContacts()"></label>' +
       '<div class="chips" id="contact-sources" role="group" aria-label="Filter by source"></div>' +
       '</div><div id="contact-rows"></div>';
     // A rebuild after an offline blip must show the search still applied.
@@ -3966,8 +4002,8 @@ function contactMatches(p, f) {
   return f === 'all' || stageOf(p) === f;
 }
 
-function setContactFilter(f) { _contactFilter = f; renderContacts(); }
-function setContactSource(s) { _contactSource = s; renderContacts(); }
+function setContactFilter(f) { _contactFilter = f; pagerState('people').page = 0; renderContacts(); }
+function setContactSource(s) { _contactSource = s; pagerState('people').page = 0; renderContacts(); }
 
 // Move someone to another stage. It sends nothing; a booking goes through
 // markMeeting, which also stops their follow-ups.
@@ -4039,7 +4075,6 @@ function openPersonRow(ev, id) {
   openPerson(id);
 }
 
-const CONTACTS_SHOWN = 200;   // rows drawn at once; search narrows the rest
 
 function renderContacts() {
   const rowsEl = document.getElementById('contact-rows');
@@ -4067,13 +4102,12 @@ function renderContacts() {
       'Nothing matches that search and filter.') + '</div>';
     return;
   }
+  const pg = pagerRange('people', rows.length);
   rowsEl.innerHTML = '<div class="w"><div class="ptable-wrap"><table class="ptable"><thead><tr><th scope="col">Name</th>' +
     '<th scope="col">Company</th><th scope="col">Role</th><th scope="col">Stage</th><th scope="col">Last move</th>' +
     '<th scope="col">Next step</th></tr></thead><tbody>' +
-    rows.slice(0, CONTACTS_SHOWN).map(([p, i]) => contactRow(p, i)).join('') + '</tbody></table></div>' +
-    '<p class="w-f">' + (rows.length > CONTACTS_SHOWN ? 'Showing the first ' + CONTACTS_SHOWN + ' of ' : '') +
-    rows.length + ' of ' + _prospects.length + ' people' +
-    (rows.length > CONTACTS_SHOWN ? '. Search to narrow it down.' : '') + '</p></div>';
+    rows.slice(pg.start, pg.end).map(([p, i]) => contactRow(p, i)).join('') + '</tbody></table></div>' +
+    pagerHtml('people', rows.length, 'renderContacts') + '</div>';
 }
 
 // The board: the same people, one column per stage. Dragging a card changes its
@@ -5266,6 +5300,16 @@ function sortNum(by) {
   paintNumBreak();
 }
 
+// A funnel as compact columns: label, figure, a small column, and the rate from the step before.
+function funnelCols(items) {
+  const max = Math.max(1, ...items.map(x => x.n));
+  return '<div class="fun-cols">' + items.map(x => '<div class="fun-col"><span class="fun-l">' + escHtml(x.label) + '</span>' +
+    '<b class="fun-n' + (x.n ? '' : ' zero') + '">' + num(x.n) + '</b>' +
+    '<span class="fun-track" role="img" aria-label="' + escHtml(x.label + ': ' + x.n) + '"><i style="height:' +
+    Math.max(x.n ? 6 : 0, Math.round(100 * x.n / max)) + '%"></i></span>' +
+    '<span class="fun-r">' + (x.rate === null || x.rate === undefined ? '&nbsp;' : Number(x.rate) + '%') + '</span></div>').join('') + '</div>';
+}
+
 // The funnel (SPEC 11): from people found to won, with the rate between steps and the cost per answer.
 let _funnelAvatar = '';
 async function loadFunnel(avatar) {
@@ -5274,14 +5318,10 @@ async function loadFunnel(avatar) {
   if (!el) return;
   const d = await api('/api/funnel' + (_funnelAvatar ? '?avatar=' + encodeURIComponent(_funnelAvatar) : ''));
   if (!d || d.error) { el.innerHTML = ''; return; }
-  const max = Math.max(1, ...d.steps.map(s => s.count));
   const pills = ['<button type="button" class="pill' + (!_funnelAvatar ? ' on' : '') + '" onclick="loadFunnel(\'\')">All</button>']
     .concat((d.avatars || []).map(a => '<button type="button" class="pill' + (_funnelAvatar === a ? ' on' : '') +
       '" onclick="loadFunnel(' + jsq(a) + ')">' + escHtml(a) + '</button>')).join('');
-  const rows = d.steps.map(s => '<div class="row"><div class="grow"><p class="t">' + escHtml(s.label) + '</p>' +
-    '<div class="bar-track" style="height:8px;border-radius:4px;background:#e5e5ea;margin-top:6px"><div style="height:8px;border-radius:4px;background:#007AFF;width:' +
-    Math.round(100 * s.count / max) + '%"></div></div></div><b>' + Number(s.count) + '</b>' +
-    '<span class="muted" style="width:70px;text-align:right">' + (s.rate === null ? '' : Number(s.rate) + '%') + '</span></div>').join('');
+  const cols = funnelCols(d.steps.map(x => ({label: x.label, n: Number(x.count), rate: x.rate})));
   const ch = Object.keys(d.by_channel || {}).filter(k => d.by_channel[k]).map(k =>
     '<span class="tag">' + escHtml(channelName(k)) + ' ' + Number(d.by_channel[k]) + '</span>').join(' ');
   const c = d.cost;
@@ -5289,7 +5329,7 @@ async function loadFunnel(avatar) {
     Number(c.spent_usd).toFixed(2) + ' USD</b></div>' +
     '<div class="row"><div class="grow"><p class="t">Cost per answer</p></div><b>' +
     (c.per_answer_usd === null ? 'no data' : Number(c.per_answer_usd).toFixed(2) + ' USD') + '</b></div>' : '';
-  el.innerHTML = '<div class="subhead">Funnel <span class="pills" style="margin-left:10px">' + pills + '</span></div><div class="w">' + rows +
+  el.innerHTML = '<div class="subhead">Funnel <span class="pills" style="margin-left:10px">' + pills + '</span></div><div class="w">' + cols +
     (ch ? '<div class="row"><div class="grow"><p class="t">By channel</p><p class="s">People reached through each one.</p></div><div>' + ch + '</div></div>' : '') +
     cost + '</div>';
 }
@@ -5350,14 +5390,8 @@ function numbersHtml(d) {
   };
   const f = d.funnel || [];
   const first = (f[0] && f[0].n) || 0;
-  const funnel = first ? '<ol class="funnel">' + f.map((st, i) => {
-    const prev = i ? f[i - 1].n : 0;
-    const conv = i ? (prev ? Math.round(100 * st.n / prev) : 0) : null;
-    return '<li class="fstep"><div class="fhead"><span class="fl">' + escHtml(st.label) + '</span><b>' + num(st.n) + '</b>' +
-      (conv === null ? '<span class="fc">everyone found</span>' : '<span class="fc">' + conv + '% of ' + escHtml(f[i - 1].label.toLowerCase()) + '</span>') + '</div>' +
-      '<div class="fbar" role="img" aria-label="' + escHtml(st.label + ': ' + st.n + (conv === null ? '' : ', ' + conv + '% of the step before')) + '">' +
-      '<i style="width:' + Math.max(st.n ? 1.5 : 0, 100 * st.n / first).toFixed(2) + '%"></i></div></li>';
-  }).join('') + '</ol>'
+  const funnel = first ? funnelCols(f.map((st, i) => ({label: st.label, n: st.n,
+      rate: i ? (f[i - 1].n ? Math.round(100 * st.n / f[i - 1].n) : 0) : null})))
     : '<p class="cal-hint">Nobody was found in ' + rangeWords(d.range) + (_numCampaign ? ' for this campaign' : '') + ', so there is no funnel yet.</p>';
   return controls +
     '<div class="stats">' + NUM_SERIES.map(tile).join('') + '</div>' +
@@ -5571,7 +5605,7 @@ function setupHtml(st, engine, mode, setup) {
           '<button type="button" data-theme-opt="' + t[0] + '" onclick="setTheme(\'' + t[0] + '\')" title="' + t[1] +
           '" aria-label="' + t[1] + '">' + icon(t[2]) + '</button>').join('') + '</div></div>' +
       '<div class="row"><div class="grow"><p class="t">Language</p><p class="s">Spanish or English</p></div>' +
-      '<div class="theme-switch" role="group" aria-label="Language">' +
+      '<div class="theme-switch lang-switch" role="group" aria-label="Language">' +
         [['es', 'Español'], ['en', 'English']].map(l =>
           '<button type="button" data-lang-opt="' + l[0] + '" onclick="setLanguage(\'' + l[0] + '\')" ' +
           'aria-pressed="' + (document.documentElement.lang === l[0]) + '">' + l[1] + '</button>').join('') + '</div></div>' +
@@ -8003,11 +8037,11 @@ async function loadInterviews() {
       '<p class="s">Contacted ' + a.contacted + ' of ' + a.contacts_goal + '</p>' + ivBar(a.contacted, a.contacts_goal) +
       '<p class="s">Meetings ' + a.booked + ' of ' + a.interviews_goal + '</p>' + ivBar(a.booked, a.interviews_goal) + '</div>' +
       '<span class="tag">' + a.replied + ' replied</span></div>').join('');
-  el.innerHTML = '<section class="sec">' +
+  el.innerHTML = (d.show ? '<section class="sec">' : '') +
     (d.show ? '<h2>Interview progress <span class="h-right">' + d.totals.booked + ' of ' + d.interviews_target + ' meetings</span></h2>' +
       '<div class="w">' + rows + '<p class="w-f">Counts only people you actually reached: emails Sellbird sent and contacts you noted. ' +
-      'Goals and avatar names are set under interviews: in your configuration file.</p></div>' : '') +
-    '<details class="more-fields"><summary>Add a person by hand</summary><div class="w pad">' +
+      'Goals and avatar names are set under interviews: in your configuration file.</p></div></section>' : '') +
+    '<details class="add-person"><summary class="btn btn-primary">' + icon('plus') + '<span>Add a person by hand</span></summary><div class="w pad">' +
       '<div class="form-row"><div class="form-group"><label class="form-label" for="iv-name">Name</label><input class="form-input" id="iv-name" maxlength="120"></div>' +
       '<div class="form-group"><label class="form-label" for="iv-company">Company</label><input class="form-input" id="iv-company" maxlength="200"></div></div>' +
       '<div class="form-row"><div class="form-group"><label class="form-label" for="iv-phone">Phone or WhatsApp</label><input class="form-input" id="iv-phone" inputmode="tel" placeholder="300 123 4567"></div>' +
@@ -8016,7 +8050,7 @@ async function loadInterviews() {
       '<div class="form-group"><label class="form-label" for="iv-avatar">Avatar</label><select class="form-input" id="iv-avatar">' + ivAvatarOptions(d, '') + '</select></div></div>' +
       '<div class="form-group"><label class="form-label" for="iv-ref">Referred by</label><input class="form-input" id="iv-ref" maxlength="120" placeholder="Who pointed you to them"></div>' +
       '<div class="btn-group" style="margin-top:0"><button type="button" class="btn btn-primary btn-sm" onclick="ivAdd()">Add person</button></div>' +
-      '<p class="form-hint">Add a name and a phone, an email or a LinkedIn address. Nothing is sent to them.</p></div></details></section>';
+      '<p class="form-hint">Add a name and a phone, an email or a LinkedIn address. Nothing is sent to them.</p></div></details>';
 }
 
 async function ivAdd() {
