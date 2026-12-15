@@ -33,7 +33,7 @@ ALLOWED_PATTERNS = [
     r"@", r"https?://", r"example\.", r"\.(yaml|env|db|log|md|json)\b", r"^(skills|prompts|data)/",
     r"^\W+$",
     r"^(DataForSEO|Hunter|Serper|TinyFish|YouTube|Reddit|Instantly|Apify|Nimbleway|Twilio|HubSpot|Zapier|Slack|Gmail|Entra|LinkedIn|WhatsApp)\b",
-    r"^sellbird ", r"^docker ", r"^Inmobiliaria Ejemplo", r"^· Inmobiliaria Ejemplo", r"^Example ", r"^Ana Pérez", r"^To Ana", r"^Pat Example",
+    r"^sellbird ", r"^docker ", r"^Gerente, Inmobiliaria Ejemplo", r"^Inmobiliaria Ejemplo", r"^· Inmobiliaria Ejemplo", r"^Example ", r"^Ana Pérez", r"^To Ana", r"^Pat Example",
     r"Springfield", r"yourcompany\.com", r"^[a-z0-9.\-]+\.(ai|com|io|dev)$", r"apps\.googleusercontent\.com",
     r"command not found",
 ]

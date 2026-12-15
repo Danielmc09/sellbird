@@ -163,4 +163,4 @@ async def add_contact(state, config, *, name: str = "", company: str = "", phone
     await set_tags(state, pid, avatar=avatar or None, referred_by=referred_by or None)
     await state.log_action("contact_added", "user", {"prospect_id": pid, "new_person": created})
     return {"success": True, "prospect_id": pid, "new_person": created,
-            "message": "Added." if created else "They were already here; the labels were updated."}
+            "message": "Agregada." if created else "Ya estaba aquí; se actualizaron las etiquetas."}

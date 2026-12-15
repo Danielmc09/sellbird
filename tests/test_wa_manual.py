@@ -102,3 +102,9 @@ def test_the_template_product_text_never_reaches_the_message():
 def test_the_person_card_says_when_the_product_description_is_missing(client):
     _seed(client.db_path)
     assert client.get("/api/prospects/p1/whatsapp").json()["product_missing"] is True
+
+
+def test_a_person_added_by_hand_is_not_told_we_found_them_on_google_maps():
+    assert "Google Maps" in wa_manual.draft(_cfg(), "Iris")
+    assert "Google Maps" not in wa_manual.draft(_cfg(), "Iris", maps=False)
+    assert "other" in wa_manual.HAND_ADDED and "referral" in wa_manual.HAND_ADDED
