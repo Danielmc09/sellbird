@@ -1314,7 +1314,7 @@ async def apply_market_route(request: Request):
         markets.apply_market(code, str((body or {}).get("vertical") or ""), cities or None)
     except ConfigError as e:
         return JSONResponse({"success": False, "message": str(e)}, status_code=400)
-    return {"success": True, "message": f"Market {code.upper()} applied."}
+    return {"success": True, "message": f"Mercado {code.upper()} aplicado."}
 
 
 @app.get("/api/mail-presets")
@@ -1923,13 +1923,18 @@ async def get_usage():
 
 @app.get("/api/prospects")
 async def get_prospects():
-    rows = await query_db("SELECT * FROM prospects ORDER BY created_at DESC LIMIT 200")
+    rows = await query_db(
+        "SELECT p.*, c.name AS company_name FROM prospects p "
+        "LEFT JOIN companies c ON c.id = p.company_id ORDER BY p.created_at DESC LIMIT 200")
     # Someone whose opt-out was undone keeps a way to see what happened.
     undone = {r["pid"] for r in await query_db(
         "SELECT DISTINCT json_extract(details_json, '$.prospect_id') AS pid FROM actions "
         "WHERE action_type = 'opt_out_undone' AND json_valid(details_json)")}
     for r in rows:
         r["opt_out_undone"] = r.get("id") in undone
+        # A person added by hand may carry only the link to a company: show its name.
+        r["company"] = r.get("company") or r.pop("company_name", None) or ""
+        r.pop("company_name", None)
     return rows
 
 
@@ -3155,6 +3160,12 @@ async def get_person(prospect_id: str):
     record = await state.person_record(prospect_id)
     if record is None:
         return _refuse("No such person.", 404)
+    from sellbird import wa_manual
+    try:
+        rows = await wa_manual._manual_rows(state, prospect_id)
+        record["whatsapp_sent"] = [{"at": r["created_at"]} for r in rows]
+    except Exception:
+        record["whatsapp_sent"] = []
     return record
 
 

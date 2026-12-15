@@ -103,6 +103,7 @@ async def add_lead(state, config=None, *, email: str = "", phone: str = "", name
         prospect_id = await state.add_prospect(Prospect(
             first_name=first, last_name=last.strip(), email=email, email_status="guess",
             phone=number, title=title, company=company, source=source,
+            company_id=await state.company_for_name(company),
             source_url=_clean(source_url, 500)), lead_source=source)
     elif known and not blocked:
         # They came to you: cold follow-ups queued for them are now wrong.

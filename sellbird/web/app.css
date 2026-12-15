@@ -2355,3 +2355,18 @@ dialog.sf-modal[open] { display: flex; }
 .sf-choice.off { display: flex; cursor: default; }
 .sf-fix { margin-top: 4px; font-size: 14px; }
 @media (max-width: 520px) { .sf-modal .sf-card .kv { grid-template-columns: 1fr; gap: 2px; } .sf-hint, .sf-card .sf-hint { padding-left: 0; } .sf-foot { flex-direction: column-reverse; align-items: stretch; } .sf-foot .sf-main { justify-content: stretch; } .sf-foot .btn { justify-content: center; flex: 1; } }
+
+/* SPEC 16: pulido de vistas (solo ajustes, mismo estilo). */
+.form-input { box-sizing: border-box; max-width: 100%; }
+.ptable td { overflow-wrap: normal; }
+.ptable td:not(.pc-name) { min-width: 84px; }
+.ptable .pc-who { overflow-wrap: anywhere; }
+/* El botón flotante de la guía no tapa lo último de cada pantalla. */
+body:has(#wiz-fab:not([hidden])) #inner { padding-bottom: 96px; }
+.empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+/* En el celular, las pestañas y filtros se desplazan en vez de salirse de la pantalla. */
+@media (max-width: 640px) {
+  .pills, .chips { max-width: 100%; overflow-x: auto !important; flex-wrap: nowrap !important; scrollbar-width: none; }
+  .pills > *, .chips > * { flex: 0 0 auto; }
+}
+#neveremail .sec > .form-input { width: calc(100% - 24px); }
