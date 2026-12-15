@@ -5319,7 +5319,7 @@ async function loadNumbers() {
   setAnswer('numbers', sent ? toneBadge('info', rate + '% reply rate') : toneBadge('', 'Nothing sent yet'),
     (sent ? plural(replies, 'reply', 'replies') + ' from ' + plural(sent, 'email', 'emails') + ' in ' + rangeWords(d.range) + '.'
           : 'Nothing went out in ' + rangeWords(d.range) + ', so there is nothing to measure yet.') +
-    (camp ? ' Only ' + escHtml(camp) + '.' : ''), 'Numbers');
+    (camp ? ' Only ' + escHtml(camp) + '.' : ''), 'Follow-up');
   const keep = window.scrollY;
   el.innerHTML = numbersHtml(d);
   mountCharts(el);
@@ -6595,9 +6595,14 @@ function personHtml(d) {
   // Emails and replies, in the order they happened.
   const items = (d.emails || []).map(e => ({ts: e.sent_at || e.send_at || e.created_at, email: e}));
   (d.conversations || []).forEach(c => (c.thread || []).forEach(m => items.push({ts: m.timestamp, msg: m})));
+  (d.whatsapp_sent || []).forEach(w => items.push({ts: w.at, wa: w}));
   items.forEach(it => { it.key = +parseTs(it.ts); });
   items.sort((a, b) => (isNaN(a.key) ? Infinity : a.key) - (isNaN(b.key) ? Infinity : b.key));
   const thread = items.map(it => {
+    if (it.wa) {
+      return '<div class="thread-msg sent"><div class="sender">WhatsApp &middot; ' + relTime(it.ts) + '</div>' +
+        'You sent them a WhatsApp by hand.</div>';
+    }
     if (it.email) {
       const e = it.email;
       return '<div class="thread-email"><div class="te-head">' + icon('campaigns') +

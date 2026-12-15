@@ -3160,6 +3160,12 @@ async def get_person(prospect_id: str):
     record = await state.person_record(prospect_id)
     if record is None:
         return _refuse("No such person.", 404)
+    from sellbird import wa_manual
+    try:
+        rows = await wa_manual._manual_rows(state, prospect_id)
+        record["whatsapp_sent"] = [{"at": r["created_at"]} for r in rows]
+    except Exception:
+        record["whatsapp_sent"] = []
     return record
 
 

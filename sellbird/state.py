@@ -960,6 +960,26 @@ class StateManager:
                 row = await cursor.fetchone()
                 return self._company_from_row(row) if row else None
 
+    async def company_for_name(self, name: str, *, source: str = "manual") -> str:
+        """The company a person added by hand works at, so it shows in Empresas.
+
+        Looks the name up (ignoring case and extra spaces) and creates a bare
+        record when there is none. Identity is ``manual:<name>`` since there is
+        no website. Returns "" when no name was given."""
+        name = " ".join(str(name or "").split())[:200]
+        if not name:
+            return ""
+        key = name.lower()
+        async with self._connect() as db:
+            async with db.execute(
+                "SELECT id FROM companies WHERE lower(trim(name)) = ? ORDER BY created_at LIMIT 1", (key,)
+            ) as cur:
+                row = await cur.fetchone()
+        if row:
+            return row[0]
+        from sellbird.models.company import Company
+        return await self.add_company(Company(name=name, source=source, external_id="manual:" + key))
+
     async def get_company_by_domain(self, domain: str) -> Company | None:
         async with self._connect() as db:
             db.row_factory = aiosqlite.Row

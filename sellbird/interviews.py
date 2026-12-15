@@ -158,7 +158,7 @@ async def add_contact(state, config, *, name: str = "", company: str = "", phone
         source = "referral" if referred_by.strip() else "other"
         pid = await state.add_prospect(Prospect(
             first_name=first, last_name=last.strip(), email=email, email_status="guess", phone=number,
-            linkedin_url=linkedin, company=company, source=source, personalization_notes=note[:500]),
+            linkedin_url=linkedin, company=company, company_id=await state.company_for_name(company), source=source, personalization_notes=note[:500]),
             lead_source=source)
     await set_tags(state, pid, avatar=avatar or None, referred_by=referred_by or None)
     await state.log_action("contact_added", "user", {"prospect_id": pid, "new_person": created})

@@ -1387,3 +1387,5 @@ Object.assign(window.I18N_ES, {
 });
 
 Object.assign(window.I18N_ES, {"In": "En", "{n} person": "{n} persona", "{n} people": "{n} personas"});
+
+Object.assign(window.I18N_ES, {"You sent them a WhatsApp by hand.": "Les enviaste un WhatsApp a mano."});
