@@ -1314,7 +1314,7 @@ async def apply_market_route(request: Request):
         markets.apply_market(code, str((body or {}).get("vertical") or ""), cities or None)
     except ConfigError as e:
         return JSONResponse({"success": False, "message": str(e)}, status_code=400)
-    return {"success": True, "message": f"Market {code.upper()} applied."}
+    return {"success": True, "message": f"Mercado {code.upper()} aplicado."}
 
 
 @app.get("/api/mail-presets")

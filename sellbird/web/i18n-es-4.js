@@ -1385,3 +1385,5 @@ Object.assign(window.I18N_ES, {
   "We cannot find this person": "No encontramos a esta persona", "They may have been removed.": "Puede que la hayan eliminado.",
   "See your route": "Ver tu ruta", "Go to Waiting for you": "Ir a Esperan por ti", "No drafts yet": "Aún sin borradores",
 });
+
+Object.assign(window.I18N_ES, {"In": "En", "{n} person": "{n} persona", "{n} people": "{n} personas"});
