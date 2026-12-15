@@ -22,6 +22,7 @@ import json
 import re
 from urllib.parse import unquote, urljoin, urlparse
 
+from sellbird.hispanic import is_common_surname
 from sellbird.collectors.profile import (
     NON_NAME_WORDS, ROLE_HINT, _NOUN_SUFFIX, _reads_like_title, _strip_code, fold_accents, nfc,
 )
@@ -112,6 +113,11 @@ def split_person_name(text: str) -> tuple[str, str] | None:
     start = len(rest) - 1
     while start > 0 and rest[start - 1].lower() in _PARTICLES:
         start -= 1
+    # "Carlos Gómez Pérez": when the word before the last is a common surname,
+    # both are surnames (the first one is the one an address uses).
+    hispanic = start >= 1 and is_common_surname(rest[start - 1]) and rest[start - 1].lower() not in _PARTICLES
+    if hispanic:
+        start -= 1
     surname = rest[start:]
     middles = rest[:start]
     for t in middles:
@@ -124,7 +130,9 @@ def split_person_name(text: str) -> tuple[str, str] | None:
         return None
     if not _word_ok(last_word):
         return None
-    if first.isupper() or any(t.lower() not in _PARTICLES for t in surname[:-1]):
+    if first.isupper() or (not hispanic and any(t.lower() not in _PARTICLES for t in surname[:-1])):
+        return None
+    if hispanic and not _word_ok(surname[0]):
         return None
     return tokens[0], " ".join(tokens[1 + start:])
 
@@ -145,7 +153,11 @@ _OWNER_FAMILY = ("owner", "co-owner", "founder", "co-founder", "cofounder", "pre
                  "proprietor", "managing partner", "founding partner", "managing member",
                  "owner/operator", "owner-operator",
                  "proprietaire", "coproprietaire", "co-proprietaire", "pdg", "p.-d.g.", "p.d.g.", "president-directeur general", "fondateur",
-                 "cofondateur", "co-fondateur", "directeur general", "associe")
+                 "cofondateur", "co-fondateur", "directeur general", "associe",
+                 # Spanish (accents folded): propietario, dueño, fundador, representante legal...
+                 "propietario", "dueno", "fundador", "cofundador", "co-fundador", "socio fundador",
+                 "gerente general", "gerente propietario", "representante legal", "presidente",
+                 "director general", "socio")
 # Titles are compared accent-folded, lower-case and in the masculine form, so
 # "Présidente" satisfies "Président" and "directrice générale" satisfies
 # "Directeur général".
@@ -189,13 +201,20 @@ _OWNER_TITLE = re.compile(
     # French: propriétaire, président(e), PDG / P.-D.G., fondateur/fondatrice,
     # directeur/directrice général(e) (the one who runs the business in Québec)
     r"co-?proprietaire|proprietaire|presidente?|pdg|p\.-?d\.g|co-?fondat(?:eur|rice)|"
-    r"fondat(?:eur|rice)|direct(?:eur|rice) generale?)\b", re.I)
+    r"fondat(?:eur|rice)|direct(?:eur|rice) generale?|"
+    # Spanish: propietari[oa], dueñ[oa], fundador(a), representante legal, gerente general
+    r"propietari[oa]s?|duen[oa]s?|co-?fundador(?:a|es)?|fundador(?:a|es)?|"
+    r"representante legal|gerente general|gerente propietari[oa]|socio[as]? fundador(?:a|es)?|"
+    r"presidente|director(?:a)? general)\b", re.I)
 # Words that make an owner title about someone else ("Assistant to the CEO",
 # "Adjointe à la présidente") or a rank below it ("Vice President", "VP",
 # "Directeur général adjoint", "Sous-directeur").
 _SUBORDINATE = re.compile(r"\b(?:vice[- ]presidente?|vp|svp|evp|assistant(?: to)?|"
                           r"executive assistant|to the|deputy|associate|aide|"
-                          r"assistante?s?|adjointe?s?|sous-\w+)\b", re.I)
+                          r"assistante?s?|adjointe?s?|sous-\w+|"
+                          # Spanish: subgerente, vicepresidente, asistente, auxiliar, adjunto
+                          r"sub-?gerentes?|sub-?directora?|vicepresidente|vicepresidenta|asistentes?|"
+                          r"auxiliar(?:es)?|adjunt[oa]s?|secretari[oa])\b", re.I)
 _PROFESSIONAL = re.compile(
     r"\b(?:dds|dmd|md|dvm|od|esq|cpa|attorney|lawyer|dentist|orthodontist|"
     r"periodontist|endodontist|doctor|dr|physician|veterinarian|optometrist|"
@@ -213,7 +232,10 @@ _PARTNER_ONLY = re.compile(
 # "Ancien président", "Fondateur retraité".
 _FORMER = re.compile(
     r"(?i)\b(?:former|formerly|past|retired|late|emerit(?:us|a)|deceased|in memory|memoriam|"
-    r"ex-|one-time|onetime|ancien(?:ne)?s?|retraitee?s?|defunte?|emerite|en memoire)\b|"
+    r"ex-|one-time|onetime|ancien(?:ne)?s?|retraitee?s?|defunte?|emerite|en memoire|"
+    # Spanish: anterior, fallecido, jubilado, exgerente
+    r"anterior|fallecid[oa]|difunt[oa]|jubilad[oa]|retirad[oa]|ex(?:gerente|propietari[oa]|director[a]?|presidente))\b|"
+    r"\bex[ ]+(?:gerente|propietari|director|presidente|fundador|socio|duen)|"
     r"\b(?:1[89]|20)\d{2}\s*[-–—]\s*(?:1[89]|20)\d{2}\b")
 
 
@@ -270,8 +292,11 @@ def owner_rank(title: str, owner: bool = False) -> int:
     """How surely this title is the decision maker (higher first)."""
     low = fold_accents(title or "").lower()
     if is_owner_title(title):
-        if re.search(r"\b(?:co-?owner|owner|proprietor|co-?proprietaire|proprietaire)\b", low):
+        if re.search(r"\b(?:co-?owner|owner|proprietor|co-?proprietaire|proprietaire|propietari[oa]|duen[oa])\b", low):
             return 100
+        if re.search(r"\bgerente general\b|\brepresentante legal\b|\bdirector(?:a)? general\b", low) and not re.search(
+                r"\b(?:fundador|propietari|duen)", low):
+            return 92
         if re.search(r"\bdirect(?:eur|rice) generale?\b", low) and not re.search(
                 r"\b(?:presidente?|pdg|p\.-?d\.g|fondat(?:eur|rice)|co-?fondat(?:eur|rice))\b", low):
             # The general manager runs it, but the président owns it.
@@ -279,12 +304,12 @@ def owner_rank(title: str, owner: bool = False) -> int:
         return 95
     if owner:
         return 90
-    if re.search(r"\bpartner\b|\bassociee?s?\b(?!\s*(?:aux?|a la|en)\b)", low):
+    if re.search(r"\bpartner\b|\bsocio\b|\bsocia\b|\bassociee?s?\b(?!\s*(?:aux?|a la|en)\b)", low):
         return 80
-    if re.search(r"\b(?:general manager|managing director)\b", low):
+    if re.search(r"\b(?:general manager|managing director|gerente general)\b", low):
         return 60
-    if re.search(r"\b(?:director|manager|head of|chief|directeur|directrice|gerante?|gestionnaire|"
-                 r"responsable)\b", low) and not _SUBORDINATE.search(low):
+    if re.search(r"\b(?:director|directora|manager|head of|chief|directeur|directrice|gerante?|gestionnaire|"
+                 r"responsable|gerente|jefe|jefa|administrador|administradora)\b", low) and not _SUBORDINATE.search(low):
         return 40
     return 10
 
@@ -297,6 +322,9 @@ offices practice dental dentistry family roofing roof roofers heating cooling hv
 air plumbing electric services service solutions marketing agency media digital
 creative studio studios design partners associates construction contractors
 contracting home homes repair center clinic health care analytics software labs
+inmobiliaria inmobiliarias propiedades propiedad bienes raices finca agencia constructora
+grupo asesores servicios soluciones inversiones sas ltda cia sociedad empresa oficina
+consultores gestion
 """.split())
 
 
@@ -346,7 +374,9 @@ def surname_on_the_door(last_name: str, domain: str, site_name: str = "") -> boo
 # Signary") or a role outside the business ("President of the NC Chapter").
 # French: "Fondatrice chez Quillnest", "Président de l'Association des ...".
 _FR_ROLE = (r"co-?proprietaire|proprietaire|presidente?|pdg|co-?fondat(?:eur|rice)|fondat(?:eur|rice)|"
-            r"directeur|directrice|associee?")
+            r"directeur|directrice|associee?|"
+            # Spanish
+            r"propietari[oa]|duen[oa]|co-?fundador(?:a)?|fundador(?:a)?|gerente|representante legal|socio|socia")
 _TITLE_ORG = re.compile(
     rf"(?i:\b(?:owner|founder|co-?founder|ceo|cto|coo|cmo|president|principal|partner|director|{_FR_ROLE})"
     r"\b(?:\s*(?:,|&|and|et)\s*\w+)*?\s*(?:,|\bat\b|\bof\b|\bchez\b|\bde\b|\bdu\b|@|\s))\s*"
@@ -634,7 +664,8 @@ _FR_ONE = (r"(?:co-?proprietaires?|proprietaires?|co-?fondat(?:eur|rice)s?|fonda
            r"presidente?(?:[- ]direct(?:eur|rice)[- ]generale?)?|pdg|p\.-?d\.g\.?|direct(?:eur|rice)\s+generale?)")
 # "président et fondateur", "propriétaire et présidente"
 _FR_OWNER_WORD = rf"(?P<title>(?i:{_FR_ONE}(?:\s+(?:et|&)\s+{_FR_ONE})?))"
-_FR_ORG_NOUN = r"(?:entreprise|compagnie|societe|agence|firme|cabinet|clinique|commerce)"
+_FR_ORG_NOUN = (r"(?:entreprise|compagnie|societe|agence|firme|cabinet|clinique|commerce|"
+                r"empresa|inmobiliaria|compania|firma|sociedad|constructora|agencia|oficina)")
 _PROSE_FR = (
     # "fondée par Jean Tremblay", "fondée en 1985 par M. Jean Tremblay",
     # "mise sur pied par son fondateur, Jean Tremblay"
@@ -665,6 +696,47 @@ _PROSE_FR = (
                 rf"(?P<org>(?i:(?:l['’]|la\s+|son\s+|sa\s+){_FR_ORG_NOUN})|[A-Z][\w&'’.-]*(?:\s+(?:[A-Z][\w&'’.-]*|&))*)"),
      "Founder"),
 )
+# Spanish (LATAM). Spoken the same way: the title must follow a word that makes
+# it this business's ("su", "nuestro", "por"), and the name is a first name plus
+# one or two surnames ("Carlos Gómez Pérez").
+_ES_PART = r"(?:de|del|la|los|las|y)"
+_ES_NAME = (rf"(?P<name>{_CAP}(?:\s+{_ES_PART})?\s+{_CAP}(?:\s+{_ES_PART})?(?:\s+{_CAP}){{0,2}})")
+_ES_HON = r"(?:(?i:don|dona|sr\.?|sra\.?|ing\.?|arq\.?|dr\.?|dra\.?|lic\.?|abg\.?)\s+)?"
+_ES_ONE = (r"(?:co-?propietari[oa]s?|propietari[oa]s?|duen[oa]s?|co-?fundador(?:a|es)?|fundador(?:a|es)?|"
+           r"representante\s+legal|gerente\s+general|gerente\s+propietari[oa]|gerente|"
+           r"presidente|presidenta|director(?:a)?\s+general|director(?:a)?|socio\s+fundador|socia\s+fundadora)")
+_ES_OWNER_WORD = rf"(?P<title>(?i:{_ES_ONE}(?:\s+(?:y|e)\s+{_ES_ONE})?))"
+_ES_ORG_NOUN = r"(?:empresa|inmobiliaria|compania|firma|sociedad|constructora|agencia|oficina)"
+_PROSE_ES = (
+    # "fundada por Carlos Gómez", "fundada en 2005 por su fundador, Carlos Gómez"
+    (re.compile(rf"(?i:\b(?:fundad[oa]s?|cread[oa]s?|iniciad[oa]s?|establecid[oa]s?|constituid[oa]s?)\s+"
+                rf"(?:en\s+\d{{4}}\s+)?por)\s+"
+                rf"(?:(?i:(?:su|nuestro|nuestra|el|la)\s+(?:fundador(?:a)?|propietari[oa]|duen[oa]))\s*,?\s+)?"
+                rf"{_ES_HON}{_ES_NAME}"), "Fundador"),
+    # "dirigida por", "administrada por", "a cargo de"
+    (re.compile(rf"(?i:\b(?:dirigid[oa]s?|administrad[oa]s?|gestionad[oa]s?|lidera(?:da)?s?|liderad[oa]s?)\s+por|"
+                rf"\ba\s+cargo\s+de)\s+"
+                rf"(?!(?i:(?:su|nuestro|nuestra|el|la|los|las)\s|propietari|gerente|fundador|duen)){_ES_HON}{_ES_NAME}"),
+     "Gerente"),
+    # "propiedad de Ana Rojas", "pertenece a", "de propiedad de"
+    (re.compile(rf"(?i:\b(?:propiedad\s+de|pertenece\s+a|de\s+propiedad\s+de))\s+"
+                rf"(?!(?i:(?:su|nuestro|nuestra|el|la|los|las)\s|propietari|gerente|fundador|duen)){_ES_HON}{_ES_NAME}"),
+     "Propietario"),
+    # "su propietaria, Ana Rojas", "nuestro gerente general Carlos Gómez", "con el fundador Luis Soto"
+    (re.compile(rf"(?i:\b(?:por|con|nuestro|nuestra|nuestros|su|sus|del|de\s+la)\s+(?:(?:el|la|los|las)\s+)?"
+                rf"(?:(?:actual|nuevo|nueva|joven)\s+)?){_ES_OWNER_WORD}"
+                rf"(?i:\s+(?:actual|fundador(?:a)?))?\s*,?\s+{_ES_HON}{_ES_NAME}"), None),
+    # "Carlos Gómez, gerente general", "Ana Rojas, propietaria de EmpresaA"
+    (re.compile(rf"{_ES_HON}{_ES_NAME}\s*,\s*(?i:(?:(?:el|la|nuestro|nuestra|su)\s+)?"
+                rf"(?:(?:actual|nuevo|nueva)\s+)?){_ES_OWNER_WORD}\b(?P<tail>.{{0,40}})"), None),
+    # "Carlos Gómez es el gerente general de EmpresaA"
+    (re.compile(rf"{_ES_HON}{_ES_NAME}\s+(?i:es\s+(?:(?:el|la|nuestro|nuestra|su)\s+)?"
+                rf"(?:(?:actual|nuevo|nueva)\s+)?){_ES_OWNER_WORD}\b(?P<tail>.{{0,40}})"), None),
+    # "Carlos Gómez fundó la inmobiliaria", "Ana Rojas creó EmpresaA"
+    (re.compile(rf"{_ES_HON}{_ES_NAME}\s+(?i:co-?fundo|fundo|creo|inicio|abrio|establecio|constituyo)\s+"
+                rf"(?P<org>(?i:(?:la|su|esta|nuestra)\s+{_ES_ORG_NOUN})|[A-Z][\w&'’.-]*(?:\s+(?:[A-Z][\w&'’.-]*|&))*)"),
+     "Fundador"),
+)
 _FIRST_PERSON = re.compile(
     r"(?i)\bI\s+(?:founded|started|opened|own|established|launched)\b"
     r"|\bj['’]ai\s+(?:co-?)?(?:fonde|demarre|ouvert|lance|cree|mis\s+sur\s+pied)\b"
@@ -679,7 +751,7 @@ _FIRST_NAME_FOUNDER = re.compile(
 
 _ROLE_ONLY = re.compile(r"(?i)(?:(?:and|et)\s+)?(?:ceo|cfo|coo|cto|cmo|president|owner|founder|co-?founder|"
                        r"principal|partner|chief\s+\w+(?:\s+officer)?|general manager|"
-                       rf"{_FR_ROLE}|direct(?:eur|rice)\s+generale?)")
+                       rf"{_FR_ROLE}|direct(?:eur|rice)\s+generale?|gerente general|representante legal)")
 # A person the site remembers rather than employs.
 _DEPARTED = (r"(?:passed away|died|retired|was laid to rest|is missed|rest in peace|"
              r"decedee?|nous a quittee?s?|s['’]est eteinte?|a pris sa retraite|repose en paix)")
@@ -697,7 +769,8 @@ def _departed(person: dict, text: str) -> bool:
         rf"|\b{first}\b(?:\s+(?:\w\.|\w+)){{0,3}}?(?:\s+{last})?\s*,?[^.]{{0,40}}?\b{_DEPARTED}", text))
 
 
-_FRENCH_TITLE = re.compile(r"(?i)^(?:co-?)?(?:proprietaire|fondat|directeur|directrice|presidente|pdg|p\.-?d\.g)"
+_FRENCH_TITLE = re.compile(r"(?i)^(?:co-?)?(?:proprietaire|fondat|directeur|directrice|presidente|pdg|p\.-?d\.g|"
+                           r"propietari|duen|fundador|gerente|representante)"
                            r"|^president[- ]+(?:direct|et\b)")
 
 
@@ -739,14 +812,15 @@ def people_from_prose(html: str, domain: str, site_name: str = "", url: str = ""
 
     for sentence in _sentences(html):
         folded = fold_accents(sentence)
-        for regex, fixed in _PROSE + _PROSE_FR:
+        for regex, fixed in _PROSE + _PROSE_FR + _PROSE_ES:
             for m in regex.finditer(folded):
                 # Spans are the same in both; read the words as written.
                 groups = {k: (sentence[m.start(k):m.end(k)] if v is not None else None)
                           for k, v in m.groupdict().items()}
                 title = fixed or _title_word(groups.get("title") or "")
                 org = fold_accents(groups.get("org") or "")
-                if org and not re.match(rf"(?i)the\s|(?:l['’]|la\s+|son\s+|sa\s+){_FR_ORG_NOUN}\b", org):
+                if org and not re.match(
+                        rf"(?i)the\s|(?:l['’]|la\s+|son\s+|sa\s+|su\s+|esta\s+|nuestra\s+){_FR_ORG_NOUN}\b", org):
                     if not names_business(org, domain, site_name):
                         continue
                 tail = groups.get("tail")
@@ -874,10 +948,16 @@ _LINK_WEIGHTS = (
         r"lawyers?|physicians?|providers?|owners?|founders?|principals?|partners|who-?we-?are|bios?|"
         # French (Québec), accents folded: équipe, direction, qui sommes-nous
         r"equipe|direction|dirigeants|personnel|proprietaires?|fondat(?:eurs?|rices?)|"
-        r"qui[- ]sommes[- ]nous|rencontrez[- ]\w+"),
+        r"qui[- ]sommes[- ]nous|rencontrez[- ]\w+|"
+        # Spanish: equipo, nuestro equipo, directivos, asesores, quiénes somos, conócenos
+        r"equipo|nuestro[- ]equipo|directivos?|junta[- ]directiva|gerencia|asesores?|"
+        r"corredores|agentes|nosotros|quienes[- ]somos|quienes_somos|conocenos|conoce[- ]al[- ]equipo|"
+        r"fundadores?|propietari[oa]s?|socios"),
     (2, r"about|story|history|company|firm|practice|family|"
-        r"a[- ]propos|apropos|histoire|entreprise|compagnie|famille"),
-    (1, r"contact|nous[- ]joindre|joindre|coordonnees"),
+        r"a[- ]propos|apropos|histoire|entreprise|compagnie|famille|"
+        r"empresa|quienes|acerca[- ]de|sobre[- ]nosotros|nuestra[- ]historia|historia|"
+        r"inmobiliaria|trayectoria|mision|filosofia"),
+    (1, r"contact|nous[- ]joindre|joindre|coordonnees|contacto|contactenos|contactanos|escribenos"),
 )
 # A keyword counts in a whole path segment ("/our-team/", "/attorneys/",
 # "/meet-the-dentists.html") or a short menu label ("Meet the Team") — not

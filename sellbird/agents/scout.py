@@ -81,6 +81,9 @@ MAX_SITE_PAGES = 6
 # inbox pages, the check that a second domain is theirs — shares this cap.
 MAX_SITE_FETCHES = 10
 FALLBACK_SITE_PATHS = ("/about", "/about-us", "/team", "/our-team", "/contact", "/contact-us")
+# Sites in Spanish (LATAM) use these paths instead when the page says lang="es"
+# (the fetch cap is shared, so they replace the English ones, not add to them).
+FALLBACK_SITE_PATHS_ES = ("/equipo", "/nuestro-equipo", "/nosotros", "/quienes-somos", "/conocenos", "/contacto")
 # Named decision makers taken from one company per visit, likeliest first.
 MAX_CONTACTS_PER_COMPANY = 2
 # With no evidence of a company's email format, guess first@ only when
@@ -714,9 +717,12 @@ class Scout:
             self.config.icp.industries[0] if self.config.icp.industries else ""
         )
 
+        # A company with no website can still be searched by name (Brave), so it
+        # is part of the backlog whenever Brave is set up.
+        with_brave = brave_mod.configured(getattr(self, "env", None))
         try:
             companies = await self.state.companies_needing_prospects(
-                limit=MAX_COMPANIES_PER_CYCLE
+                limit=MAX_COMPANIES_PER_CYCLE, include_no_domain=with_brave
             )
         except Exception as e:
             logger.debug(f"companies_needing_prospects failed: {e}")
@@ -731,6 +737,17 @@ class Scout:
         for company in companies:
             domain = (company.get("domain") or "").strip()
             if not domain:
+                for prospect in await self._contacts_without_site(company, default_industry):
+                    await self.state.add_prospect(prospect)
+                    count += 1
+                    logger.info(f"Scout: Added {prospect.full_name()} ({prospect.title}) "
+                                f"at {prospect.company} [no website]")
+                try:
+                    await self.state.mark_prospects_checked(company["id"])
+                except Exception as e:
+                    logger.debug(f"mark_prospects_checked failed for {company.get('id')}: {e}")
+                if count >= MAX_PROSPECTS_PER_CYCLE:
+                    return count
                 continue
 
             if await self._skip_listed_company(company, domain):
@@ -763,6 +780,47 @@ class Scout:
                     return count
 
         return count
+
+    async def _contacts_without_site(self, company: dict, default_industry: str = "") -> list[Prospect]:
+        """People for a company that has no website: one Brave search by name.
+
+        They are stored with no email (there is no domain to build one on), so
+        they are reached by WhatsApp or a call. Same limits as any Brave search.
+        """
+        name = (company.get("name") or "").strip()
+        if not name:
+            return []
+        try:
+            full = await self.state.get_company(company["id"]) if hasattr(self.state, "get_company") else None
+        except Exception:
+            full = None
+        city = (getattr(full, "location", "") or "").split(",")[0].strip() if full else ""
+        try:
+            members = await brave_mod.find_owner(
+                self.state, self.env, self.config, company["id"], "", name, city)
+        except Exception as e:
+            logger.debug(f"Brave owner search failed for {name}: {e}")
+            return []
+        out: list[Prospect] = []
+        for member in sorted(members, key=lambda m: -(m.get("rank") or 0)):
+            title = member.get("title", "")
+            owner = bool(member.get("owner"))
+            if not (self._title_matches_icp(title) or (owner and self._icp_wants_owner())):
+                continue
+            if len(out) >= MAX_CONTACTS_PER_COMPANY:
+                break
+            prospect = Prospect(
+                first_name=member.get("first_name", ""), last_name=member.get("last_name", ""),
+                company=name, company_id=company["id"], title=title or ("Propietario" if owner else ""),
+                seniority="c_suite" if owner else self._infer_seniority(title),
+                industry=company.get("industry") or default_industry,
+                source="brave_search", source_url=member.get("evidence_url", ""),
+            )
+            if not prospect.is_valid() or await self._is_duplicate_prospect(prospect):
+                continue
+            self._remember_prospect(prospect)
+            out.append(prospect)
+        return out
 
     # ── Strategy 1: LinkedIn ──
 
@@ -1508,7 +1566,11 @@ Respond ONLY with the JSON array."""
 
         links = people_mod.menu_links(home_text, home_url, limit=MAX_SITE_PAGES - 1)
         if len(links) < 2:
-            links += [f"{base}{p}" for p in FALLBACK_SITE_PATHS]
+            spanish = bool(re.search(r"(?i)<html[^>]*\blang\s*=\s*[\"']?es\b", home_text[:4000])
+                           or re.search(r"(?i)\bnosotros\b|qui[eé]nes\s+somos|cont[aá]ctenos|nuestro\s+equipo",
+                                        home_text[:200000]))
+            paths = FALLBACK_SITE_PATHS_ES if spanish else FALLBACK_SITE_PATHS
+            links += [f"{base}{p}" for p in paths]
         for url in links:
             if len(site["pages"]) >= MAX_SITE_PAGES:
                 break

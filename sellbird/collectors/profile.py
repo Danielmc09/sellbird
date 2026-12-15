@@ -240,6 +240,10 @@ DECISION_MAKER_TITLES = (
     # fondateur/fondatrice, directeur/directrice, gérant(e), associé(e).
     "proprietaire", "president", "pdg", "fondat", "directeur", "directrice",
     "gerant", "associe",
+    # Spanish, accents folded: propietario/a, dueño/a, fundador/a, gerente,
+    # representante legal, presidente/a, socio/a.
+    "propietari", "dueno", "duena", "fundador", "gerente general", "gerente comercial",
+    "gerente propietari", "representante legal", "presidente", "socio", "socia",
 )
 
 
@@ -257,7 +261,12 @@ ROLE_HINT = re.compile(
     r"estimat(?:eur|rice)|representante?|conseill(?:er|ere)|coordonnat(?:eur|rice)|contremaitre|"
     r"superviseure?|responsable|chargee?|ventes|comptable|administrat(?:eur|rice)|ingenieure?|"
     r"frigoriste|mecanicien(?:ne)?|installat(?:eur|rice)|repartit(?:eur|rice)|secretaire|"
-    r"receptionniste)\b", re.I)
+    r"receptionniste|"
+    # Spanish (LATAM), matched with accents folded
+    r"gerente|propietari[oa]|duen[oa]|co-?fundador(?:a)?|fundador(?:a)?|director(?:a)?|presidente|presidenta|"
+    r"representante|coordinador(?:a)?|asesor(?:a)?|administrador(?:a)?|jefe|jefa|socio|socia|"
+    r"corredor(?:a)?|agente|ejecutiv[oa]|comercial|vendedor(?:a)?|abogad[oa]|arquitect[oa]|contador(?:a)?|"
+    r"subgerente|asistente|auxiliar|secretari[oa]|recepcionista|ingenier[oa])\b", re.I)
 
 
 def title_looks_like_role(text: str) -> bool:

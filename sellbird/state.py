@@ -783,6 +783,11 @@ _CONVERSATION_COLUMNS = frozenset({
 })
 
 
+# A company the people search found nobody at is looked at again after this many
+# days. One number, used by the search and by every counter in the panel.
+PEOPLE_STALE_DAYS = 14
+
+
 class StateManager:
     def __init__(self, db_path: str | None = None):
         if not db_path:
@@ -3198,9 +3203,10 @@ class StateManager:
             await db.commit()
 
     async def companies_needing_prospects(
-        self, limit: int = 10, stale_days: int = 14
+        self, limit: int = 10, stale_days: int = PEOPLE_STALE_DAYS,
+        include_no_domain: bool = False,
     ) -> list[dict]:
-        """Companies with a domain, zero prospects, and no recent check.
+        """Companies with zero prospects and no recent check.
 
         `sellbird discover` (and other company-only sources) can add companies
         without ever finding a named contact at them. This is what lets a
@@ -3211,15 +3217,20 @@ class StateManager:
         recency, so a backfill pass rotates through the whole backlog
         instead of retrying the same top-N-by-created_at companies every
         cycle — a company a team page didn't exist for last time is worth
-        another look after ``stale_days``, not a permanent skip.
+        another look after ``stale_days`` (14 by default, the same number the
+        counters in the panel use), not a permanent skip.
+
+        ``include_no_domain`` adds companies with a name but no website: a
+        web search can still name their owner (no site to read, so no email).
         """
+        where_site = "(c.domain != '' OR c.name != '')" if include_no_domain else "c.domain != ''"
         async with self._connect() as db:
             db.row_factory = aiosqlite.Row
             async with db.execute(
-                """SELECT c.id, c.name, c.domain, c.industry
+                f"""SELECT c.id, c.name, c.domain, c.industry
                    FROM companies c
                    LEFT JOIN prospects p ON p.company_id = c.id
-                   WHERE c.domain != ''
+                   WHERE {where_site}
                      AND (c.prospects_checked_at IS NULL
                           OR c.prospects_checked_at < datetime('now', ?))
                    GROUP BY c.id
@@ -3229,6 +3240,25 @@ class StateManager:
                 (f"-{int(stale_days)} days", int(limit)),
             ) as cursor:
                 return [dict(r) for r in await cursor.fetchall()]
+
+    async def count_companies_needing_prospects(
+        self, stale_days: int = PEOPLE_STALE_DAYS, include_no_domain: bool = False,
+    ) -> int:
+        """The same companies as ``companies_needing_prospects``, counted, with no cap."""
+        where_site = "(c.domain != '' OR c.name != '')" if include_no_domain else "c.domain != ''"
+        async with self._connect() as db:
+            async with db.execute(
+                f"""SELECT COUNT(*) FROM (
+                       SELECT c.id FROM companies c
+                       LEFT JOIN prospects p ON p.company_id = c.id
+                       WHERE {where_site}
+                         AND (c.prospects_checked_at IS NULL
+                              OR c.prospects_checked_at < datetime('now', ?))
+                       GROUP BY c.id HAVING COUNT(p.id) = 0)""",
+                (f"-{int(stale_days)} days",),
+            ) as cursor:
+                row = await cursor.fetchone()
+                return int(row[0]) if row else 0
 
     async def mark_prospects_checked(self, company_id: str):
         """Record that a prospect-backfill pass looked at this company,

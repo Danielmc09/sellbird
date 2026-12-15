@@ -24,6 +24,7 @@ import logging
 import os
 import random
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
@@ -31,6 +32,8 @@ from typing import Optional
 import dns.resolver
 import aiosmtplib
 import httpx
+
+from sellbird.hispanic import first_surname
 
 logger = logging.getLogger("sellbird.email_finder")
 
@@ -99,13 +102,23 @@ def _clean_domain(domain: str) -> str:
 
 
 def _clean_name_part(value: str) -> str:
-    return re.sub(r"[^a-z]", "", (value or "").lower())
+    """Lower-case letters only, accents folded first: "José" -> "jose", "Muñoz" -> "munoz"
+    (dropping them gave "jos" and "muoz", addresses nobody has)."""
+    folded = unicodedata.normalize("NFKD", value or "")
+    folded = "".join(c for c in folded if not unicodedata.combining(c))
+    return re.sub(r"[^a-z]", "", folded.lower())
+
+
+def _clean_last(value: str) -> str:
+    """The surname an address uses ("Gómez Pérez" -> "gomez")."""
+    return _clean_name_part(first_surname(value))
 
 
 def build_email(pattern: str, first: str, last: str, domain: str) -> str:
     """Render a named pattern into an address, or '' if it can't be built."""
     first = _clean_name_part(first)
-    last = _clean_name_part(last)
+    # "Gómez Pérez": the address uses the first surname.
+    last = _clean_last(last)
     domain = _clean_domain(domain)
     if not first or not last or not domain:
         return ""
@@ -177,7 +190,7 @@ def infer_pattern_from_email(email: str, first: str, last: str) -> Optional[str]
         return None
     local = email.split("@", 1)[0]
     first = _clean_name_part(first)
-    last = _clean_name_part(last)
+    last = _clean_last(last)
     if not first or not last:
         return None
     for pattern, builder in PATTERN_BUILDERS.items():
@@ -235,7 +248,7 @@ def _disambiguate(local: str, people) -> Optional[tuple[str, float]]:
     surname. Anything else stays ambiguous."""
     if not re.fullmatch(r"[a-z]{3,20}", local or ""):
         return None
-    lasts = {_clean_name_part(last) for _, last in people or []} - {""}
+    lasts = {_clean_last(last) for _, last in people or []} - {""}
     firsts = {_clean_name_part(first) for first, _ in people or []} - {""}
     if local in firsts:
         return "{f}", 0.6
@@ -749,12 +762,12 @@ async def verify_published_address(email: str, env=None) -> str:
 
 
 def _belongs_to_someone_else(candidate, pattern, person, domain, other_people, known_emails) -> bool:
-    me = (_clean_name_part(person[0]), _clean_name_part(person[1]))
+    me = (_clean_name_part(person[0]), _clean_last(person[1]))
     for email, first, last in known_emails or []:
-        if email.strip().lower() == candidate and (_clean_name_part(first), _clean_name_part(last)) != me:
+        if email.strip().lower() == candidate and (_clean_name_part(first), _clean_last(last)) != me:
             return True
     for first, last in other_people or []:
-        if (_clean_name_part(first), _clean_name_part(last)) == me:
+        if (_clean_name_part(first), _clean_last(last)) == me:
             continue
         if build_email(pattern, first, last, domain) == candidate:
             return True
@@ -803,9 +816,9 @@ async def find_email(
         domain, known_emails=known_emails, state=state, default_pattern=default_pattern,
     )
     candidate = build_email(pattern, first_name, last_name, domain)
-    own = _clean_name_part(first_name), _clean_name_part(last_name)
+    own = _clean_name_part(first_name), _clean_last(last_name)
     for email, first, last in known_emails or []:
-        if (_clean_name_part(first), _clean_name_part(last)) == own \
+        if (_clean_name_part(first), _clean_last(last)) == own \
                 and email.split("@")[-1].lower() == domain:
             candidate = email.strip().lower()
             pattern = infer_pattern_from_email(candidate, first, last) or pattern

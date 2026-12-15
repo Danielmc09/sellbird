@@ -841,8 +841,24 @@ _enrich_task = None
 _enrich_report: dict = {}
 
 
+def _brave_on() -> bool:
+    """Is Brave set up? Then companies with no website also count as 'to search'."""
+    from sellbird.collectors import brave
+    from sellbird.config import load_env
+    try:
+        return brave.configured(load_env())
+    except Exception:
+        return False
+
+
 async def _enrich_unprofiled_and_pending(state):
-    to_search = len(await state.companies_needing_prospects(limit=500, stale_days=1))
+    from sellbird.collectors import brave
+    from sellbird.config import load_env
+    try:
+        with_brave = brave.configured(load_env())
+    except Exception:
+        with_brave = False
+    to_search = await state.count_companies_needing_prospects(include_no_domain=with_brave)
     return await state.count_companies_needing_profile(), to_search
 
 
@@ -4920,7 +4936,7 @@ async def get_journey():
         skipped = []
     stats = {
         "skipped": skipped, "enrich": enrich,
-        "people_pending": len(await state.companies_needing_prospects(limit=500, stale_days=1)),
+        "people_pending": await state.count_companies_needing_prospects(include_no_domain=_brave_on()),
         "ideal_set": ideal_set, "company_named": company_named, "product_set": product_set,
         "tools_connected": on("APIFY_TOKEN"),
         "companies": await count("SELECT COUNT(*) AS n FROM companies"),
