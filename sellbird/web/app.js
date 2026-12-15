@@ -4805,7 +4805,7 @@ function updateAddCommand() {
   const el = document.getElementById('add-cmd');
   if (!el) return;
   const addr = (document.getElementById('add-address').value || '').trim() || 'you@yourdomain.com';
-  el.textContent = 'sellbird inboxes connect ' + _addKind + ' --address ' + addr +
+  el.textContent = 'docker compose -f docker-compose.crm.yml exec -it crm sellbird inboxes connect ' + _addKind + ' --address ' + addr +
     (_addKind === 'smtp' ? ' --smtp-host smtp.yourhost.com' : '');
 }
 

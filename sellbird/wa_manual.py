@@ -26,7 +26,11 @@ def digits(number: str) -> str:
     return re.sub(r"\D", "", number or "")
 
 
-def draft(config: SellbirdConfig, first_name: str = "") -> str:
+# Sources of people who did not come from a Google Maps search.
+HAND_ADDED = {"other", "referral", "import", "form", "manual", "mention"}
+
+
+def draft(config: SellbirdConfig, first_name: str = "", maps: bool = True) -> str:
     """A short first message: who writes, why, one question, and how to stop it."""
     persona, product = config.persona, config.product
     name = (first_name or "").strip()
@@ -41,11 +45,13 @@ def draft(config: SellbirdConfig, first_name: str = "") -> str:
     if str(config.writer.language or "").lower().startswith("es"):
         verb, stop, ask = _GREETING.get((config.writer.formality or "usted").lower(), _GREETING["usted"])
         text = f"Hola{' ' + name if name else ''}, {verb} de parte de {who}{' (' + company + ')' if company and company != who else ''}. "
-        text += f"Encontré su negocio en Google Maps. {pitch} " if pitch else "Encontré su negocio en Google Maps. "
+        found = "Encontré su negocio en Google Maps. " if maps else ""
+        text += f"{found}{pitch} " if pitch else found
         text += f"{ask} {stop}"
     else:
         text = f"Hi{' ' + name if name else ''}, this is {who}{' from ' + company if company and company != who else ''}. "
-        text += f"I found your business on Google Maps. {pitch} " if pitch else "I found your business on Google Maps. "
+        found = "I found your business on Google Maps. " if maps else ""
+        text += f"{found}{pitch} " if pitch else found
         text += "Can I tell you more in a minute? If you'd rather not hear from me, just say so and I won't write again."
     return " ".join(text.split())[:MAX_DRAFT]
 
@@ -84,7 +90,9 @@ async def prepare(state, config: SellbirdConfig, prospect_id: str) -> dict | Non
         blocked = "Pidió no ser contactada por teléfono o WhatsApp." if record["phone_blocked"] == "opted_out" else "Está en tu lista de no contactar."
     elif person.get("status") == "opted_out" or record.get("suppressed"):
         blocked = "Pidió que no le escribieran más."
-    text = draft(config, person.get("first_name") or "")
+    # Only people the search found were found on Google Maps; someone added by hand, imported or referred was not.
+    maps = (person.get("source") or "") not in HAND_ADDED
+    text = draft(config, person.get("first_name") or "", maps)
     product_missing = not real(config.product.description)
     sent = [json.loads(a["details_json"] or "{}") | {"at": a["created_at"]}
             for a in await _manual_rows(state, prospect_id)]
