@@ -636,6 +636,7 @@ Object.assign(window.I18N_ES, {
   "Sent: {n}": "Enviados: {n}",
   "Replied: {n}": "Respondieron: {n}",
   "Approve all {n}": "Aprobar los {n}",
+  "Approve it": "Aprobarlo",
   "Email {n}": "Correo {n}",
   "{n} people at {n} companies. Nobody is talking to you yet.": "{n} personas en {n} empresas. Nadie está hablando contigo aún.",
   "{n} of {n} people": "{n} de {n} personas",
@@ -1081,7 +1082,7 @@ Object.assign(window.I18N_ES, {
   "One button reads their sites and looks for the owner with the free tools (0 USD).": "Un solo botón lee sus sitios y busca al dueño con las herramientas gratis (0 USD).", "1 company is not processed yet.": "1 empresa aún sin procesar.",
   "{n} companies are not processed yet.": "{n} empresas aún sin procesar.",
 });
-window.I18N_ES_PATTERNS.push([/^(\d+) still need their website read \(free\)\.$/, (m) => m[1] + ' aún necesitan que se lea su sitio web (gratis).']);
+window.I18N_ES_PATTERNS.push([/^(\d+) still need their website read \(free\)\.$/, (m) => m[1] + (m[1] === '1' ? ' aún necesita que se lea su sitio web (gratis).' : ' aún necesitan que se lea su sitio web (gratis).')]);
 
 Object.assign(window.I18N_ES, {
   "Turn the engine on (Set up, Engine, Start) and it will.": "Enciende el motor (Configuración, Motor, Iniciar) y lo hará.",
@@ -1417,4 +1418,4 @@ Object.assign(window.I18N_ES, {
 });
 
 window.I18N_ES_PATTERNS.push([/^(\d+) have no website: Sellbird looks for the owner by name, and you can reach them by WhatsApp or phone\.$/,
-  (m) => m[1] + ' no tienen sitio web: Sellbird busca al dueño por el nombre de la empresa, y puedes contactarlos por WhatsApp o llamada.']);
+  (m) => m[1] + (m[1] === '1' ? ' no tiene sitio web: Sellbird busca al dueño por el nombre de la empresa, y puedes contactarla por WhatsApp o llamada.' : ' no tienen sitio web: Sellbird busca al dueño por el nombre de la empresa, y puedes contactarlos por WhatsApp o llamada.')]);

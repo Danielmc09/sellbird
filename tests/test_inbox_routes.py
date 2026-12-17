@@ -158,6 +158,18 @@ def test_the_user_connects_an_smtp_inbox_and_no_password_comes_back(env, keychai
     assert row["connection"] == "smtp" and row["display_name"] == "Ethan"
 
 
+def test_connecting_the_same_smtp_address_again_replaces_its_settings(env, keychain):
+    """A wrong app password is fixed by typing it again, not by an "already connected" wall."""
+    with _client(env["user"]) as c:
+        assert c.post("/api/inboxes/connect/smtp", json=SMTP).status_code == 200
+        again = c.post("/api/inboxes/connect/smtp", json={**SMTP, "password": "otra-clave-nueva"})
+        assert again.status_code == 200, again.text
+        assert again.json()["success"]
+        listed = c.get("/api/inboxes").json()["inboxes"]
+    assert [i["address"] for i in listed].count("three@side.co") == 1
+    assert "otra-clave-nueva" not in again.text
+
+
 def test_smtp_connect_refuses_bad_input(env, keychain):
     with _client(env["user"]) as c:
         assert c.post("/api/inboxes/connect/smtp", json={**SMTP, "password": ""}).status_code == 400

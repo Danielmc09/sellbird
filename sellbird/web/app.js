@@ -1303,6 +1303,7 @@ async function locRefresh(p) {
   }
   out.classList.remove('loc-bad');
   _loc[p].places = r.places;
+  _loc[p].cost = Number(r.cost || 0);
   out.textContent = r.place_count + (r.place_count === 1 ? ' place' : ' places') + ' · ' +
     r.queries + (r.queries === 1 ? ' search' : ' searches') + ' · about $' +
     Number(r.cost || 0).toFixed(2) + ' with Apify';
@@ -1332,14 +1333,30 @@ async function journeySaveKeys() {
   loadJourney(); loadSetupStatus();
 }
 
+// The test run is capped at 1 USD. With nothing picked the whole country's main cities would cost more
+// than that, so the test searches only the first main city; a bigger pick is refused before anything is sent.
+const TEST_CAP_USD = 1;
 async function journeyRunTest() {
   const btn = document.getElementById('jn-run');
+  const sel = locSelection('jn');
+  const nothingPicked = !(sel.regions.length || sel.cities.length || sel.extra.length);
+  const cost = Number((_loc.jn || {}).cost || 0);
+  if (!nothingPicked && cost > TEST_CAP_USD) {
+    journeyStartFailed('Esa elección costaría unos $' + cost.toFixed(2) + ' y la prueba tiene un tope de ' + TEST_CAP_USD +
+      ' USD. Elige menos ciudades (con 2 o 3 alcanza para ver los datos) y vuelve a pulsar el botón.');
+    return;
+  }
   if (btn) { btn.disabled = true; btn.textContent = 'Starting...'; }
   const applied = await locApply('jn');
   if (!applied || !applied.success) {
     journeyStartFailed((applied && applied.message) || 'No se pudo aplicar el país. Recarga el panel e inténtalo de nuevo.');
     if (btn) { btn.disabled = false; btn.textContent = 'Find 20 businesses (test)'; }
     return;
+  }
+  let onlyFirst = '';
+  if (nothingPicked && applied.places.length > 1) {
+    applied.places = applied.places.slice(0, 1);
+    onlyFirst = 'No elegiste ciudad: la prueba busca solo en ' + applied.places[0] + '. ';
   }
   const run = await api('/api/discover/run', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -1351,7 +1368,7 @@ async function journeyRunTest() {
     return;
   }
   _journeyStartError = null;
-  showToast('Search started. This takes a few minutes.', 'success');
+  showToast(onlyFirst ? onlyFirst + 'Tarda unos minutos.' : 'Search started. This takes a few minutes.', 'success');
   journeyWatch();
 }
 
@@ -1371,6 +1388,8 @@ function apifyWhy(err) {
   if (!e) return 'No se pudo saber la causa: revisa primero la conexión a internet del servidor y después la clave de Apify.';
   if (/did not answer|timeout|timed out|connect|network|dns|unreachable|no respond/i.test(e))
     return 'Apify no respondió (sin conexión a internet o el servicio no está disponible). Revisa la conexión del servidor y vuelve a intentar; tu clave puede estar bien.';
+  if (/exceeds the .*cap/i.test(e))
+    return 'La búsqueda costaría más que el tope de esta prueba. Elige menos ciudades y vuelve a intentar.';
   if (/\b(401|402|403)\b|APIFY_TOKEN|credit/i.test(e))
     return 'Apify rechazó la clave o no hay crédito. Revisa la clave de Apify y tu saldo.';
   return 'Apify respondió con un error: ' + (e.slice(0, 160) || 'desconocido') + '.';
@@ -1677,6 +1696,8 @@ async function journeyMailInit() {
     _mailPresets.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
   }
   if (_jnMailKind) { sel.value = _jnMailKind; journeyMailPick(); }
+  const shown = document.getElementById('jn-mail-result');
+  if (shown && _jnMailResult && !shown.innerHTML) shown.innerHTML = _jnMailResult;
   const d = await api('/api/company');
   const addr = document.getElementById('jn-mail-addr'), nm = document.getElementById('jn-mail-name');
   if (d && d.persona) {
@@ -1686,6 +1707,7 @@ async function journeyMailInit() {
 }
 
 let _jnMailKind = '';   // survives the step being redrawn
+let _jnMailResult = ''; // so does what the last attempt said: a redraw must not wipe a failure
 function journeyMailPick() {
   _jnMailKind = document.getElementById('jn-mail-kind').value;
   const p = (_mailPresets || []).find(x => x.id === _jnMailKind);
@@ -1697,8 +1719,13 @@ function journeyMailPick() {
 async function journeyMailConnect() {
   const val = id => ((document.getElementById(id) || {}).value || '').trim();
   const out = document.getElementById('jn-mail-result');
-  const show = (ok, text) => { if (out) out.innerHTML = '<p class="step-note" role="' + (ok ? 'status' : 'alert') + '"><b>' +
-    (ok ? 'Listo:' : 'No se pudo:') + '</b> ' + escHtml(text) + '</p>'; };
+  // `extra` is the server's own sentence, in its own element so the language switch can translate it.
+  const show = (ok, text, extra) => {
+    _jnMailResult = '<p class="step-note" role="' + (ok ? 'status' : 'alert') + '"><b>' +
+      (ok ? 'Listo:' : 'No se pudo:') + '</b> ' + escHtml(text) +
+      (extra ? ' <span>' + escHtml(extra) + '</span>' : '') + '</p>';
+    if (out) out.innerHTML = _jnMailResult;
+  };
   const p = (_mailPresets || []).find(x => x.id === val('jn-mail-kind'));
   if (!p) return show(false, 'elige primero qué correo usas.');
   const address = val('jn-mail-addr');
@@ -1714,14 +1741,21 @@ async function journeyMailConnect() {
                           imap_host: imap, imap_port: p.imap_port})});
   if (btn) { btn.disabled = false; btn.textContent = 'Conectar y probar'; }
   if (!r) return show(false, 'el panel no respondió. Recarga con Ctrl+Shift+R e inténtalo de nuevo.');
-  if (!r.success) return show(false, r.message || 'revisa los datos e inténtalo de nuevo.');
-  // The address that signs the emails is the one just connected.
-  const fields = {email: address}; if (val('jn-mail-name')) fields.name = val('jn-mail-name');
-  await api('/api/company', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                             body: JSON.stringify({section: 'persona', fields})});
-  document.getElementById('jn-mail-pass').value = '';
+  if (!r.success) return show(false, r.message ? '' : 'revisa los datos e inténtalo de nuevo.', r.message || '');
+  // The address that signs the emails is the one just connected, once it works: with a failed
+  // test it stays as it was, so the person can fix the password and try again.
+  if (r.test_ok) {
+    const fields = {email: address}; if (val('jn-mail-name')) fields.name = val('jn-mail-name');
+    await api('/api/company', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                               body: JSON.stringify({section: 'persona', fields})});
+    document.getElementById('jn-mail-pass').value = '';
+  }
+  const mailWhy = d => /not known|errno|error connecting|timed? ?out|couldn't connect|can't find a server/i.test(d || '')
+    ? 'No se pudo llegar al servidor de correo: revisa la conexión a internet del servidor y que los datos del servidor estén bien escritos.'
+    : /535|authenticat|refused the login|password|login failed/i.test(d || '')
+      ? 'El servidor rechazó el acceso: usa una contraseña de aplicación (no la normal) y revisa que el correo esté completo.' : (d || '');
   show(!!r.test_ok, r.test_ok ? 'el buzón ' + address + ' quedó conectado y la prueba de acceso funcionó.'
-    : 'el buzón quedó guardado pero la prueba falló: ' + (r.test_detail || 'revisa la contraseña de aplicación') + '.');
+    : 'el buzón quedó guardado pero la prueba falló.', r.test_ok ? '' : (mailWhy(r.test_detail) || 'Revisa la contraseña de aplicación.'));
   loadJourney(); loadSetupStatus();
 }
 
@@ -3385,9 +3419,18 @@ function heldReason(item) {
 // with the reason the person was picked, then Approve, Ask your agent, Skip.
 function draftWhy(it) {
   const c = it.context || {};
-  const signals = Object.entries(c.signals || {}).slice(0, 3).map(([k, v]) => k + ': ' + v);
-  const text = c.notes || signals.join('; ');
-  const role = [c.contact_title, c.company].filter(Boolean).join(' at ');
+  const es = window.uiLocale && window.uiLocale() === 'es-CO';
+  const tr = x => (window.translateText ? window.translateText(x) : x);
+  const yn = v => es ? ({yes: 'sí', true: 'sí', no: 'no', false: 'no'}[String(v).toLowerCase()] || v) : v;
+  // "Label: yes" pairs, one translated piece at a time (a joined sentence has no dictionary entry).
+  const pair = (label, v) => tr(String(label).trim()) + ': ' + yn(String(v).trim());
+  const signals = Object.entries(c.signals || {}).slice(0, 3).map(([k, v]) => pair(k, v));
+  const notes = String(c.notes || '').split(/;\s*/).filter(Boolean).map(part => {
+    const m = part.match(/^(.+?):\s*(yes|no|true|false)$/i);
+    return m ? pair(m[1], m[2]) : tr(part);
+  });
+  const text = (notes.length ? notes : signals).join(es ? ' · ' : '; ');
+  const role = [c.contact_title, c.company].filter(Boolean).join(es ? ' en ' : ' at ');
   return {text, role};
 }
 
@@ -3429,8 +3472,8 @@ function renderDraft(it) {
       kind + icon('chevron', 'chev') + '</button>' +
     '<div class="draft-body" id="dm-' + escHtml(it.id) + '"><div><div class="draft-mail">' +
       '<div class="agentnote">' + SPARK_SVG + '<div><b>Why ' + escHtml(first) + ':</b> ' +
-        (why.text ? escHtml(why.text) : 'no reason was recorded for this one, so check their site before you approve.') +
-        (why.role ? ' ' + escHtml(why.role) + '.' : '') + '</div></div>' +
+        (why.text ? '<span translate="no">' + escHtml(why.text) + (/[.!?]$/.test(why.text) ? '' : '.') + '</span>' : '<span>no reason was recorded for this one, so check their site before you approve.</span>') +
+        (why.role ? ' <span translate="no">' + escHtml(why.role) + '.</span>' : '') + '</div></div>' +
       (held ? '<div class="banner wait">' + icon('alert') + '<div><b>Sellbird held this instead of sending it</b>' +
         '<p>' + escHtml(held) + '. Read it first: text from a website or an email can try to steer what Sellbird writes.</p></div></div>' : '') +
       '<p class="draft-to"><span>To</span> ' + escHtml(it.to_email) + ' · <span>sends</span> ' + escHtml(formatDate(it.send_at)) + '</p>' +

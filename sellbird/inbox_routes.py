@@ -445,6 +445,11 @@ async def _connect_smtp(body, address, name, warmup, config, env):
                             imap_host=imap_host.strip(), imap_port=ports[1])
     store, secrets = _store(), _secrets()
     await store.init_db()
+    # Connecting the same address again (a wrong password, a changed server) replaces its
+    # settings instead of refusing: the row is retired and comes back active with the new ones.
+    again = await store.get_mailbox_by_address(address)
+    if again and again.get("provider") == "smtp" and again.get("state") != "retired":
+        await store.retire(again["id"])
     try:
         mailbox_id = await connect_smtp_mailbox(store, secrets, config, address=address,
                                                 display_name=name, warmup_started_at=warmup,
