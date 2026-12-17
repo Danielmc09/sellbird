@@ -44,3 +44,13 @@ def test_a_company_with_the_same_name_is_reused_and_a_new_one_is_created(tmp_pat
     assert by_pid[a["prospect_id"]] == cid                       # same name, no second company
     new = next(c for c in cos if c[1] == "EmpresaB")
     assert by_pid[b["prospect_id"]] == new[0] and new[2] == "" and new[3] == "manual"   # gmail is not a company domain
+
+
+def test_refusals_are_in_spanish(tmp_path):
+    async def go(st):
+        a = await interviews.add_contact(st, load_config(), name="", email="a@b.co")
+        b = await interviews.add_contact(st, load_config(), name="Ana")
+        return a, b
+    _, (a, b) = _run(tmp_path, go)
+    assert a["message"] == "Falta el nombre de la persona."
+    assert b["message"].startswith("Falta un correo")

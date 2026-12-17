@@ -1910,7 +1910,7 @@ async function loadSignals() {
     parts.filter(p => p[1]).map(p => '<span class="seg ' + p[2] + '" style="flex:' + p[1] + '"></span>').join('') +
     '</div><div class="funnel-legend">' + parts.map(p =>
       '<div class="legend-item"><span class="legend-key"><i class="' + p[2] + '"></i>' + p[0] + '</span>' +
-      '<span class="legend-val">' + p[1] + '<small>' + Math.round(100 * p[1] / all) + '%</small></span></div>'
+      '<span class="legend-val">' + p[1] + ' <small>' + Math.round(100 * p[1] / all) + '%</small></span></div>'
     ).join('') + '</div></div>';
 
   grpEl.innerHTML = (data.groups || []).map(g => {
@@ -3837,10 +3837,11 @@ function renderCompaniesPage(page) {
   const pg = pagerRange('companies', data.length);
   _companiesPage = pg.page;
   const start = pg.start;
-  const waiting = data.filter(c => c.register_status === 'Not processed yet');
+  // The same count as the Enrich button (companies not complete), so every screen says the same number.
+  const waiting = data.filter(c => c.complete === false || (c.complete === undefined && c.register_status === 'Not processed yet'));
   // One breakdown, the same one the Enrich button uses: no website, a site to read, an owner to look for.
   const noSite = waiting.filter(c => !c.domain).length;
-  const unread = waiting.filter(c => c.domain && /^(Found by search|Website could not be read)/.test(c.register_why || '')).length;
+  const unread = waiting.filter(c => c.domain && c.register_status === 'Not processed yet' && /^(Found by search|Website could not be read)/.test(c.register_why || '')).length;
   let html = idealClientCard();
   const busy = gradeNotice('busy');
   if (busy) html += busy;

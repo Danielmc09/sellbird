@@ -174,11 +174,11 @@ async def add_contact(state, config, *, name: str = "", company: str = "", phone
         parsed = normalize_phone(str(phone), default_region())
         number = parsed.e164 if parsed and parsed.e164 else ""
         if not number:
-            return {"success": False, "status": 400, "message": "That phone number was not understood."}
+            return {"success": False, "status": 400, "message": "No se entendió ese número de teléfono."}
     if not name:
-        return {"success": False, "status": 400, "message": "A contact needs a name."}
+        return {"success": False, "status": 400, "message": "Falta el nombre de la persona."}
     if not (email or number or linkedin):
-        return {"success": False, "status": 400, "message": "Add an email, a phone number or a LinkedIn address."}
+        return {"success": False, "status": 400, "message": "Falta un correo, un teléfono o una dirección de LinkedIn."}
     existing = await state.get_prospect_by_email(email) if email else None
     pid = existing.id if existing else (await state.prospect_id_for_phone(number) if number else "")
     created = not pid

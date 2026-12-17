@@ -1495,7 +1495,7 @@ async def export_companies():
     from sellbird.config import load_config
     from sellbird.register import build_register, to_csv
     try:
-        text = to_csv(await build_register(query_db, load_config()))
+        text = to_csv(await build_register(query_db, load_config()), (await get_ui())["language"])
     except Exception as e:
         logger.warning("Company register export failed: %s", e)
         return PlainTextResponse(f"Company register export failed: {e}", status_code=500)

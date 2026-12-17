@@ -9,6 +9,7 @@ minor versions can still change behaviour.
 
 ### Fixed
 
+- **Hallazgos restantes de la prueba A**: el aviso de Empresas cuenta lo mismo que el botón Enriquecer (empresas incompletas), el CSV del registro sale en español (encabezados, estado y motivos) cuando el panel está en español, los rechazos al agregar una persona salen en español y el número y el porcentaje de Señales ya no se leen pegados.
 - **Captura para LATAM** (SPEC 17): el buscador de dueños entiende sitios en español (gerente, propietario/a, dueño/a, fundador/a, representante legal; «Quiénes somos», «Nuestro equipo», «fundada por…»), el correo conserva las tildes (`jose.gomez@`, no `jos.gmez@`) y con dos apellidos usa el primero, y Brave también busca al dueño de empresas sin sitio web sin inventar «personas» con el nombre del negocio.
 - **Filtro de ubicación**: además del país, se eligen departamentos/estados/provincias, ciudades, o ambos (más «Otra ciudad»). El conteo y el costo del filtro, del paso guiado y de Encontrar salen del mismo cálculo.
 - El token de Apify se comprueba al guardarlo; un sitio que no responde se cuenta aparte y se reintenta a los 3 días (no a los 90); «empresas por buscar» usa un solo plazo (14 días); una persona agregada a mano queda enlazada a su empresa.

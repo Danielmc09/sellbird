@@ -84,10 +84,19 @@ def test_register_csv_lists_every_company(client):
     resp = client.get("/api/export/companies.csv")
     assert resp.status_code == 200
     assert "company-register.csv" in resp.headers["content-disposition"]
-    lines = resp.text.lstrip("﻿").splitlines()
-    assert lines[0].startswith("company,website,sector,area,fit,why_selected,status")
+    lines = resp.text.lstrip("\ufeff").splitlines()
+    assert lines[0].startswith("empresa,sitio_web,sector,zona,encaje,por_que_se_eligio,estado")
     assert len(lines) == 4
-    assert "Quiet Mill" in resp.text and "Not processed yet" in resp.text
+    assert "Quiet Mill" in resp.text and "Sin procesar aún" in resp.text
+
+
+def test_register_csv_in_english_when_the_panel_is(client, monkeypatch):
+    async def english():
+        return {"language": "en"}
+    monkeypatch.setattr(dash, "get_ui", english)
+    resp = client.get("/api/export/companies.csv")
+    assert resp.text.lstrip("\ufeff").splitlines()[0].startswith("company,website,sector,area,fit,why_selected,status")
+    assert "Not processed yet" in resp.text
 
 
 def test_best_fit_first_across_more_than_the_page_cap(client, monkeypatch):
