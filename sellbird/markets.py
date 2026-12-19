@@ -54,6 +54,10 @@ class Market(BaseModel):
     notes: str = ""
     send_window: SendWindow | None = None
     cities: list[str] = Field(min_length=1)
+    # What this country calls its divisions ("Departamento", "Estado", "Provincia"),
+    # and each one's cities. Optional: a market without them still works by city.
+    region_label: str = "Región"
+    regions: dict[str, list[str]] = {}
     verticals: dict[str, Vertical]
 
 
@@ -107,6 +111,98 @@ def search_terms(market: Market, vertical: str = "") -> tuple[str, list[str]]:
     return v.industry, list(dict.fromkeys(v.variants))
 
 
+# One search is paid for each (term x place). A whole country is possible, but not by accident.
+MAX_PLACES = 60
+_EXTRA_PLACE = re.compile(r"^[^\W\d_][\w .'’\-]{1,59}$", re.UNICODE)
+
+
+def _fold(text: str) -> str:
+    from sellbird.hispanic import fold
+    return re.sub(r"\s+", " ", fold(text)).strip()
+
+
+def _country(market: Market) -> str:
+    return market.name
+
+
+def _place(market: Market, region: str, city: str) -> str:
+    # "Bogotá, Colombia", not "Bogotá, Bogotá D.C., Colombia"; and a main city keeps
+    # the name it always had ("Cali, Colombia"), so one place is never two.
+    short = f"{city}, {_country(market)}"
+    if _fold(city) in _fold(region) or any(_fold(c) == _fold(short) for c in market.cities):
+        return short
+    return f"{city}, {region}, {_country(market)}"
+
+
+def find_region(market: Market, name: str) -> str:
+    key = _fold(name)
+    for region in market.regions:
+        if _fold(region) == key:
+            return region
+    raise ConfigError(f"{market.name} no tiene «{name}» en su lista de {market.region_label.lower()}s.")
+
+
+def resolve_places(market: Market, cities: list[str] | None = None, regions: list[str] | None = None,
+                   extra: list[str] | None = None) -> list[str]:
+    """The places to search, from what the person picked.
+
+    Only regions: every city of those regions. Only cities: those cities. Both:
+    the two together. A city typed by hand ("extra") is added as written. Nothing
+    picked: the country's main cities. The one place every screen asks.
+    """
+    cities = [c.strip() for c in (cities or []) if isinstance(c, str) and c.strip()]
+    regions = [r.strip() for r in (regions or []) if isinstance(r, str) and r.strip()]
+    extra = [e.strip() for e in (extra or []) if isinstance(e, str) and e.strip()]
+    if not (cities or regions or extra):
+        return list(market.cities)
+    places: list[str] = []
+    for name in regions:
+        region = find_region(market, name)
+        places += [_place(market, region, c) for c in market.regions[region]]
+    for name in cities:
+        wanted, _, region_hint = name.partition(",")
+        hit = None
+        for region, region_cities in market.regions.items():
+            if region_hint.strip() and _fold(region_hint) != _fold(region):
+                continue
+            for c in region_cities:
+                if _fold(c) == _fold(wanted):
+                    hit = _place(market, region, c)
+                    break
+            if hit:
+                break
+        if not hit:                      # the older way: part of a main city's name
+            w = _fold(name)
+            hit = next((c for c in market.cities if w in _fold(c)), None)
+        if not hit:
+            raise ConfigError(f"«{name}» no está en la lista de ciudades de {market.name}. "
+                              "Escríbela en «Otra ciudad» si no aparece.")
+        places.append(hit)
+    for name in extra:
+        if not _EXTRA_PLACE.match(name):
+            raise ConfigError(f"«{name[:40]}» no parece un nombre de ciudad (solo letras, espacios, punto y guion; máximo 60).")
+        # A city the list already has keeps its department; any other is added as written.
+        known = next((_place(market, r, c) for r, cs in market.regions.items() for c in cs
+                      if _fold(c) == _fold(name)), None)
+        places.append(known or f"{name}, {_country(market)}")
+    places = list(dict.fromkeys(places))
+    if len(places) > MAX_PLACES:
+        raise ConfigError(f"Elegiste {len(places)} lugares y cada uno es una búsqueda de pago. "
+                          f"El máximo es {MAX_PLACES}: elige menos departamentos o ciudades.")
+    return places
+
+
+def selection(code: str, vertical: str = "", cities: list[str] | None = None,
+              regions: list[str] | None = None, extra: list[str] | None = None,
+              limit: int = 30) -> dict:
+    """What a choice of places would search and cost, before anything runs.
+    The same function feeds the filter, the guided step and Encontrar."""
+    market = get_market(code)
+    places = resolve_places(market, cities, regions, extra)
+    return {**estimate(market, vertical, limit=limit, cities=places),
+            "code": market.code, "places": places, "place_count": len(places)}
+
+
 def estimate(market: Market, vertical: str = "", limit: int = 30,
              cities: list[str] | None = None) -> dict:
     """Queries and Apify cost for one market, before anything runs."""
@@ -120,16 +216,12 @@ def estimate(market: Market, vertical: str = "", limit: int = 30,
             "cost": round(PROVIDERS["apify_maps"].estimate(queries), 2)}
 
 
-def apply_market(code: str, vertical: str = "", cities: list[str] | None = None) -> Path:
+def apply_market(code: str, vertical: str = "", cities: list[str] | None = None,
+                 regions: list[str] | None = None, extra: list[str] | None = None) -> Path:
     """Merge the market's search settings into sellbird.local.yaml."""
     market = get_market(code)
     industry, variants = search_terms(market, vertical)
-    chosen = market.cities
-    if cities:
-        wanted = [c.strip().lower() for c in cities if c.strip()]
-        chosen = [c for c in market.cities if any(w in c.lower() for w in wanted)]
-        if not chosen:
-            raise ConfigError(f"None of those cities are in {market.name}: {', '.join(market.cities)}.")
+    chosen = resolve_places(market, cities, regions, extra)
     section = {
         "icp": {"industries": [industry], "keyword_variants": {industry: variants},
                 "geography": chosen, "country_code": market.country_code},
@@ -173,3 +265,12 @@ def current_market_code() -> str:
         return (load_config().icp.country_code or "").lower()
     except Exception:
         return ""
+
+
+def current_places() -> list[str]:
+    """The places the config searches now (what Find businesses will use)."""
+    try:
+        from sellbird.config import load_config
+        return list(load_config().icp.geography or [])
+    except Exception:
+        return []

@@ -610,12 +610,14 @@ def cmd_companies(args):
         return
     if getattr(args, "action", "export") == "prune":
         return _companies_prune(args, DB_PATH)
-    rows = asyncio.run(build_register(sqlite_query(DB_PATH), load_config()))
+    config = load_config()
+    rows = asyncio.run(build_register(sqlite_query(DB_PATH), config))
     out = Path(args.out) if args.out else (
         PROJECT_ROOT / "data" / "exports" / f"company-register-{date.today():%Y-%m-%d}.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
     # utf-8-sig so spreadsheet apps open non-ASCII company names correctly.
-    out.write_text(to_csv(rows), encoding="utf-8-sig")
+    # Same language as the panel's own export button.
+    out.write_text(to_csv(rows, getattr(getattr(config, "writer", None), "language", "en") or "en"), encoding="utf-8-sig")
     print(f"\n  Company register: {len(rows)} companies → {out}")
     for status, n in Counter(r["status"] for r in rows).most_common():
         print(f"    {status:<18} {n}")

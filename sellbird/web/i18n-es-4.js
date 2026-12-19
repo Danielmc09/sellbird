@@ -636,6 +636,7 @@ Object.assign(window.I18N_ES, {
   "Sent: {n}": "Enviados: {n}",
   "Replied: {n}": "Respondieron: {n}",
   "Approve all {n}": "Aprobar los {n}",
+  "Approve it": "Aprobarlo",
   "Email {n}": "Correo {n}",
   "{n} people at {n} companies. Nobody is talking to you yet.": "{n} personas en {n} empresas. Nadie está hablando contigo aún.",
   "{n} of {n} people": "{n} de {n} personas",
@@ -1081,7 +1082,7 @@ Object.assign(window.I18N_ES, {
   "One button reads their sites and looks for the owner with the free tools (0 USD).": "Un solo botón lee sus sitios y busca al dueño con las herramientas gratis (0 USD).", "1 company is not processed yet.": "1 empresa aún sin procesar.",
   "{n} companies are not processed yet.": "{n} empresas aún sin procesar.",
 });
-window.I18N_ES_PATTERNS.push([/^(\d+) still need their website read \(free\)\.$/, (m) => m[1] + ' aún necesitan que se lea su sitio web (gratis).']);
+window.I18N_ES_PATTERNS.push([/^(\d+) still need their website read \(free\)\.$/, (m) => m[1] + (m[1] === '1' ? ' aún necesita que se lea su sitio web (gratis).' : ' aún necesitan que se lea su sitio web (gratis).')]);
 
 Object.assign(window.I18N_ES, {
   "Turn the engine on (Set up, Engine, Start) and it will.": "Enciende el motor (Configuración, Motor, Iniciar) y lo hará.",
@@ -1391,3 +1392,30 @@ Object.assign(window.I18N_ES, {"In": "En", "{n} person": "{n} persona", "{n} peo
 Object.assign(window.I18N_ES, {
   "{n}–{n} of {n}": "{n}–{n} de {n}", "Per page": "Por página", "Previous": "Anterior", "Next": "Siguiente", "Page {n} of {n}": "Página {n} de {n}",
 });
+
+// Where to look: country, department/state and cities (SPEC 17).
+Object.assign(window.I18N_ES, {
+  "Another city (optional)": "Otra ciudad (opcional)",
+  "Pick whole departments or states, single cities, or both. With nothing picked, the main cities of the country are used.": "Elige departamentos o estados completos, ciudades sueltas, o ambos. Si no eliges nada, se usan las ciudades principales del país.",
+  "Department": "Departamento", "Departamento": "Departamento", "Estado": "Estado", "Provincia": "Provincia",
+  "Región": "Región", "Comunidad autónoma": "Comunidad autónoma",
+  "Could not count the places.": "No se pudieron contar los lugares.",
+  "Where to look": "Dónde buscar",
+  "Use these places": "Usar estos lugares",
+  "Searching now:": "Se busca ahora en:",
+  "Each country brings its own cities, search terms, language, time zone and the rule that governs cold contact. Choose the country, then whole departments or states, cities, or both. The searches and cost below are the ones the search will run.": "Cada país trae sus ciudades, términos de búsqueda, idioma, zona horaria y la norma que rige el contacto en frío. Elige el país y luego departamentos o estados completos, ciudades, o ambos. Las búsquedas y el costo de abajo son los que hará la búsqueda.",
+  "{n} places · {n} searches · about ${n} with Apify": "{n} lugares · {n} búsquedas · unos ${n} con Apify",
+  "{n} place · {n} searches · about ${n} with Apify": "{n} lugar · {n} búsquedas · unos ${n} con Apify",
+  "{n} places · {n} search · about ${n} with Apify": "{n} lugares · {n} búsqueda · unos ${n} con Apify",
+  "{n} place · {n} search · about ${n} with Apify": "{n} lugar · {n} búsqueda · unos ${n} con Apify",
+});
+
+Object.assign(window.I18N_ES, {
+  "{n} website did not answer": "{n} sitio web no respondió",
+  "{n} websites did not answer": "{n} sitios web no respondieron",
+  "(no connection or the site is down).": "(sin conexión o el sitio está caído).",
+  "Sellbird tries them again in a few days, or press Enrich to try now.": "Sellbird los intenta de nuevo en unos días, o pulsa Enriquecer para intentarlo ahora.",
+});
+
+window.I18N_ES_PATTERNS.push([/^(\d+) have no website: Sellbird looks for the owner by name, and you can reach them by WhatsApp or phone\.$/,
+  (m) => m[1] + (m[1] === '1' ? ' no tiene sitio web: Sellbird busca al dueño por el nombre de la empresa, y puedes contactarla por WhatsApp o llamada.' : ' no tienen sitio web: Sellbird busca al dueño por el nombre de la empresa, y puedes contactarlos por WhatsApp o llamada.')]);

@@ -235,10 +235,16 @@ def _cell(value):
     return text
 
 
-def to_csv(rows: list[dict]) -> str:
+def to_csv(rows: list[dict], language: str = "en") -> str:
+    """The register as CSV; ``language="es"`` writes headers and sentences in Spanish."""
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=COLUMNS, extrasaction="ignore")
-    writer.writeheader()
+    if language == "es":
+        from sellbird.register_es import HEADERS, translate_row
+        buf.write(",".join(HEADERS[c] for c in COLUMNS) + "\r\n")
+        rows = [translate_row(r) for r in rows]
+    else:
+        writer.writeheader()
     for row in rows:
         writer.writerow({k: _cell(row.get(k)) for k in COLUMNS})
     return buf.getvalue()

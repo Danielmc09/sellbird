@@ -841,8 +841,24 @@ _enrich_task = None
 _enrich_report: dict = {}
 
 
+def _brave_on() -> bool:
+    """Is Brave set up? Then companies with no website also count as 'to search'."""
+    from sellbird.collectors import brave
+    from sellbird.config import load_env
+    try:
+        return brave.configured(load_env())
+    except Exception:
+        return False
+
+
 async def _enrich_unprofiled_and_pending(state):
-    to_search = len(await state.companies_needing_prospects(limit=500, stale_days=1))
+    from sellbird.collectors import brave
+    from sellbird.config import load_env
+    try:
+        with_brave = brave.configured(load_env())
+    except Exception:
+        with_brave = False
+    to_search = await state.count_companies_needing_prospects(include_no_domain=with_brave)
     return await state.count_companies_needing_profile(), to_search
 
 
@@ -888,7 +904,10 @@ async def enrichment_run():
     return {"success": True, "sites": unprofiled, "companies": _enrich_report["queued_companies"],
             "notes": notes,
             "message": f"Iniciado: {unprofiled} sitios por leer y {_enrich_report['queued_companies']} empresas "
-                       "por buscar. Mira el avance abajo."}
+                       "por buscar dueño"
+                       + (f" (hay {to_search} pendientes en total; cada pulsación hace hasta "
+                          f"{10 * enrichment.MANUAL_BATCHES})" if to_search > _enrich_report["queued_companies"] else "")
+                       + ". Mira el avance abajo."}
 
 
 @app.get("/api/enrichment/status")
@@ -996,6 +1015,17 @@ async def save_env_settings(request: Request):
                                         status_code=400)
                 # Strip newlines so a crafted value can't inject extra .env entries
                 updates[key] = value.replace("\n", " ").replace("\r", " ").strip()
+        warning = ""
+        if updates.get("APIFY_TOKEN"):
+            # A wrong token only shows up minutes later as a failed search: check it now.
+            verdict = await _apify_token_status(updates["APIFY_TOKEN"])
+            if verdict == "bad":
+                return JSONResponse({"success": False, "message":
+                    "Apify no aceptó ese token. Cópialo de nuevo desde console.apify.com → Settings → "
+                    "Integrations (empieza por apify_api_) y vuelve a pegarlo. No se guardó."}, status_code=400)
+            if verdict == "unreachable":
+                warning = ("Guardé el token, pero no pude comprobarlo ahora (sin conexión con Apify). "
+                           "Se comprobará en la primera búsqueda.")
         if updates:
             try:
                 _write_env_file(updates)
@@ -1011,7 +1041,35 @@ async def save_env_settings(request: Request):
                     os.environ[key] = value
                 else:
                     os.environ.pop(key, None)
-    return {"success": True}
+    return {"success": True, **({"warning": warning} if warning else {})}
+
+
+async def _sites_outcome(state, run_id: str, tried: int) -> dict:
+    """Of the sites tried in a run, how many were really read and how many did not answer."""
+    from sellbird import enrichment
+    try:
+        read = await enrichment._sites_read(state, run_id) if run_id else 0
+    except Exception:
+        read = 0
+    return {"sites_read": read, "sites_unreachable": max(0, int(tried or 0) - read)}
+
+
+APIFY_ME_URL = "https://api.apify.com/v2/users/me"   # fixed host: never built from input
+
+
+async def _apify_token_status(token: str) -> str:
+    """"ok", "bad" (Apify refuses it) or "unreachable" (no answer we can trust). Free call."""
+    import httpx
+    try:
+        async with httpx.AsyncClient(timeout=8, follow_redirects=False) as c:
+            r = await c.get(APIFY_ME_URL, headers={"Authorization": f"Bearer {token}"})
+    except httpx.HTTPError:
+        return "unreachable"
+    if r.status_code == 200:
+        return "ok"
+    if r.status_code in (401, 403):
+        return "bad"
+    return "unreachable"
 
 
 @app.post("/api/trulyinbox/connect")
@@ -1291,9 +1349,11 @@ async def get_markets():
         return JSONResponse({"error": str(e)}, status_code=500)
     return {
         "current": markets.current_market_code(),
+        "current_places": markets.current_places(),
         "markets": [{
             "code": m.code, "name": m.name, "language": m.language, "timezone": m.timezone,
             "hours": m.business_hours, "rule": m.rule, "notes": m.notes, "cities": m.cities,
+            "region_label": m.region_label, "regions": m.regions,
             "verticals": list(m.verticals), **markets.estimate(m),
         } for m in items],
     }
@@ -1310,11 +1370,42 @@ async def apply_market_route(request: Request):
         return JSONResponse({"success": False, "message": "Invalid request body."}, status_code=400)
     code = str((body or {}).get("code") or "")
     try:
-        cities = [str(c) for c in ((body or {}).get("cities") or []) if isinstance(c, str)]
-        markets.apply_market(code, str((body or {}).get("vertical") or ""), cities or None)
+        picked = _picked_places(body)
+        markets.apply_market(code, str((body or {}).get("vertical") or ""), **picked)
+        places = markets.resolve_places(markets.get_market(code), **picked)
     except ConfigError as e:
         return JSONResponse({"success": False, "message": str(e)}, status_code=400)
-    return {"success": True, "message": f"Mercado {code.upper()} aplicado."}
+    return {"success": True, "message": f"Mercado {code.upper()} aplicado.", "places": places}
+
+
+def _picked_places(body) -> dict:
+    """The location the person chose: departments/states, cities and one typed city."""
+    body = body if isinstance(body, dict) else {}
+
+    def names(key):
+        raw = body.get(key) or []
+        return [str(x) for x in raw if isinstance(x, str)][:100] if isinstance(raw, list) else []
+    return {"cities": names("cities") or None, "regions": names("regions") or None,
+            "extra": names("extra") or None}
+
+
+@app.post("/api/markets/places")
+async def markets_places(request: Request):
+    """The places a choice of country, department/state and city would search, and the
+    searches and cost that means. Nothing is saved or called."""
+    from sellbird import markets
+    from sellbird.config import ConfigError
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"success": False, "message": "Solicitud no válida."}, status_code=400)
+    try:
+        limit = max(1, min(100, int((body or {}).get("limit") or 30)))
+        out = markets.selection(str((body or {}).get("code") or ""), str((body or {}).get("vertical") or ""),
+                                limit=limit, **_picked_places(body))
+    except (ConfigError, ValueError) as e:
+        return JSONResponse({"success": False, "message": str(e)}, status_code=400)
+    return {"success": True, **out}
 
 
 @app.get("/api/mail-presets")
@@ -1404,7 +1495,7 @@ async def export_companies():
     from sellbird.config import load_config
     from sellbird.register import build_register, to_csv
     try:
-        text = to_csv(await build_register(query_db, load_config()))
+        text = to_csv(await build_register(query_db, load_config()), (await get_ui())["language"])
     except Exception as e:
         logger.warning("Company register export failed: %s", e)
         return PlainTextResponse(f"Company register export failed: {e}", status_code=500)
@@ -4543,6 +4634,7 @@ async def start_discovery(request: Request):
                     **(result.discover or {}),
                     "profiled_companies": result.profiled_companies,
                     "profile_observations": result.profile_observations,
+                    **await _sites_outcome(state, result.profile_run_id, result.profiled_companies),
                     "errors": result.errors,
                 }
             except Exception as exc:
@@ -4584,11 +4676,12 @@ async def start_profile():
                     config = load_config()
                 except Exception:
                     config = None   # still profiles; no role is singled out
-                companies, observations, _ = await run_profile_stage(
+                companies, observations, run_id = await run_profile_stage(
                     state, limit=200, config=config)
                 _discovery_report = {
                     "profiled_companies": companies,
                     "profile_observations": observations,
+                    **await _sites_outcome(state, run_id, companies),
                 }
             except Exception as exc:
                 logger.exception("profile run failed")
@@ -4920,7 +5013,7 @@ async def get_journey():
         skipped = []
     stats = {
         "skipped": skipped, "enrich": enrich,
-        "people_pending": len(await state.companies_needing_prospects(limit=500, stale_days=1)),
+        "people_pending": await state.count_companies_needing_prospects(include_no_domain=_brave_on()),
         "ideal_set": ideal_set, "company_named": company_named, "product_set": product_set,
         "tools_connected": on("APIFY_TOKEN"),
         "companies": await count("SELECT COUNT(*) AS n FROM companies"),

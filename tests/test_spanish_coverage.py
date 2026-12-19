@@ -162,7 +162,7 @@ COLLECT = """() => {
   let n;
   while ((n = w.nextNode())) {
     const el = n.parentElement;
-    if (!el || skip.has(el.tagName) || (el.closest('#guide-body'))) continue;
+    if (!el || skip.has(el.tagName) || (el.closest('#guide-body')) || el.closest('[translate=no]')) continue;
     const t = n.nodeValue.replace(/\\s+/g, ' ').trim();
     if (t) out.add(t);
   }
@@ -213,6 +213,11 @@ REPORTED = [
     "No website at all", "Running Google Ads", "WhatsApp chat button on the site", "Missing structured data",
     "Nothing to review", "All approved", "Approval mode", "Get started", "Warm up your mailbox", "Open Your company",
     "What Claude can't do", "Save SMTP", "Test connection", "Show", "Your agent", "0 meetings", "Found via apify_maps",
+    # SPEC 17: where to look, and sites that did not answer
+    "1 website did not answer", "3 websites did not answer", "(no connection or the site is down).",
+    "Sellbird tries them again in a few days, or press Enrich to try now.", "Another city (optional)",
+    "8 places · 32 searches · about $3.84 with Apify", "1 place · 4 searches · about $0.48 with Apify",
+    "Could not count the places.", "Use these places", "Searching now:",
 ]
 
 
@@ -245,7 +250,7 @@ SERVER_DATA = re.compile(r"Example|Ejemplo|Pérez|Hola|Jueves|Test campaign|Pat\
 SERVER_SPOKEN = """async (eps) => {
   const out = {};
   const walk = (v, acc) => { if (typeof v === 'string') acc.add(v); else if (Array.isArray(v)) v.forEach(x => walk(x, acc));
-    else if (v && typeof v === 'object') Object.values(v).forEach(x => walk(x, acc)); };
+    else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => { if (!['regions', 'cities', 'places'].includes(k)) walk(x, acc); }); };  // place names are data
   for (const e of eps) {
     const acc = new Set();
     try { walk(await api(e), acc); } catch (x) { continue; }

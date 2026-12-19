@@ -29,6 +29,7 @@ import re
 import httpx
 
 from sellbird.collectors import people as people_mod
+from sellbird.hispanic import split_registry_name
 
 logger = logging.getLogger(__name__)
 
@@ -80,15 +81,23 @@ def _tidy_name(raw: str) -> str:
     return " ".join(words)
 
 
-def _split(name: str) -> tuple[str, str] | None:
-    """First name and surname; two given names and two surnames keep the first and the first surname."""
+def _split(name: str, business_name: str = "") -> tuple[str, str] | None:
+    """First name and surnames. "CARLOS GOMEZ PEREZ" keeps both surnames (the
+    address uses the first); a text that is only business words ("Inmobiliaria
+    Andina SAS") or the business's own name is not a person."""
     name = _tidy_name(name)
+    folded = [w for w in re.findall(r"[a-z]+", people_mod.fold_accents(name).lower())]
+    if not folded or any(w in people_mod._GENERIC_BUSINESS_WORDS for w in folded):
+        return None
+    if business_name and len(folded) >= 2 and " ".join(folded) in " ".join(
+            re.findall(r"[a-z]+", people_mod.fold_accents(business_name).lower())):
+        return None
     split = people_mod.split_person_name(name)
     if split:
         return split
     words = name.split()
     if 3 <= len(words) <= 4 and all(re.fullmatch(r"[^\W\d_]+(?:['’-][^\W\d_]+)*", w) for w in words):
-        return words[0], words[-2] if len(words) == 4 else words[-1]
+        return split_registry_name(name)
     return None
 
 
@@ -108,7 +117,7 @@ def people_from_results(results: list[dict], domain: str, business_name: str = "
         for m in _FOUNDED_BY.finditer(text):
             hits.append((m.group(1), "fundador"))
         for raw, role in hits:
-            split = _split(raw)
+            split = _split(raw, business_name)
             if not split:
                 continue
             title = _TITLES.get(re.sub(r"\s+", " ", role.lower()), role.capitalize())

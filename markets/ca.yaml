@@ -13,6 +13,17 @@ cities:
   - "Montréal, QC"
   - "Calgary, AB"
   - "Ottawa, ON"
+region_label: "Provincia"   # cómo se llama la división (departamento, estado, provincia...)
+# Departamento/estado -> ciudades. El filtro de ubicación deja elegir uno, varios o todos.
+regions:
+  "Alberta": ["Calgary", "Edmonton"]
+  "British Columbia": ["Vancouver", "Victoria"]
+  "Manitoba": ["Winnipeg"]
+  "New Brunswick": ["Moncton"]
+  "Nova Scotia": ["Halifax"]
+  "Ontario": ["Toronto", "Ottawa", "Mississauga", "Hamilton"]
+  "Quebec": ["Montreal", "Quebec City"]
+  "Saskatchewan": ["Saskatoon", "Regina"]
 verticals:
   real_estate:
     industry: "real estate agency"

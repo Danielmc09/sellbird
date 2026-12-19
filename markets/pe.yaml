@@ -14,6 +14,34 @@ cities:
   - "Trujillo, Perú"
   - "Cusco, Perú"
   - "Piura, Perú"
+region_label: "Departamento"   # cómo se llama la división (departamento, estado, provincia...)
+# Departamento/estado -> ciudades. El filtro de ubicación deja elegir uno, varios o todos.
+regions:
+  "Amazonas": ["Chachapoyas"]
+  "Áncash": ["Huaraz", "Chimbote"]
+  "Apurímac": ["Abancay"]
+  "Arequipa": ["Arequipa"]
+  "Ayacucho": ["Ayacucho"]
+  "Cajamarca": ["Cajamarca"]
+  "Callao": ["Callao"]
+  "Cusco": ["Cusco"]
+  "Huancavelica": ["Huancavelica"]
+  "Huánuco": ["Huánuco"]
+  "Ica": ["Ica"]
+  "Junín": ["Huancayo"]
+  "La Libertad": ["Trujillo"]
+  "Lambayeque": ["Chiclayo"]
+  "Lima": ["Lima", "Miraflores", "San Isidro", "Surco", "San Borja"]
+  "Loreto": ["Iquitos"]
+  "Madre de Dios": ["Puerto Maldonado"]
+  "Moquegua": ["Moquegua"]
+  "Pasco": ["Cerro de Pasco"]
+  "Piura": ["Piura"]
+  "Puno": ["Puno", "Juliaca"]
+  "San Martín": ["Tarapoto"]
+  "Tacna": ["Tacna"]
+  "Tumbes": ["Tumbes"]
+  "Ucayali": ["Pucallpa"]
 verticals:
   real_estate:
     industry: "inmobiliaria"

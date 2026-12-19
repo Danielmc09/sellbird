@@ -225,6 +225,7 @@ async def run_manual(state, config, env, report: dict, batches: int = MANUAL_BAT
     contact yet. ``report`` is updated as it goes so the panel can show progress."""
     from sellbird.agents.scout import Scout
     from sellbird.brain import Brain
+    from sellbird.collectors import brave
     from sellbird.pipeline import run_profile_stage
 
     report.update({"stage": "sites", "sites_read": 0, "companies_searched": 0, "people_found": 0})
@@ -241,7 +242,8 @@ async def run_manual(state, config, env, report: dict, batches: int = MANUAL_BAT
         scout._site_reads, scout._site_evidence, scout._own_domains = {}, {}, {}
         scout._challenged = set()
         for _ in range(batches):
-            pending = await state.companies_needing_prospects(limit=10, stale_days=1)
+            pending = await state.companies_needing_prospects(
+                limit=10, include_no_domain=brave.configured(env))
             if not pending:
                 break
             report["companies_searched"] += len(pending)

@@ -1200,12 +1200,8 @@ function journeyPanel(s) {
   }
   if (s.id === 'find') {
     return '<div class="step-form">' +
-      '<label class="form-label" for="jn-market">Country</label>' +
-      '<select class="form-input" id="jn-market" onchange="journeyMarketChanged()"></select>' +
-      '<label class="form-label" for="jn-city">City</label>' +
-      '<select class="form-input" id="jn-city" onchange="journeyMarketChanged()"></select>' +
+      locPicker('jn') +
       '<div id="jn-signals"></div>' +
-      '<p class="muted step-note" id="jn-estimate">Loading countries...</p>' +
       '<div class="step-acts"><button type="button" class="btn btn-primary" id="jn-run" onclick="journeyRunTest()">Find 20 businesses (test)</button>' +
       '</div></div>';
   }
@@ -1215,35 +1211,113 @@ function journeyPanel(s) {
 
 let _journeyMarkets = null;
 async function journeyFillMarkets() {
-  const sel = document.getElementById('jn-market');
-  if (!sel) return;
+  if (!document.getElementById('jn-country')) return;
   if (!_journeyMarkets) _journeyMarkets = await api('/api/markets');
-  const d = _journeyMarkets;
-  if (!d || !Array.isArray(d.markets) || !d.markets.length) {
-    document.getElementById('jn-estimate').textContent = 'Could not load the countries.';
+  locInit('jn', _journeyMarkets, 20);
+}
+
+// ── Where to look: country, then department/state and cities, both or either ──
+// One picker for the guided step and for Find businesses. Every count comes from
+// the server (/api/markets/places), the same list Find businesses searches.
+const _loc = {};
+function locPicker(p) {
+  const on = "locChanged('" + p + "')";
+  return '<div class="loc-picker" id="' + p + '-loc">' +
+    '<label class="form-label" for="' + p + '-country">Country</label>' +
+    '<select class="form-input" id="' + p + '-country" onchange="locCountry(\'' + p + '\')"></select>' +
+    '<label class="form-label" id="' + p + '-reglabel">Department</label>' +
+    '<div class="loc-box" id="' + p + '-regions" role="group" aria-labelledby="' + p + '-reglabel" onchange="' + on + '"></div>' +
+    '<label class="form-label" id="' + p + '-citylabel">Cities</label>' +
+    '<div class="loc-box" id="' + p + '-cities" role="group" aria-labelledby="' + p + '-citylabel" onchange="' + on + '"></div>' +
+    '<label class="form-label" for="' + p + '-extra">Another city (optional)</label>' +
+    '<input class="form-input" id="' + p + '-extra" maxlength="60" autocomplete="off" oninput="' + on + '">' +
+    '<p class="muted step-note">Pick whole departments or states, single cities, or both. With nothing picked, the main cities of the country are used.</p>' +
+    '<p class="step-note loc-summary" id="' + p + '-summary" aria-live="polite">Loading countries...</p>' +
+    '<p class="muted step-note" id="' + p + '-places" translate="no"></p></div>';
+}
+
+function locInit(p, data, limit) {
+  const sel = document.getElementById(p + '-country');
+  if (!sel) return;
+  if (!data || !Array.isArray(data.markets) || !data.markets.length) {
+    document.getElementById(p + '-summary').textContent = 'Could not load the countries.';
     return;
   }
-  sel.innerHTML = d.markets.map(m => '<option value="' + escHtml(m.code) + '"' +
-    (m.code === (d.current || 'co') ? ' selected' : '') + '>' + escHtml(m.name) + '</option>').join('');
-  journeyFillCities();
+  _loc[p] = {markets: data.markets, limit: limit || 30, current: data.current || ''};
+  sel.innerHTML = data.markets.map(m => '<option value="' + escHtml(m.code) + '"' +
+    (m.code === (data.current || 'co') ? ' selected' : '') + '>' + escHtml(m.name) + '</option>').join('');
+  locCountry(p);
 }
 
-function journeyFillCities() {
-  const code = document.getElementById('jn-market').value;
-  const m = ((_journeyMarkets || {}).markets || []).find(x => x.code === code);
-  const city = document.getElementById('jn-city');
-  city.innerHTML = ((m && m.cities) || []).map(c => '<option>' + escHtml(c) + '</option>').join('');
-  journeyMarketChanged();
+function locMarket(p) {
+  const code = document.getElementById(p + '-country').value;
+  return ((_loc[p] || {}).markets || []).find(x => x.code === code);
 }
 
-function journeyMarketChanged() {
-  const code = document.getElementById('jn-market').value;
-  const m = ((_journeyMarkets || {}).markets || []).find(x => x.code === code);
-  const est = document.getElementById('jn-estimate');
-  if (!m || !est) return;
-  // One city: the country's estimate covers all its cities, so divide by them.
-  est.textContent = 'The test reads about 20 places per search. Estimated cost: up to $' +
-    (Number(m.cost || 0) / Math.max(1, Number(m.places || 1))).toFixed(2) + ' with Apify. Nothing is sent to anyone.';
+function locCountry(p) {
+  const m = locMarket(p);
+  if (!m) return;
+  const regions = Object.keys(m.regions || {});
+  const box = (name, value, text) => '<label class="loc-opt"><input type="checkbox" name="' + name +
+    '" value="' + escHtml(value) + '"><span translate="no">' + escHtml(text) + '</span></label>';
+  document.getElementById(p + '-reglabel').textContent = m.region_label || 'Department';
+  document.getElementById(p + '-regions').innerHTML = regions.length
+    ? regions.map(r => box('region', r, r)).join('') : '<span class="muted">-</span>';
+  document.getElementById(p + '-cities').innerHTML = regions.length
+    ? regions.map(r => '<div class="loc-group" translate="no">' + escHtml(r) + '</div>' +
+        m.regions[r].map(c => box('city', c + ', ' + r, c)).join('')).join('')
+    : (m.cities || []).map(c => box('city', c.split(',')[0], c)).join('');
+  document.getElementById(p + '-extra').value = '';
+  locChanged(p);
+}
+
+// What is picked, in the shape the server takes.
+function locSelection(p) {
+  const root = document.getElementById(p + '-loc');
+  const picked = n => Array.from(root.querySelectorAll('input[name=' + n + ']:checked')).map(i => i.value);
+  const extra = document.getElementById(p + '-extra').value.trim();
+  const m = locMarket(p);
+  return {code: m ? m.code : '', regions: picked('region'),
+          cities: picked('city'), extra: extra ? [extra] : []};
+}
+
+let _locTimer = null;
+function locChanged(p) {
+  clearTimeout(_locTimer);
+  _locTimer = setTimeout(() => locRefresh(p), 250);
+}
+
+async function locRefresh(p) {
+  const out = document.getElementById(p + '-summary');
+  if (!out || !_loc[p]) return;
+  const sel = locSelection(p);
+  const r = await api('/api/markets/places', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({...sel, limit: _loc[p].limit}),
+  });
+  if (!r || !r.success) {
+    out.textContent = (r && r.message) || 'Could not count the places.';
+    out.classList.add('loc-bad');
+    _loc[p].places = null;
+    return;
+  }
+  out.classList.remove('loc-bad');
+  _loc[p].places = r.places;
+  _loc[p].cost = Number(r.cost || 0);
+  out.textContent = r.place_count + (r.place_count === 1 ? ' place' : ' places') + ' · ' +
+    r.queries + (r.queries === 1 ? ' search' : ' searches') + ' · about $' +
+    Number(r.cost || 0).toFixed(2) + ' with Apify';
+  const list = document.getElementById(p + '-places');
+  if (list) list.textContent = r.places.join(' · ');
+}
+
+// Save the places on the config (so Find businesses searches them) and hand back the list.
+async function locApply(p) {
+  const res = await api('/api/markets/apply', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(locSelection(p)),
+  });
+  return res;
 }
 
 async function journeySaveKeys() {
@@ -1259,23 +1333,34 @@ async function journeySaveKeys() {
   loadJourney(); loadSetupStatus();
 }
 
+// The test run is capped at 1 USD. With nothing picked the whole country's main cities would cost more
+// than that, so the test searches only the first main city; a bigger pick is refused before anything is sent.
+const TEST_CAP_USD = 1;
 async function journeyRunTest() {
-  const code = document.getElementById('jn-market').value;
-  const city = document.getElementById('jn-city').value;
   const btn = document.getElementById('jn-run');
+  const sel = locSelection('jn');
+  const nothingPicked = !(sel.regions.length || sel.cities.length || sel.extra.length);
+  const cost = Number((_loc.jn || {}).cost || 0);
+  if (!nothingPicked && cost > TEST_CAP_USD) {
+    journeyStartFailed('Esa elección costaría unos $' + cost.toFixed(2) + ' y la prueba tiene un tope de ' + TEST_CAP_USD +
+      ' USD. Elige menos ciudades (con 2 o 3 alcanza para ver los datos) y vuelve a pulsar el botón.');
+    return;
+  }
   if (btn) { btn.disabled = true; btn.textContent = 'Starting...'; }
-  const applied = await api('/api/markets/apply', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({code, cities: [city]}),
-  });
+  const applied = await locApply('jn');
   if (!applied || !applied.success) {
     journeyStartFailed((applied && applied.message) || 'No se pudo aplicar el país. Recarga el panel e inténtalo de nuevo.');
     if (btn) { btn.disabled = false; btn.textContent = 'Find 20 businesses (test)'; }
     return;
   }
+  let onlyFirst = '';
+  if (nothingPicked && applied.places.length > 1) {
+    applied.places = applied.places.slice(0, 1);
+    onlyFirst = 'No elegiste ciudad: la prueba busca solo en ' + applied.places[0] + '. ';
+  }
   const run = await api('/api/discover/run', {
     method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({provider: 'apify_maps', cities: [city], limit: 20, depth: 30, max_spend: 1}),
+    body: JSON.stringify({provider: 'apify_maps', cities: applied.places, limit: 20, depth: 30, max_spend: 1}),
   });
   if (!run || !run.success) {
     journeyStartFailed((run && run.message) || 'La búsqueda no empezó: el panel no respondió. Recarga con Ctrl+Shift+R e inténtalo de nuevo.');
@@ -1283,7 +1368,7 @@ async function journeyRunTest() {
     return;
   }
   _journeyStartError = null;
-  showToast('Search started. This takes a few minutes.', 'success');
+  showToast(onlyFirst ? onlyFirst + 'Tarda unos minutos.' : 'Search started. This takes a few minutes.', 'success');
   journeyWatch();
 }
 
@@ -1303,6 +1388,8 @@ function apifyWhy(err) {
   if (!e) return 'No se pudo saber la causa: revisa primero la conexión a internet del servidor y después la clave de Apify.';
   if (/did not answer|timeout|timed out|connect|network|dns|unreachable|no respond/i.test(e))
     return 'Apify no respondió (sin conexión a internet o el servicio no está disponible). Revisa la conexión del servidor y vuelve a intentar; tu clave puede estar bien.';
+  if (/exceeds the .*cap/i.test(e))
+    return 'La búsqueda costaría más que el tope de esta prueba. Elige menos ciudades y vuelve a intentar.';
   if (/\b(401|402|403)\b|APIFY_TOKEN|credit/i.test(e))
     return 'Apify rechazó la clave o no hay crédito. Revisa la clave de Apify y tu saldo.';
   return 'Apify respondió con un error: ' + (e.slice(0, 160) || 'desconocido') + '.';
@@ -1609,6 +1696,8 @@ async function journeyMailInit() {
     _mailPresets.forEach(p => { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
   }
   if (_jnMailKind) { sel.value = _jnMailKind; journeyMailPick(); }
+  const shown = document.getElementById('jn-mail-result');
+  if (shown && _jnMailResult && !shown.innerHTML) shown.innerHTML = _jnMailResult;
   const d = await api('/api/company');
   const addr = document.getElementById('jn-mail-addr'), nm = document.getElementById('jn-mail-name');
   if (d && d.persona) {
@@ -1618,6 +1707,7 @@ async function journeyMailInit() {
 }
 
 let _jnMailKind = '';   // survives the step being redrawn
+let _jnMailResult = ''; // so does what the last attempt said: a redraw must not wipe a failure
 function journeyMailPick() {
   _jnMailKind = document.getElementById('jn-mail-kind').value;
   const p = (_mailPresets || []).find(x => x.id === _jnMailKind);
@@ -1629,8 +1719,13 @@ function journeyMailPick() {
 async function journeyMailConnect() {
   const val = id => ((document.getElementById(id) || {}).value || '').trim();
   const out = document.getElementById('jn-mail-result');
-  const show = (ok, text) => { if (out) out.innerHTML = '<p class="step-note" role="' + (ok ? 'status' : 'alert') + '"><b>' +
-    (ok ? 'Listo:' : 'No se pudo:') + '</b> ' + escHtml(text) + '</p>'; };
+  // `extra` is the server's own sentence, in its own element so the language switch can translate it.
+  const show = (ok, text, extra) => {
+    _jnMailResult = '<p class="step-note" role="' + (ok ? 'status' : 'alert') + '"><b>' +
+      (ok ? 'Listo:' : 'No se pudo:') + '</b> ' + escHtml(text) +
+      (extra ? ' <span>' + escHtml(extra) + '</span>' : '') + '</p>';
+    if (out) out.innerHTML = _jnMailResult;
+  };
   const p = (_mailPresets || []).find(x => x.id === val('jn-mail-kind'));
   if (!p) return show(false, 'elige primero qué correo usas.');
   const address = val('jn-mail-addr');
@@ -1646,14 +1741,21 @@ async function journeyMailConnect() {
                           imap_host: imap, imap_port: p.imap_port})});
   if (btn) { btn.disabled = false; btn.textContent = 'Conectar y probar'; }
   if (!r) return show(false, 'el panel no respondió. Recarga con Ctrl+Shift+R e inténtalo de nuevo.');
-  if (!r.success) return show(false, r.message || 'revisa los datos e inténtalo de nuevo.');
-  // The address that signs the emails is the one just connected.
-  const fields = {email: address}; if (val('jn-mail-name')) fields.name = val('jn-mail-name');
-  await api('/api/company', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                             body: JSON.stringify({section: 'persona', fields})});
-  document.getElementById('jn-mail-pass').value = '';
+  if (!r.success) return show(false, r.message ? '' : 'revisa los datos e inténtalo de nuevo.', r.message || '');
+  // The address that signs the emails is the one just connected, once it works: with a failed
+  // test it stays as it was, so the person can fix the password and try again.
+  if (r.test_ok) {
+    const fields = {email: address}; if (val('jn-mail-name')) fields.name = val('jn-mail-name');
+    await api('/api/company', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                               body: JSON.stringify({section: 'persona', fields})});
+    document.getElementById('jn-mail-pass').value = '';
+  }
+  const mailWhy = d => /not known|errno|error connecting|timed? ?out|couldn't connect|can't find a server/i.test(d || '')
+    ? 'No se pudo llegar al servidor de correo: revisa la conexión a internet del servidor y que los datos del servidor estén bien escritos.'
+    : /535|authenticat|refused the login|password|login failed/i.test(d || '')
+      ? 'El servidor rechazó el acceso: usa una contraseña de aplicación (no la normal) y revisa que el correo esté completo.' : (d || '');
   show(!!r.test_ok, r.test_ok ? 'el buzón ' + address + ' quedó conectado y la prueba de acceso funcionó.'
-    : 'el buzón quedó guardado pero la prueba falló: ' + (r.test_detail || 'revisa la contraseña de aplicación') + '.');
+    : 'el buzón quedó guardado pero la prueba falló.', r.test_ok ? '' : (mailWhy(r.test_detail) || 'Revisa la contraseña de aplicación.'));
   loadJourney(); loadSetupStatus();
 }
 
@@ -1842,7 +1944,7 @@ async function loadSignals() {
     parts.filter(p => p[1]).map(p => '<span class="seg ' + p[2] + '" style="flex:' + p[1] + '"></span>').join('') +
     '</div><div class="funnel-legend">' + parts.map(p =>
       '<div class="legend-item"><span class="legend-key"><i class="' + p[2] + '"></i>' + p[0] + '</span>' +
-      '<span class="legend-val">' + p[1] + '<small>' + Math.round(100 * p[1] / all) + '%</small></span></div>'
+      '<span class="legend-val">' + p[1] + ' <small>' + Math.round(100 * p[1] / all) + '%</small></span></div>'
     ).join('') + '</div></div>';
 
   grpEl.innerHTML = (data.groups || []).map(g => {
@@ -1936,33 +2038,19 @@ async function loadMarkets() {
   if (!el) return;
   _markets = await api('/api/markets');
   if (!_markets || !_markets.markets) { el.innerHTML = ''; return; }
-  const pick = _markets.current || _markets.markets[0].code;
   el.innerHTML = '<div class="settings-row"><div>' +
-    '<h3>Country</h3><p class="desc">Each market brings its own cities, search terms, language, time zone and the rule that governs cold contact. Choose one, then run the search below.</p></div>' +
-    '<div class="fields"><div class="form-group"><label class="form-label" for="market-pick">Market</label>' +
-    '<select class="form-input" id="market-pick" onchange="showMarket()">' +
-    _markets.markets.map(m => '<option value="' + escHtml(m.code) + '"' + (m.code === pick ? ' selected' : '') + '>' +
-      escHtml(m.name) + (m.code === _markets.current ? ' (in use)' : '') + '</option>').join('') + '</select></div>' +
-    '<div id="market-info" class="muted" style="font-size:13px;margin-bottom:10px"></div>' +
-    '<button class="btn btn-primary btn-sm" onclick="useMarket()">Use this market</button></div></div>';
-  showMarket();
-}
-
-function showMarket() {
-  const code = document.getElementById('market-pick').value;
-  const m = (_markets.markets || []).find(x => x.code === code);
-  if (!m) return;
-  document.getElementById('market-info').innerHTML =
-    '<div>' + m.places + ' cities: ' + escHtml(m.cities.join(' · ')) + '</div>' +
-    '<div>' + m.queries + ' searches, about $' + m.cost.toFixed(2) + ' with Apify (before the spend cap)</div>' +
-    '<div>Language: ' + escHtml(m.language) + ' · Time zone: ' + escHtml(m.timezone) + ' · Hours: ' + escHtml(m.hours) + '</div>' +
-    '<div>' + escHtml(m.notes) + '</div>';
+    '<h3>Where to look</h3><p class="desc">Each country brings its own cities, search terms, language, time zone and the rule that governs cold contact. Choose the country, then whole departments or states, cities, or both. The searches and cost below are the ones the search will run.</p></div>' +
+    '<div class="fields">' + locPicker('mk') +
+    '<div id="market-info" class="muted" style="font-size:13px;margin:10px 0"></div>' +
+    '<button class="btn btn-primary btn-sm" onclick="useMarket()">Use these places</button></div></div>';
+  locInit('mk', _markets, 30);
+  const now = (_markets.current_places || []);
+  document.getElementById('market-info').innerHTML = now.length
+    ? '<span>Searching now:</span> <span translate="no">' + escHtml(now.join(' · ')) + '</span>' : '';
 }
 
 async function useMarket() {
-  const code = document.getElementById('market-pick').value;
-  const res = await api('/api/markets/apply', {method: 'POST', headers: {'Content-Type': 'application/json'},
-                                              body: JSON.stringify({code: code})});
+  const res = await locApply('mk');
   if (res && res.success) { showToast(res.message, 'success'); loadMarkets(); }
   else showToast((res && res.message) || 'Could not apply the market.', 'error');
 }
@@ -2219,6 +2307,16 @@ async function runProfile(btn) {
   loadDiscoverProviders();
 }
 
+// Sites that did not answer are not "0 facts": say so, and that they are tried again.
+function unreachableNote(report) {
+  const n = report.sites_unreachable || 0;
+  if (!n) return '';
+  return '<p class="muted step-note" style="margin-top:10px"><span>' + n +
+    (n === 1 ? ' website did not answer' : ' websites did not answer') + '</span> ' +
+    '<span>(no connection or the site is down).</span> ' +
+    '<span>Sellbird tries them again in a few days, or press Enrich to try now.</span></p>';
+}
+
 function renderDiscoverResult(report, running) {
   const el = document.getElementById('discover-result');
   if (running) {
@@ -2236,9 +2334,9 @@ function renderDiscoverResult(report, running) {
 
   if (report.profiled_companies !== undefined && report.new_companies === undefined) {
     el.innerHTML = '<div class="subhead">Last run</div><div class="stats-grid">' +
-      stat('Websites read', report.profiled_companies || 0, 'accent') +
+      stat('Websites read', report.sites_read != null ? report.sites_read : (report.profiled_companies || 0), 'accent') +
       stat('Facts recorded', report.profile_observations || 0) +
-      stat('Cost', 'free') + '</div>' +
+      stat('Cost', 'free') + '</div>' + unreachableNote(report) +
       (report.stopped ? '<div class="test-result error" style="margin-top:14px">Stopped early: ' + escHtml(report.stopped) + '</div>' : '');
     return;
   }
@@ -2248,9 +2346,10 @@ function renderDiscoverResult(report, running) {
       stat('Already known', report.known_companies || 0) +
       stat('Observations', report.observations || 0) +
       stat('Filtered as junk', report.junk || 0) +
-      (report.profiled_companies ? stat('Websites read', report.profiled_companies) : '') +
+      (report.profiled_companies ? stat('Websites read', report.sites_read != null ? report.sites_read : report.profiled_companies) : '') +
       stat('Actual cost', report.actual_cost ? '$' + report.actual_cost.toFixed(4) : 'free') +
     '</div>' +
+    unreachableNote(report) +
     (report.stopped ? '<div class="test-result error" style="margin-top:14px">' +
       'Stopped early: ' + escHtml(report.stopped) + '</div>' : '') +
     ((report.errors || []).length
@@ -2747,7 +2846,7 @@ async function saveEnv(payload, okMsg) {
     method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(payload)
   });
-  if (data && data.success) showToast(okMsg, 'success');
+  if (data && data.success) showToast(data.warning || okMsg, data.warning ? 'info' : 'success');
   else showToast((data && data.message) || 'Save failed. Is the dashboard still running?', 'error');
 }
 
@@ -3320,9 +3419,18 @@ function heldReason(item) {
 // with the reason the person was picked, then Approve, Ask your agent, Skip.
 function draftWhy(it) {
   const c = it.context || {};
-  const signals = Object.entries(c.signals || {}).slice(0, 3).map(([k, v]) => k + ': ' + v);
-  const text = c.notes || signals.join('; ');
-  const role = [c.contact_title, c.company].filter(Boolean).join(' at ');
+  const es = window.uiLocale && window.uiLocale() === 'es-CO';
+  const tr = x => (window.translateText ? window.translateText(x) : x);
+  const yn = v => es ? ({yes: 'sí', true: 'sí', no: 'no', false: 'no'}[String(v).toLowerCase()] || v) : v;
+  // "Label: yes" pairs, one translated piece at a time (a joined sentence has no dictionary entry).
+  const pair = (label, v) => tr(String(label).trim()) + ': ' + yn(String(v).trim());
+  const signals = Object.entries(c.signals || {}).slice(0, 3).map(([k, v]) => pair(k, v));
+  const notes = String(c.notes || '').split(/;\s*/).filter(Boolean).map(part => {
+    const m = part.match(/^(.+?):\s*(yes|no|true|false)$/i);
+    return m ? pair(m[1], m[2]) : tr(part);
+  });
+  const text = (notes.length ? notes : signals).join(es ? ' · ' : '; ');
+  const role = [c.contact_title, c.company].filter(Boolean).join(es ? ' en ' : ' at ');
   return {text, role};
 }
 
@@ -3364,8 +3472,8 @@ function renderDraft(it) {
       kind + icon('chevron', 'chev') + '</button>' +
     '<div class="draft-body" id="dm-' + escHtml(it.id) + '"><div><div class="draft-mail">' +
       '<div class="agentnote">' + SPARK_SVG + '<div><b>Why ' + escHtml(first) + ':</b> ' +
-        (why.text ? escHtml(why.text) : 'no reason was recorded for this one, so check their site before you approve.') +
-        (why.role ? ' ' + escHtml(why.role) + '.' : '') + '</div></div>' +
+        (why.text ? '<span translate="no">' + escHtml(why.text) + (/[.!?]$/.test(why.text) ? '' : '.') + '</span>' : '<span>no reason was recorded for this one, so check their site before you approve.</span>') +
+        (why.role ? ' <span translate="no">' + escHtml(why.role) + '.</span>' : '') + '</div></div>' +
       (held ? '<div class="banner wait">' + icon('alert') + '<div><b>Sellbird held this instead of sending it</b>' +
         '<p>' + escHtml(held) + '. Read it first: text from a website or an email can try to steer what Sellbird writes.</p></div></div>' : '') +
       '<p class="draft-to"><span>To</span> ' + escHtml(it.to_email) + ' · <span>sends</span> ' + escHtml(formatDate(it.send_at)) + '</p>' +
@@ -3772,8 +3880,11 @@ function renderCompaniesPage(page) {
   const pg = pagerRange('companies', data.length);
   _companiesPage = pg.page;
   const start = pg.start;
-  const waiting = data.filter(c => c.register_status === 'Not processed yet');
-  const unread = waiting.filter(c => /^Found by search/.test(c.register_why || '')).length;
+  // The same count as the Enrich button (companies not complete), so every screen says the same number.
+  const waiting = data.filter(c => c.complete === false || (c.complete === undefined && c.register_status === 'Not processed yet'));
+  // One breakdown, the same one the Enrich button uses: no website, a site to read, an owner to look for.
+  const noSite = waiting.filter(c => !c.domain).length;
+  const unread = waiting.filter(c => c.domain && c.register_status === 'Not processed yet' && /^(Found by search|Website could not be read)/.test(c.register_why || '')).length;
   let html = idealClientCard();
   const busy = gradeNotice('busy');
   if (busy) html += busy;
@@ -3781,6 +3892,7 @@ function renderCompaniesPage(page) {
     html += '<div class="notice wait" id="companies-next"><b>' + waiting.length +
       (waiting.length === 1 ? ' company still needs completing' : ' companies still need completing') + '.</b> ' +
       (unread ? unread + ' still need their website read (free). ' : '') +
+      (noSite ? noSite + ' have no website: Sellbird looks for the owner by name, and you can reach them by WhatsApp or phone. ' : '') +
       'One button reads their sites and looks for the owner with the free tools (0 USD).' +
       '<div class="screen-help-go"><button type="button" class="btn btn-sm btn-primary" onclick="runEnrich(this)">Enrich</button></div>' +
       '<div data-enrich-status></div></div>';
