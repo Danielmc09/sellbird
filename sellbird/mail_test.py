@@ -37,6 +37,9 @@ def smtp_reason(error: Exception) -> str:
     if isinstance(error, aiosmtplib.SMTPAuthenticationError) or "authentication" in text or "535" in text:
         return ("The server refused the login. Use an app password (not your normal one) "
                 "and check the username is the full email address.")
+    if "553" in text and "relay" in text:
+        return ("The server doesn't let this login send from that address. Send from the same address "
+                "you log in with, or one of its aliases.")
     if isinstance(error, (aiosmtplib.SMTPConnectTimeoutError, asyncio.TimeoutError, TimeoutError)):
         return "The server didn't answer in time. Check the host and port; some networks block mail ports."
     if isinstance(error, (aiosmtplib.SMTPConnectError, ConnectionError, OSError)):

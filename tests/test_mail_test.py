@@ -62,3 +62,16 @@ def test_smtp_reasons_name_the_fix():
     assert "app password" in mail_test.smtp_reason(aiosmtplib.SMTPAuthenticationError(535, "bad"))
     assert "port" in mail_test.smtp_reason(aiosmtplib.SMTPConnectTimeoutError("slow"))
     assert "Couldn't connect" in mail_test.smtp_reason(ConnectionRefusedError())
+
+
+def test_zoho_presets_use_the_right_servers():
+    by_id = {p["id"]: p for p in PRESETS}
+    assert (by_id["zoho"]["smtp_host"], by_id["zoho"]["imap_host"]) == ("smtp.zoho.com", "imap.zoho.com")
+    assert (by_id["zoho_pro"]["smtp_host"], by_id["zoho_pro"]["imap_host"]) == ("smtppro.zoho.com", "imappro.zoho.com")
+    assert by_id["zoho_eu"]["smtp_host"].endswith(".zoho.eu") and by_id["zoho_in"]["imap_host"].endswith(".zoho.in")
+    assert all(by_id[k]["smtp_port"] == 587 and by_id[k]["imap_port"] == 993 for k in by_id if k.startswith("zoho"))
+
+
+def test_zoho_relay_refusal_is_explained():
+    err = aiosmtplib.SMTPSenderRefused(553, "553 Relaying disallowed", "a@example.com")
+    assert "aliases" in mail_test.smtp_reason(err)

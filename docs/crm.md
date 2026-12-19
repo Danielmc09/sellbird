@@ -98,6 +98,12 @@ crearla) y pulsa **Probar conexión**. No envía nada: solo comprueba el envío 
 respuestas (IMAP) y te dice qué falla. Cuando salga bien, **Guardar SMTP**. Todo correo sigue esperando tu
 aprobación en la bandeja de salida.
 
+**Zoho:** elige «Zoho Mail (personal o gratis)» si tu correo es @zoho.com, o «dominio propio, de pago» si es
+tu@tudominio.com (usa smtppro/imappro). Antes activa IMAP en Zoho (Configuración, Cuentas de correo) y crea la
+contraseña de aplicación. Envía siempre desde la misma dirección con la que entras (o un alias). Zoho limita los
+envíos diarios según el plan: revisa el tuyo y deja el tope de Sellbird por debajo. Calienta el buzón y
+configura SPF, DKIM y DMARC en el dominio antes de enviar en frío (`sellbird warmup`).
+
 
 ## Redacción y cumplimiento por país
 
