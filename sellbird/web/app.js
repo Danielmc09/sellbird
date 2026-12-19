@@ -1609,8 +1609,8 @@ async function renderWizEnrich() {
     '<div class="wiz-acts"><button type="button" class="btn btn-primary" onclick="runEnrich(this, \'wiz-enrich-company\')">' +
     (p.needs_company ? 'Guardar y enriquecer' : 'Enriquecer') + '</button></div>' +
     '<div data-enrich-status></div>';
-  drawEnrichStatus();
-  if (p.running && !_enrichPoll) _enrichPoll = setInterval(pollEnrich, 3000);
+  if (_enrichShown) drawEnrichStatus(); else resumeEnrich();
+  if (p.running && !_enrichPoll) _enrichPoll = setInterval(pollEnrich, 2000);
 }
 
 function wizGo(tab) { closeWizard(false); goTab(tab); }
@@ -2189,7 +2189,7 @@ async function renderEnrichCard() {
   const el = document.getElementById('discover-enrich');
   if (!el) return;
   const p = await api('/api/enrichment/plan');
-  if (!p || p.error || !p.incomplete) { el.innerHTML = ''; return; }
+  if (!p || p.error || !p.incomplete) { el.innerHTML = '<div data-enrich-status></div>'; drawEnrichStatus(); return; }
   const f = p.free || {};
   const left = (k, label) => f[k] ? '<div class="row"><div class="grow"><p class="t">' + label + '</p></div><span class="muted">' +
     Number(f[k].left) + ' <span>of</span> ' + Number(f[k].free) + ' <span>left this month</span></span></div>' : '';
@@ -2203,7 +2203,7 @@ async function renderEnrichCard() {
     '<div class="row"><div class="grow"><p class="t">Estimated cost</p><p class="s">Only the free allowances are used while the daily cap is 0.</p></div>' +
     '<b>' + Number(p.estimated_usd).toFixed(2) + ' USD</b></div>' +
     left('brave', 'Brave Search') + left('nimble', 'Nimbleway') + left('apify', 'Apify (USD)') + '<div id="enrich-status" data-enrich-status></div></div>';
-  drawEnrichStatus();
+  if (_enrichShown) drawEnrichStatus(); else resumeEnrich();
 }
 
 let _enrichPoll = null;
@@ -2219,37 +2219,79 @@ function drawEnrichStatus() {
 function drawEnrichInto(el, r) {
   if (!r) { el.innerHTML = ''; return; }
   let h = '<div class="row"><div class="grow"><p class="t">' + esc2(r.title) + '</p>' +
-    (r.line ? '<p class="s">' + esc2(r.line) + '</p>' : '') + '</div></div>';
+    (r.phase ? '<p class="s"><b>' + esc2(r.phase) + '</b></p>' : '') +
+    (r.bar ? '<progress class="enrich-bar" max="' + Number(r.bar.max) + '" value="' + Number(r.bar.value) + '"></progress>' : '') +
+    (r.line ? '<p class="s">' + esc2(r.line) + '</p>' : '') +
+    (r.current ? '<p class="s">Ahora: ' + esc2(r.current) + '</p>' : '') + '</div></div>';
   (r.notes || []).forEach(n => { h += '<div class="row"><div class="grow"><p class="s">' +
     (n.level === 'aviso' ? '⚠ ' : '') + esc2(n.text) + '</p></div></div>'; });
   el.innerHTML = h;
 }
 
+function enrichElapsed(rep) {
+  if (!rep.started_at) return '';
+  const secs = Math.max(0, Math.round(((rep.finished_at || Date.now() / 1000) - rep.started_at)));
+  return secs >= 60 ? Math.floor(secs / 60) + ' min ' + (secs % 60) + ' s' : secs + ' s';
+}
+
+// Turns the engine's report into plain Spanish: which step runs, on whom, how many of how many, and the result.
+function enrichView(rep, running) {
+  const done = rep.stage === 'done', failed = rep.stage === 'failed';
+  const none = done && rep.sites_tried > 0 && !rep.sites_read;
+  const sitesQ = Number(rep.sites_queued || 0), peopleQ = Number(rep.people_queued || 0);
+  const total = (sitesQ ? 1 : 0) + (peopleQ ? 1 : 0) || 1;
+  const v = {kind: (failed || none) ? 'error' : 'ok', notes: rep.notes || [], line: '', phase: '', bar: null, current: ''};
+  const summary = (rep.sites_read || 0) + ' sitios leídos de ' + (rep.sites_tried || 0) + ' intentados · ' +
+    (rep.companies_searched || 0) + ' empresas revisadas · ' + (rep.people_found || 0) + ' personas encontradas';
+  if (failed) {
+    v.title = 'El enriquecimiento falló'; v.line = (rep.error || 'Error desconocido.') + ' Puedes volver a pulsar Enriquecer.';
+  } else if (done) {
+    v.title = none ? 'Terminó, pero no se leyó ningún sitio' : 'Enriquecimiento terminado';
+    v.line = summary + ' · duró ' + enrichElapsed(rep) + '.';
+    if (none) v.line += ' Revisa que las empresas tengan página web y que el servidor tenga internet.';
+    else if (!rep.people_found && peopleQ) v.line += ' No apareció ningún dueño nuevo: algunas empresas no lo publican.';
+  } else if (rep.stage === 'sites') {
+    v.title = 'Enriqueciendo… (' + enrichElapsed(rep) + ')';
+    v.phase = 'Paso 1 de ' + total + ': leyendo los sitios web de las empresas';
+    if (sitesQ) { v.bar = {value: Number(rep.sites_done || 0), max: sitesQ}; v.line = (rep.sites_done || 0) + ' de ' + sitesQ + ' sitios revisados. Es gratis.'; }
+  } else if (rep.stage === 'people') {
+    v.title = 'Enriqueciendo… (' + enrichElapsed(rep) + ')';
+    v.phase = 'Paso ' + total + ' de ' + total + ': buscando al dueño y su contacto';
+    if (peopleQ) { v.bar = {value: Math.min(peopleQ, Number(rep.companies_searched || 0)), max: peopleQ};
+      v.line = (rep.companies_searched || 0) + ' de ' + peopleQ + ' empresas revisadas · ' + (rep.people_found || 0) + ' personas encontradas.'; }
+    else v.line = (rep.people_found || 0) + ' personas encontradas.';
+    if ((rep.current || []).length) v.current = rep.current.slice(0, 3).join(', ') + (rep.current.length > 3 ? ' y ' + (rep.current.length - 3) + ' más' : '');
+  } else {
+    v.title = running ? 'Preparando…' : 'Iniciado';
+  }
+  return v;
+}
+
 async function pollEnrich() {
   const st = await api('/api/enrichment/status');
   const rep = st && st.report;
-  if (!rep) return;
-  const parts = [];
-  if (rep.stage === 'sites') parts.push('Leyendo sitios web…');
-  if (rep.stage === 'people') parts.push('Buscando dueños y contactos…');
-  if (rep.sites_read != null) parts.push(rep.sites_read + ' sitios leídos');
-  if (rep.companies_searched != null) parts.push(rep.companies_searched + ' empresas revisadas');
-  if (rep.people_found != null) parts.push(rep.people_found + ' personas encontradas');
-  const done = rep.stage === 'done', failed = rep.stage === 'failed';
-  const none = done && rep.sites_tried > 0 && !rep.sites_read;
-  if (none) parts.push('No se pudo leer ningún sitio: revisa que tengan página web y que el servidor tenga internet');
-  _enrichShown = {
-    kind: (failed || none) ? 'error' : 'ok',
-    title: failed ? 'El enriquecimiento falló' : none ? 'Terminó, pero no se leyó ningún sitio' : done ? 'Enriquecimiento terminado' : 'Enriqueciendo…',
-    line: failed ? (rep.error || 'Error desconocido.') : parts.join(' · '),
-    notes: rep.notes || [],
-  };
+  if (!rep || !rep.stage) {
+    if (_enrichPoll && st && !st.running) { clearInterval(_enrichPoll); _enrichPoll = null; }
+    return;
+  }
+  _enrichShown = enrichView(rep, st.running);
   drawEnrichStatus();
-  if ((done || failed || !st.running) && _enrichPoll) {
+  const finished = rep.stage === 'done' || rep.stage === 'failed' || rep.stage === 'nothing';
+  if ((finished || !st.running) && _enrichPoll) {
     clearInterval(_enrichPoll); _enrichPoll = null;
     renderEnrichCard();
     loadJourney();
     if (document.getElementById('companies-list')) loadCompanies();
+  }
+}
+
+// If the page was reloaded while enriching, show it again instead of looking idle.
+async function resumeEnrich() {
+  const st = await api('/api/enrichment/status');
+  if (st && st.report && st.report.stage) {
+    _enrichShown = enrichView(st.report, st.running);
+    drawEnrichStatus();
+    if (st.running && !_enrichPoll) _enrichPoll = setInterval(pollEnrich, 2000);
   }
 }
 
@@ -2276,8 +2318,9 @@ async function runEnrich(btn, companyId) {
   }
   showToast(r.message, 'success');
   _enrichShown = {kind: 'ok', title: 'Iniciado', line: r.message, notes: r.notes || []};
+  pollEnrich();
   drawEnrichStatus();
-  if (!_enrichPoll) _enrichPoll = setInterval(pollEnrich, 3000);
+  if (!_enrichPoll) _enrichPoll = setInterval(pollEnrich, 2000);
 }
 
 // Companies found but not looked at: reading their sites is free and
@@ -6866,6 +6909,53 @@ function sfChannel(ch) {
   _sf.step = 3;
   _sf.done = false;
   sfRedraw(true);
+  if (ch === 'email') sfLoadDraft();
+}
+
+// Why there is no email draft yet: asked from the server, refreshed while something is happening.
+let _sfDraftTimer = null;
+async function sfLoadDraft() {
+  if (!_sf || _sf.channel !== 'email') return;
+  const id = _sf.id;
+  const d = await api('/api/prospects/' + encodeURIComponent(id) + '/draft-status');
+  if (!_sf || _sf.id !== id || _sf.channel !== 'email' || _sf.done) return;
+  const before = _sf.draft && _sf.draft.state;
+  _sf.draft = (d && d.state) ? d : {state: 'unknown', title: 'No se pudo consultar el estado',
+    text: 'Recarga la página con Ctrl+Shift+R e inténtalo de nuevo.', actions: []};
+  // A draft that has just appeared: reload the person so the editable email shows up.
+  if (before === 'writing' && _sf.draft.state !== 'writing') {
+    await loadPerson();
+    if (!_sf) return;
+  }
+  if (document.getElementById('send-dialog') && _sf) sfRedraw();
+  clearTimeout(_sfDraftTimer);
+  if (_sf && ['writing', 'queued', 'quiet'].includes(_sf.draft.state)) {
+    _sfDraftTimer = setTimeout(async () => {
+      if (!_sf) return;
+      if (_sf.draft.state !== 'writing') {   // queued: the engine may have written it meanwhile
+        await loadPerson();
+        if (_sf && ((_person.emails || []).some(e => e.status === 'pending_review' || e.status === 'approved'))) { sfRedraw(); return; }
+      }
+      sfLoadDraft();
+    }, 4000);
+  }
+}
+
+async function sfAskDraft(btn) {
+  if (!_sf) return;
+  if (btn) btn.disabled = true;
+  const res = await api('/api/prospects/' + encodeURIComponent(_sf.id) + '/draft', {method: 'POST'});
+  if (res && res.success) { showToast('Redactando el borrador…', 'success'); }
+  else { showToast(failMsg(res, 'No se pudo pedir el borrador.'), 'error'); if (btn) btn.disabled = false; }
+  sfLoadDraft();
+}
+
+async function sfStartEngine(btn) {
+  if (btn) btn.disabled = true;
+  const res = await api('/api/sellbird/start', {method: 'POST'});
+  if (res && res.success) showToast('Motor encendido.', 'success');
+  else showToast(failMsg(res, 'No se pudo encender el motor.'), 'error');
+  sfLoadDraft();
 }
 
 // While the assistant is open it is the only thing on screen: a dialog over the page.
@@ -6897,6 +6987,7 @@ function sfFix(where) {
   else if (where === 'contact') personGo('contact');
   else if (where === 'today') goTab('today');
   else if (where === 'company') goTab('company');
+  else if (where === 'settings') goTab('settings');
 }
 
 // What can be done with this person, from what Sellbird knows. Nothing is sent here.
@@ -7010,12 +7101,19 @@ function sfEmail(d, f, name) {
     return {done: true, main: done(), body: '<div class="sf-done">' + CHECK_SVG + '<div><b>Ya está aprobado.</b><p>Este correo saldrá solo en el próximo ciclo: «' +
       escHtml(queued[0].subject || '') + '». No tienes que hacer nada más.</p></div></div>'};
   }
+  const st = _sf.draft || {state: 'loading', title: 'Consultando…', text: 'Viendo qué está pasando con este borrador.', actions: []};
+  const tone = {failed: 'bad', not_deliverable: 'bad'}[st.state] || 'wait';
+  const btns = [];
+  if (st.actions.includes('write')) btns.push('<button type="button" class="btn btn-primary btn-sm" onclick="sfAskDraft(this)">Redactar el borrador ahora</button>');
+  if (st.actions.includes('engine')) btns.push('<button type="button" class="btn btn-secondary btn-sm" onclick="sfStartEngine(this)">Encender el motor</button>');
+  if (st.actions.includes('enrich')) btns.push('<button type="button" class="btn btn-secondary btn-sm" onclick="sfFix(\'enrich\')">Ir a Enriquecer</button>');
+  if (st.actions.includes('keys')) btns.push('<button type="button" class="btn btn-secondary btn-sm" onclick="sfFix(\'settings\')">Agregar clave de verificación</button>');
   return {main: '<button type="button" class="btn btn-secondary" onclick="sfMarkEmailSent(this)">Ya lo envié yo</button>' +
       '<button type="button" class="btn btn-primary" onclick="sfOpenMail()">Abrir mi correo</button>',
-    body: '<p class="sf-lead">Todavía no hay un borrador para ' + escHtml(name) + '. Tienes dos caminos:</p>' +
-    '<ol class="sf-how"><li><b>Que Sellbird lo escriba.</b> Enciende el motor en Hoy; cuando lo redacte, aparecerá aquí para que lo apruebes. ' +
-      '<button type="button" class="linklike" onclick="sfFix(\'today\')">Ir a Hoy</button></li>' +
-    '<li><b>Escribirlo tú.</b> Se abre tu programa de correo con la dirección puesta. Después pulsa «Ya lo envié yo».</li></ol>'};
+    body: '<div class="banner ' + tone + '"><div><b>' + escHtml(st.title) + '</b><p>' + escHtml(st.text) + '</p>' +
+      (btns.length ? '<div class="btn-group">' + btns.join('') + '</div>' : '') + '</div></div>' +
+    '<p class="sf-lead">También puedes escribirlo tú: se abre tu programa de correo con la dirección de ' + escHtml(name) +
+    ' puesta. Después pulsa «Ya lo envié yo».</p>'};
 }
 
 async function sfApprove(id, btn) {
