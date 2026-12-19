@@ -6,14 +6,14 @@ PRESETS = [
      "smtp_host": "smtp.gmail.com", "smtp_port": 587, "imap_host": "imap.gmail.com", "imap_port": 993,
      "help": "Turn on 2-step verification, then create an app password at "
              "myaccount.google.com/apppasswords and paste it as the password."},
-    {"id": "zoho", "name": "Zoho Mail (personal or free)",
-     "smtp_host": "smtp.zoho.com", "smtp_port": 587, "imap_host": "imap.zoho.com", "imap_port": 993,
-     "help": "For @zoho.com or @zohomail.com addresses. In Zoho Mail turn on IMAP access (Settings, Mail Accounts), "
-             "then Security, App passwords, and paste it as the password."},
     {"id": "zoho_pro", "name": "Zoho Mail (your own domain, paid)",
      "smtp_host": "smtppro.zoho.com", "smtp_port": 587, "imap_host": "imappro.zoho.com", "imap_port": 993,
      "help": "For you@yourdomain.com on a paid Zoho plan. Turn on IMAP access (Settings, Mail Accounts), then "
              "Security, App passwords, and paste it as the password. Send from this exact address or one of its aliases."},
+    {"id": "zoho", "name": "Zoho Mail (personal or free)",
+     "smtp_host": "smtp.zoho.com", "smtp_port": 587, "imap_host": "imap.zoho.com", "imap_port": 993,
+     "help": "For @zoho.com or @zohomail.com addresses. In Zoho Mail turn on IMAP access (Settings, Mail Accounts), "
+             "then Security, App passwords, and paste it as the password."},
     {"id": "zoho_eu", "name": "Zoho Mail (own domain, Europe)",
      "smtp_host": "smtppro.zoho.eu", "smtp_port": 587, "imap_host": "imappro.zoho.eu", "imap_port": 993,
      "help": "For a paid Zoho account in the European data center (you sign in at mail.zoho.eu). Same steps: IMAP "
