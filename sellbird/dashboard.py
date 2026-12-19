@@ -319,6 +319,19 @@ async def get_setup_status():
         instantly_key = env_vars.get("INSTANTLY_API_KEY", "") or os.getenv("INSTANTLY_API_KEY", "")
         provider_done = bool(instantly_key) and instantly_key != "your_instantly_api_key_here"
         provider_help = "Enter your Instantly API key in Settings."
+    # A mailbox connected under Set up, Inboxes (Zoho, any SMTP/IMAP, Gmail,
+    # Microsoft) counts whatever channels.email.provider says: the step must
+    # read the real state, not push people toward Google.
+    try:
+        _mbs = await query_db("SELECT address, provider FROM mailboxes WHERE state != 'retired' LIMIT 20")
+    except Exception:
+        _mbs = []
+    if _mbs and not provider_done:
+        provider_done = True
+        provider_help = "Ya hay un buzón conectado: " + ", ".join(m["address"] for m in _mbs[:3]) + "."
+    elif not provider_done and provider in ("gmail", "microsoft"):
+        provider_help = ("Conecta tu buzón en Configuración, Buzones. Sirve Gmail, Microsoft 365 o "
+                         "cualquier otro proveedor (Zoho, Fastmail…) por SMTP e IMAP.")
     checks.append({
         "id": "email_provider", "label": "Connect your email",
         "done": provider_done,
@@ -3252,6 +3265,78 @@ async def get_person(prospect_id: str):
     if record is None:
         return _refuse("No such person.", 404)
     return record
+
+
+_draft_tasks: dict[str, asyncio.Task] = {}   # person id -> the draft being written now
+_draft_failed: dict[str, str] = {}           # person id -> why the last attempt failed
+
+
+async def _draft_view(state, prospect_id: str) -> dict | None:
+    from sellbird.config import load_config
+    from sellbird.draft_status import draft_status
+    prospect = await state.get_prospect(prospect_id)
+    if prospect is None:
+        return None
+    config = load_config()
+    try:
+        from sellbird.main import in_quiet_hours
+        quiet = bool(in_quiet_hours(config))
+    except Exception:
+        quiet = False
+    task = _draft_tasks.get(prospect_id)
+    min_score = int(getattr(config.channels.email, "min_write_score", 0) or 0)
+    return draft_status(
+        prospect, engine_on=_check_sellbird_pid() is not None, quiet=quiet,
+        interval_min=config.usage.heartbeat_interval_minutes, min_score=min_score,
+        writing=bool(task and not task.done()), failed=_draft_failed.get(prospect_id, ""))
+
+
+@app.get("/api/prospects/{prospect_id}/draft-status")
+async def get_person_draft_status(prospect_id: str):
+    """Why this person has no email draft yet: engine off, queued, writing, or a reason it will not be written."""
+    state = _state()
+    await state.init_db()
+    view = await _draft_view(state, prospect_id)
+    if view is None:
+        return _refuse("No such person.", 404)
+    return view
+
+
+async def _write_one_draft(state, config, env, prospect_id: str) -> None:
+    from sellbird.agents.writer import Writer
+    from sellbird.brain import Brain
+    try:
+        await Writer(Brain(state, config.brain), state, config, env).run(only_ids={prospect_id})
+        after = await state.get_prospect(prospect_id)
+        if after is not None and after.status == "new":
+            _draft_failed[prospect_id] = ("Claude no devolvió un borrador. Revisa que Claude esté "
+                                          "conectado (Configuración, Motor) y vuelve a intentarlo.")
+    except Exception as e:
+        logger.exception("manual draft failed")
+        _draft_failed[prospect_id] = f"Ocurrió un error: {type(e).__name__}."
+
+
+@app.post("/api/prospects/{prospect_id}/draft")
+async def request_person_draft(prospect_id: str):
+    """Ask for this person's first email now, without waiting for the engine's cycle.
+    It lands in the Outbox for approval like any other draft; nothing is sent."""
+    from sellbird.config import load_config, load_env
+    state = _state()
+    await state.init_db()
+    view = await _draft_view(state, prospect_id)
+    if view is None:
+        return _refuse("No such person.", 404)
+    if view["state"] == "writing":
+        return {"success": True, "status": view}
+    if "write" not in view["actions"]:
+        return _refuse(view["text"])
+    config = load_config()
+    if not _company_named(config):
+        return _refuse("Falta el nombre de tu empresa. Escríbelo en Configuración, Tu empresa.")
+    _draft_failed.pop(prospect_id, None)
+    _draft_tasks[prospect_id] = asyncio.create_task(_write_one_draft(state, config, load_env(), prospect_id))
+    await state.log_action("draft_manual", "dashboard", {"prospect_id": prospect_id})
+    return {"success": True, "status": await _draft_view(state, prospect_id)}
 
 
 @app.get("/api/prospects/{prospect_id}/whatsapp")

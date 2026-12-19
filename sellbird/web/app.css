@@ -2423,3 +2423,6 @@ body:has(#wiz-fab:not([hidden])) #inner { padding-bottom: 96px; }
 .loc-picker .loc-group { grid-column: 1 / -1; font-size: 12px; color: var(--text-2); font-weight: 600; margin-top: 6px; }
 .loc-picker .loc-summary { font-weight: 600; margin-top: 4px; }
 .loc-picker .loc-summary.loc-bad { color: var(--bad); font-weight: 500; }
+
+/* Enrich progress: a plain bar that says how far the step is. */
+.enrich-bar { display: block; width: 100%; height: 8px; margin: 6px 0; accent-color: var(--accent); }

@@ -9,6 +9,8 @@ it cost) and ``completeness``, how much of a company's file is filled in.
 
 from __future__ import annotations
 
+import asyncio
+
 import logging
 
 logger = logging.getLogger(__name__)
@@ -228,28 +230,46 @@ async def run_manual(state, config, env, report: dict, batches: int = MANUAL_BAT
     from sellbird.collectors import brave
     from sellbird.pipeline import run_profile_stage
 
-    report.update({"stage": "sites", "sites_read": 0, "companies_searched": 0, "people_found": 0})
+    import time
+    report.update({"stage": "sites", "sites_read": 0, "companies_searched": 0, "people_found": 0,
+                   "started_at": time.time(), "current": [], "batch": 0, "batches": 0})
     try:
-        if await state.count_companies_needing_profile():
-            done, _obs, run_id = await run_profile_stage(state, limit=200, config=config)
+        to_read = await state.count_companies_needing_profile()
+        report["sites_queued"] = min(to_read, 200)
+        if to_read:
+            # Reading is one blocking call: watch the backlog shrink to show progress.
+            task = asyncio.create_task(run_profile_stage(state, limit=200, config=config))
+            while not task.done():
+                await asyncio.sleep(2)
+                left = await state.count_companies_needing_profile()
+                report["sites_done"] = max(0, min(report["sites_queued"], to_read - left))
+            done, _obs, run_id = await task
             # Tried is not read: count the companies that really gave an observation.
             report["sites_tried"] = done
+            report["sites_done"] = done
             report["sites_read"] = await _sites_read(state, run_id) if run_id else 0
         report["stage"] = "people"
+        report["people_queued"] = report.get("queued_companies") or 0
+        report["batches"] = batches
         scout = Scout(Brain(state, config.brain), state, config, env)
         scout._queries_this_cycle = 0
         scout._seen_prospect_keys, scout._seen_domains = set(), set()
         scout._site_reads, scout._site_evidence, scout._own_domains = {}, {}, {}
         scout._challenged = set()
-        for _ in range(batches):
+        for i in range(batches):
             pending = await state.companies_needing_prospects(
                 limit=10, include_no_domain=brave.configured(env))
             if not pending:
                 break
+            report["batch"] = i + 1
+            report["current"] = [str(c.get("name") or c.get("domain") or "?")[:60] for c in pending][:10]
             report["companies_searched"] += len(pending)
             report["people_found"] += await scout._prospect_via_known_companies()
+        report["current"] = []
         report["stage"] = "done"
+        report["finished_at"] = time.time()
     except Exception as e:  # the panel must show a reason, never silence
         logger.exception("manual enrichment failed")
         report["stage"] = "failed"
         report["error"] = f"{type(e).__name__}: {e}"[:300]
+        report["finished_at"] = time.time()
